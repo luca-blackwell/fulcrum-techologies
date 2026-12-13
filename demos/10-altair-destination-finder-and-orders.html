@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Destination finder, special orders and travel-companion board for Altaïr · Concept by Fulcrum Technologies</title>
+<meta name="claude:search" content="Unofficial interactive concept demo by Fulcrum Technologies for Llibreria Altaïr, built from public data. An operations or AI tool mock-up with working controls, sample data and a list of sources.">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#1d1f24;--muted:#5d6370;--line:#e3e5ea;--bg:#f7f7f5;--card:#fff;--accent:#2f5bd3;--accent2:#e8eefc;--ok:#1d8a52;--warn:#b7791f;--bad:#c0392b}
+body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.concept{background:#1d1f24;color:#fff;font-size:12.5px;padding:8px 20px;text-align:center}
+.concept b{color:#ffd166}
+header.top{max-width:1180px;margin:0 auto;padding:28px 20px 8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:30px;line-height:1.2;margin:6px 0 8px}
+.lede{color:var(--muted);max-width:820px;margin:0}
+main{max-width:1180px;margin:0 auto;padding:16px 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:14px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kpi{font-size:26px;font-weight:700}
+.kpi small{font-size:13px;color:var(--muted);font-weight:400;display:block}
+.muted{color:var(--muted)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;background:var(--accent2);color:var(--accent);margin:2px 4px 2px 0}
+.pill.ok{background:#e3f5ea;color:var(--ok)}.pill.warn{background:#fdf1dc;color:var(--warn)}.pill.bad{background:#fbe5e3;color:var(--bad)}
+button,.btn{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:8px 14px;cursor:pointer}
+button.ghost{background:#fff;color:var(--accent)}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;width:100%}
+label{font-size:13px;color:var(--muted);display:block;margin:8px 0 4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.sim{font-size:11.5px;color:var(--warn);background:#fdf1dc;border-radius:6px;padding:2px 7px;display:inline-block}
+.bar{height:8px;background:var(--accent2);border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+section.meta{max-width:1180px;margin:8px auto 0;padding:0 20px}
+section.meta .grid>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+footer{max-width:1180px;margin:0 auto;padding:16px 20px 40px;font-size:13px;color:var(--muted)}
+footer ul{padding-left:18px}
+footer a{color:var(--accent)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chat{height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fafbfc}
+.msg{max-width:85%;padding:9px 12px;border-radius:12px;margin:6px 0;white-space:pre-wrap}
+.msg.u{margin-left:auto;background:var(--accent);color:#fff;border-bottom-right-radius:3px}
+.msg.b{background:#fff;border:1px solid var(--line);border-bottom-left-radius:3px}
+pre.out{white-space:pre-wrap;background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:380px;overflow:auto}
+</style></head>
+<body>
+<div class="concept"><b>Unofficial concept demo</b> built by Fulcrum Technologies for portfolio purposes. Not affiliated with, endorsed by or produced by Llibreria Altaïr. Built only from publicly available data (sources at the bottom), December 2026.</div>
+<header class="top"><div class="eyebrow">Fulcrum Technologies · Portfolio demo 10 of 10 · Llibreria Altaïr</div>
+<h1>Destination finder, special orders and travel-companion board for Altaïr</h1><p class="lede">Type a destination and see exactly where to find it in the shop (floor, section and shelf path from continent to city), request a title that isn't on the shelf, and post on a digital version of the shop's famous travel-companion noticeboard. Staff get one inbox for orders and posts to approve.</p></header>
+<main>
+<div class="grid g2">
+ <div class="card"><h2>Where do I find…?</h2>
+  <div class="row"><input id="dest" placeholder="Try Kyoto, Patagonia, Iceland, Pyrenees, Morocco…" style="flex:1"><button id="find">Find</button></div>
+  <div id="where" style="margin-top:12px" class="muted">Search any destination.</div></div>
+ <div class="card"><h2>Request a title</h2>
+  <div class="grid g2"><div><label>Title or topic</label><input id="ot" value="Trekking guide to the Annapurna circuit"></div><div><label>Language</label><select id="ol"><option>English</option><option>Español</option><option>Català</option><option>Français</option><option>Deutsch</option></select></div></div>
+  <div class="grid g2"><div><label>Name</label><input id="on" value="Jordi"></div><div><label>Pick up or ship?</label><select id="os"><option>Pick up at the shop</option><option>Ship to me</option></select></div></div>
+  <div class="row" style="margin-top:10px"><button id="ord">Send request</button><span class="muted" id="omsg"></span></div></div>
+</div>
+<div class="grid g2" style="margin-top:16px">
+ <div class="card"><div class="row" style="justify-content:space-between"><h2>Travel-companion board</h2><span class="sim">simulated posts</span></div>
+  <div id="board"></div>
+  <div class="grid g2" style="margin-top:10px"><div><label>Trip</label><input id="pt" placeholder="e.g. Iceland ring road, June"></div><div><label>Looking for</label><input id="pl" placeholder="e.g. 1–2 people to share a car"></div></div>
+  <div class="row" style="margin-top:8px"><button class="ghost" id="post">Post (goes to moderation)</button></div></div>
+ <div class="card"><div class="row" style="justify-content:space-between"><h2>Staff inbox</h2><span class="sim">simulated requests</span></div><table><thead><tr><th>Type</th><th>Detail</th><th>Status</th></tr></thead><tbody id="inbox"></tbody></table></div>
+</div>
+</main>
+<section class="meta"><div class="grid g3">
+<div><h3>The problem</h3><p>Altaïr is a 400 m², two-floor travel bookshop organised by continent, country, region and city. Customers ask staff where things are, special orders arrive by phone and email, and the travel-companion noticeboard by the door only works for people who walk past it.</p></div>
+<div><h3>What this demo shows</h3><p>A destination search that maps any place to Altaïr's public shelving logic (ground floor for general guides, basement for specialist guides, maps and travel literature), a special-order form that drops into a staff inbox with status tracking, and an online noticeboard with moderation.</p></div>
+<div><h3>Production version</h3><p>Connected to the shop's stock system so results show real titles and availability, with click-and-collect, email updates on orders, and a moderated noticeboard with spam filtering and expiry dates.</p></div>
+</div></section>
+<footer><h3>Public data used</h3><ul><li>Barcelona Lowdown profile: address, 400 m² over 2 floors, floor contents, continent &gt; country &gt; region &gt; city shelving, noticeboard, hours 10:00–20:30 Mon–Sat, languages <a href="https://barcelonalowdown.com/altair-barcelonas-travellers-bookshop/">https://barcelonalowdown.com/altair-barcelonas-travellers-bookshop/</a></li><li>Time Out Barcelona shop profile <a href="https://www.timeout.com/barcelona/shopping/altair">https://www.timeout.com/barcelona/shopping/altair</a></li></ul>
+<p>Anything marked <span class="sim">simulated</span> is sample data invented to show how the tool behaves, not the company's real figures. Smart-assistant answers in this demo run on a rules engine over the public data; the production version would connect an AI model to the same knowledge base.</p>
+<p>Fulcrum Technologies · Operations automation and AI systems for small businesses.</p></footer>
+<script>
+const $=id=>document.getElementById(id);
+const G={kyoto:["Asia","Japan","Kansai","Kyoto"],tokyo:["Asia","Japan","Kantō","Tokyo"],japan:["Asia","Japan"],patagonia:["South America","Argentina / Chile","Patagonia"],iceland:["Europe","Iceland"],pyrenees:["Europe","Spain / France / Andorra","Pyrenees"],pirineus:["Europe","Spain / France / Andorra","Pyrenees"],pirineos:["Europe","Spain / France / Andorra","Pyrenees"],morocco:["Africa","Morocco"],marrakech:["Africa","Morocco","Marrakech-Safi","Marrakech"],peru:["South America","Peru"],cusco:["South America","Peru","Cusco"],nepal:["Asia","Nepal"],annapurna:["Asia","Nepal","Gandaki","Annapurna"],"new york":["North America","United States","New York State","New York City"],mexico:["North America","Mexico"],vietnam:["Asia","Vietnam"],scotland:["Europe","United Kingdom","Scotland"],menorca:["Europe","Spain","Balearic Islands","Menorca"],"costa brava":["Europe","Spain","Catalonia","Costa Brava"],sicily:["Europe","Italy","Sicily"],norway:["Europe","Norway"],kenya:["Africa","Kenya"],australia:["Oceania","Australia"],"new zealand":["Oceania","New Zealand"],india:["Asia","India"],rajasthan:["Asia","India","Rajasthan"],cuba:["North America","Cuba"],lisbon:["Europe","Portugal","Lisbon"]};
+$('find').onclick=()=>{const q=$('dest').value.trim().toLowerCase();const k=Object.keys(G).find(k=>q.includes(k)||k.includes(q)&&q.length>3);
+ if(!k){$('where').innerHTML=`We don't have "${$('dest').value}" in this demo's sample index yet. <b>Ask us</b> with the request form and we'll find it.`;return}
+ const p=G[k];$('where').innerHTML=`<div class="row">${p.map((x,i)=>`<span class="pill ${i===p.length-1?'ok':''}">${x}</span>${i<p.length-1?'›':''}`).join(' ')}</div>
+ <table style="margin-top:10px"><tr><td><b>Ground floor</b></td><td>General travel guides for ${p[p.length-1]}: shelved under ${p[0]} › ${p.slice(1).join(' › ')}</td></tr>
+ <tr><td><b>Basement</b></td><td>Specialist guides (trekking, cycling, nature), maps and travel literature for ${p[1]||p[0]}</td></tr>
+ <tr><td><b>Also try</b></td><td>Cookbooks, history, anthropology and music sections for ${p[1]||p[0]}</td></tr></table>
+ <p class="muted">Most books are in Spanish or Catalan, with many guidebooks in English and other languages. Open Mon–Sat 10:00–20:30.</p>`};
+$('dest').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
+const IN=[["Order","Lonely Planet Japan (EN), pick up · Marta","In stock, call customer"],["Order","1:50,000 map of Picos de Europa · Àlex","Ordered from distributor"],["Board post","Looking for 1 person to share a car on the Ring Road, Iceland, June","Awaiting approval"]];
+const BD=[["Iceland ring road · June","1–2 people to share a 4x4 and fuel"],["Camino de Santiago (Portuguese) · April","Walking buddy, relaxed pace"],["Atlas Mountains trek · October","Group of 4, looking for 2 more"]];
+function draw(){$('inbox').innerHTML=IN.map(r=>`<tr><td><span class="pill">${r[0]}</span></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');$('board').innerHTML=BD.map(b=>`<div style="border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:8px 10px;margin:6px 0;background:#fffdf5"><b>${b[0]}</b><div class="muted">${b[1]}</div></div>`).join('')}
+$('ord').onclick=()=>{IN.unshift(["Order",`${$('ot').value} (${$('ol').value}), ${$('os').value.toLowerCase()} · ${$('on').value}`,"New: check distributor"]);$('omsg').textContent='Request received. We will email you within one working day.';draw()};
+$('post').onclick=()=>{if(!$('pt').value)return;IN.unshift(["Board post",`${$('pt').value}: ${$('pl').value}`,"Awaiting approval"]);$('pt').value='';$('pl').value='';draw()};
+draw();
+</script>
+</body></html>

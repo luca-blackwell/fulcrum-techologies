@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart wine finder and pairing assistant for Vila Viniteca · Concept by Fulcrum Technologies</title>
+<meta name="claude:search" content="Unofficial interactive concept demo by Fulcrum Technologies for Vila Viniteca, built from public data. An operations or AI tool mock-up with working controls, sample data and a list of sources.">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#1d1f24;--muted:#5d6370;--line:#e3e5ea;--bg:#f7f7f5;--card:#fff;--accent:#2f5bd3;--accent2:#e8eefc;--ok:#1d8a52;--warn:#b7791f;--bad:#c0392b}
+body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.concept{background:#1d1f24;color:#fff;font-size:12.5px;padding:8px 20px;text-align:center}
+.concept b{color:#ffd166}
+header.top{max-width:1180px;margin:0 auto;padding:28px 20px 8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:30px;line-height:1.2;margin:6px 0 8px}
+.lede{color:var(--muted);max-width:820px;margin:0}
+main{max-width:1180px;margin:0 auto;padding:16px 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:14px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kpi{font-size:26px;font-weight:700}
+.kpi small{font-size:13px;color:var(--muted);font-weight:400;display:block}
+.muted{color:var(--muted)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;background:var(--accent2);color:var(--accent);margin:2px 4px 2px 0}
+.pill.ok{background:#e3f5ea;color:var(--ok)}.pill.warn{background:#fdf1dc;color:var(--warn)}.pill.bad{background:#fbe5e3;color:var(--bad)}
+button,.btn{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:8px 14px;cursor:pointer}
+button.ghost{background:#fff;color:var(--accent)}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;width:100%}
+label{font-size:13px;color:var(--muted);display:block;margin:8px 0 4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.sim{font-size:11.5px;color:var(--warn);background:#fdf1dc;border-radius:6px;padding:2px 7px;display:inline-block}
+.bar{height:8px;background:var(--accent2);border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+section.meta{max-width:1180px;margin:8px auto 0;padding:0 20px}
+section.meta .grid>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+footer{max-width:1180px;margin:0 auto;padding:16px 20px 40px;font-size:13px;color:var(--muted)}
+footer ul{padding-left:18px}
+footer a{color:var(--accent)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chat{height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fafbfc}
+.msg{max-width:85%;padding:9px 12px;border-radius:12px;margin:6px 0;white-space:pre-wrap}
+.msg.u{margin-left:auto;background:var(--accent);color:#fff;border-bottom-right-radius:3px}
+.msg.b{background:#fff;border:1px solid var(--line);border-bottom-left-radius:3px}
+pre.out{white-space:pre-wrap;background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:380px;overflow:auto}
+</style></head>
+<body>
+<div class="concept"><b>Unofficial concept demo</b> built by Fulcrum Technologies for portfolio purposes. Not affiliated with, endorsed by or produced by Vila Viniteca. Built only from publicly available data (sources at the bottom), December 2026.</div>
+<header class="top"><div class="eyebrow">Fulcrum Technologies · Portfolio demo 2 of 10 · Vila Viniteca</div>
+<h1>Smart wine finder and pairing assistant for Vila Viniteca</h1><p class="lede">A guided shopping assistant that turns a large wine catalogue into three good answers: tell it the occasion, the food, the style and the budget, and it ranks real bottles from the shop's public catalogue with a short explanation for each.</p></header>
+<main>
+<div class="grid g2">
+ <div class="card">
+  <h2>Find my wine</h2>
+  <label>Occasion</label><select id="occ"><option value="dinner">Dinner at home</option><option value="gift">A gift</option><option value="party">Party / aperitif</option><option value="cellar">Something to cellar</option><option value="celebrate">A celebration</option></select>
+  <label>What are you eating?</label><select id="food"><option value="any">Not sure / nothing</option><option value="fish">Fish or seafood</option><option value="meat">Red meat or game</option><option value="rice">Rice, paella, poultry</option><option value="cheese">Cheese and charcuterie</option><option value="tapas">Tapas</option></select>
+  <label>Style</label><select id="style"><option value="any">Surprise me</option><option value="red">Red</option><option value="white">White</option><option value="rose">Rosé</option><option value="sparkling">Sparkling</option><option value="fortified">Sherry / fortified style</option></select>
+  <label>Budget per bottle: <b id="bv"></b></label><input type="range" id="budget" min="10" max="900" value="60" step="5">
+  <div class="row" style="margin-top:12px"><button id="go">Recommend</button><span class="muted" id="count"></span></div>
+ </div>
+ <div class="card"><h2>Top picks</h2><div id="res" class="muted">Choose your options and press Recommend.</div>
+  <h2 style="margin-top:16px">Basket</h2><div id="basket" class="muted">Empty</div></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Catalogue used (public homepage selection)</h2><table id="cat"><thead><tr><th>Wine</th><th>Style</th><th>Region</th><th>Score</th><th>Price</th></tr></thead><tbody></tbody></table>
+<p class="muted">Style and region are Fulcrum's classification for the demo; prices and scores as shown on vilaviniteca.es.</p></div>
+</main>
+<section class="meta"><div class="grid g3">
+<div><h3>The problem</h3><p>A deep catalogue with famous estates is hard to browse online without the in-store advice Vila Viniteca is known for. Shoppers who don't know producers leave or default to the cheapest bottle.</p></div>
+<div><h3>What this demo shows</h3><p>A four-question finder (occasion, food, style, budget) that scores 21 wines currently featured on vilaviniteca.es using price, style, region, critic scores and pairing rules, and explains each pick like a shop assistant would. Includes a gift mode and a basket total.</p></div>
+<div><h3>Production version</h3><p>Live sync with the full product feed and stock, an AI model writing the tasting-note explanations, multilingual (ES/CA/EN), and analytics on which questions lead to sales. Embeddable on product and category pages.</p></div>
+</div></section>
+<footer><h3>Public data used</h3><ul><li>Vila Viniteca homepage: featured &#x27;Novedades&#x27; and &#x27;Recomendados&#x27; wines with prices and scores, categories, store address (retrieved Dec 2026) <a href="https://www.vilaviniteca.es">https://www.vilaviniteca.es</a></li><li>Time Out Barcelona shop profile (delicatessen range, tasting tables) <a href="https://www.timeout.es/barcelona/es/tiendas/vila-viniteca">https://www.timeout.es/barcelona/es/tiendas/vila-viniteca</a></li></ul>
+<p>Anything marked <span class="sim">simulated</span> is sample data invented to show how the tool behaves, not the company's real figures. Smart-assistant answers in this demo run on a rules engine over the public data; the production version would connect an AI model to the same knowledge base.</p>
+<p>Fulcrum Technologies · Operations automation and AI systems for small businesses.</p></footer>
+<script>
+const W=[
+ {n:"Dominio del Águila Reserva 2021",s:"red",r:"Ribera del Duero",p:73.5,sc:"97+ Parker",q:97,tags:["meat","cellar","celebrate"]},
+ {n:"Marañones Garnacha Tinta 2023",s:"red",r:"Sierra de Gredos",p:29.9,q:90,tags:["meat","rice","tapas","dinner"]},
+ {n:"L'O de L'Origan Brut Nature Edición 15",s:"sparkling",r:"Penedès (cava)",p:25.7,q:90,tags:["party","fish","tapas","celebrate"]},
+ {n:"Château Latour 2019",s:"red",r:"Pauillac, Bordeaux",p:835,sc:"99+ Parker",q:99,tags:["cellar","gift","meat"]},
+ {n:"Louis Jadot Meursault 2024",s:"white",r:"Bourgogne",p:84.5,q:90,tags:["fish","rice","gift","cheese"]},
+ {n:"Abel Mendoza Risueño Rosado 2025",s:"rose",r:"Rioja",p:31.95,q:90,tags:["tapas","rice","party","dinner"]},
+ {n:"Zuccardi Polígonos Albariño 2025",s:"white",r:"Uco Valley, Argentina",p:27.5,q:90,tags:["fish","tapas","party"]},
+ {n:"Dominio do Bibei Laduda Ribeiro 2022",s:"white",r:"Ribeiro, Galicia",p:21.5,q:90,tags:["fish","tapas","dinner"]},
+ {n:"Milsetentayseis de Alma Carraovejas 2021",s:"red",r:"Ribera del Duero",p:49.5,q:90,tags:["meat","dinner","gift"]},
+ {n:"Descendientes de J. Palacios Corullón 2021",s:"red",r:"Bierzo",p:59.9,sc:"97 Parker · 95 Suckling",q:97,tags:["meat","cellar","gift","cheese"]},
+ {n:"Ca N'Estruc L'Equilibrista Blanc 2021",s:"white",r:"Catalunya",p:19.75,sc:"92 Peñín",q:92,tags:["fish","rice","tapas","dinner"]},
+ {n:"Pauillac de Château Latour 2020",s:"red",r:"Pauillac, Bordeaux",p:94.5,sc:"90+ Parker",q:90,tags:["gift","meat","cellar"]},
+ {n:"Llopart Imperial Panoramic Brut 2021",s:"sparkling",r:"Corpinnat, Penedès",p:22.85,q:90,tags:["party","celebrate","fish","tapas"]},
+ {n:"Vitícola Mentridana Las Uvas de la Ira 2024",s:"red",r:"Méntrida",p:19.85,sc:"94 Parker",q:94,tags:["meat","dinner","tapas","party"]},
+ {n:"Família Nin Ortiz Flor de la Coma 2024",s:"red",r:"Priorat",p:41.35,q:90,tags:["meat","cheese","gift"]},
+ {n:"Clos Erasmus Laurel Blanco 2025",s:"white",r:"Priorat",p:54.5,q:90,tags:["fish","rice","gift","cheese"]},
+ {n:"Navazos-Niepoort Cosecha 2023",s:"fortified",r:"Jerez area (unfortified palomino)",p:29.75,q:90,tags:["tapas","fish","cheese"]},
+ {n:"Jacquesson Cuvée 748",s:"sparkling",r:"Champagne",p:79.95,q:90,tags:["celebrate","gift","fish","party"]},
+ {n:"La Galaxia Rosado 2025",s:"rose",r:"Spain",p:12.5,q:90,tags:["party","tapas","rice"]},
+ {n:"L'If 2023",s:"red",r:"Priorat",p:178.5,sc:"93–95 Parker · 96–97 Suckling",q:96,tags:["cellar","gift","meat"]},
+ {n:"Abadía Retuerta XXX Aniversario 2016 (wooden box)",s:"red",r:"Sardón de Duero",p:293.5,q:90,tags:["gift","cellar"],oos:true}];
+const SN={red:"Red",white:"White",rose:"Rosé",sparkling:"Sparkling",fortified:"Sherry-style"};
+const $=id=>document.getElementById(id);const basket=[];
+$('cat').querySelector('tbody').innerHTML=W.map(w=>`<tr><td>${w.n}${w.oos?' <span class="pill bad">unavailable</span>':''}</td><td>${SN[w.s]}</td><td>${w.r}</td><td>${w.sc||'—'}</td><td>${w.p.toFixed(2).replace('.',',')} €</td></tr>`).join('');
+const b=$('budget');const upd=()=>$('bv').textContent=b.value+' €';b.oninput=upd;upd();
+function why(w,o,f){const r=[];if(f!=='any'&&w.tags.includes(f))r.push({fish:'fresh enough for seafood',meat:'has the structure for red meat',rice:'works with rice and poultry',cheese:'stands up to cheese and charcuterie',tapas:'versatile with tapas'}[f]);
+ if(w.tags.includes(o))r.push({gift:'a name that impresses as a gift',cellar:'built to age',party:'easy to share at a party',celebrate:'festive',dinner:'great value for a dinner at home'}[o]);
+ if(w.sc)r.push('rated '+w.sc);r.push(w.r);return r.join(' · ')}
+$('go').onclick=()=>{const o=$('occ').value,f=$('food').value,s=$('style').value,max=+b.value;
+ let c=W.filter(w=>!w.oos&&w.p<=max&&(s==='any'||w.s===s));
+ c.forEach(w=>{w.score=(w.q-85)*2+(w.tags.includes(o)?10:0)+(f!=='any'&&w.tags.includes(f)?12:0)+(o==='dinner'||o==='party'?(max-w.p)/max*8:w.p/max*6)});
+ c.sort((a,b)=>b.score-a.score);$('count').textContent=c.length+' wines match';
+ $('res').innerHTML=c.length?c.slice(0,3).map((w,i)=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>${i+1}. ${w.n}</b> <span class="pill">${SN[w.s]}</span><div class="muted">${why(w,o,f)}</div><div class="row" style="justify-content:space-between;margin-top:4px"><b>${w.p.toFixed(2).replace('.',',')} €</b><button class="ghost" onclick="addB('${w.n.replace(/'/g,"\\'")}')">Add to basket</button></div></div>`).join(''):'Nothing in this selection fits. Try a higher budget or another style.'};
+window.addB=n=>{basket.push(W.find(w=>w.n===n));const t=basket.reduce((a,w)=>a+w.p,0);$('basket').innerHTML=basket.map(w=>w.n).join('<br>')+`<p><b>Total ${t.toFixed(2).replace('.',',')} €</b> · ${basket.length} bottle(s)</p>`};
+</script>
+</body></html>
