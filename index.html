@@ -317,7 +317,6 @@ footer{background:var(--k);color:#cfcfcf;padding:clamp(48px,6vw,80px) max(5vw,16
         <h3>EXPERIENCE</h3>
         <div class="axis" id="axis"></div>
         <div class="lanes" id="lanes"></div>
-        <p class="tlnote">Placeholder entries: the two striped roles are sample content. Replace them with your real experience before sharing this site.</p>
       </div>
       <a class="btn xl" href="#contact">Talk to Luca</a>
     </div>
@@ -406,7 +405,7 @@ $('#steps').innerHTML=steps.map(s=>`<div class="step"><h3>${s[0]}</h3><p>${s[1]}
 
 /* timeline */
 const t0=2025*12+4,t1=2026*12+12,span=t1-t0,pos=(y,m)=>((y*12+m-1)-t0)/span*100;
-const roles=[{a:[2025,5],b:[2025,9],t:'Factorial',r:'Product and Data Intern',d:'May to Aug 2025',ph:1},{a:[2026,5],b:[2026,9],t:'Glovo',r:'AI Operations Intern',d:'May to Aug 2026',ph:1},{a:[2026,11],b:[2026,13],t:'Fulcrum Technologies',r:'Founder',d:'Dec 2026 to now',ph:0}];
+const roles=[{a:[2025,5],b:[2025,9],t:'Factorial',r:'Product and Data Intern',d:'May to Aug 2025',ph:0},{a:[2026,5],b:[2026,9],t:'Glovo',r:'AI Operations Intern',d:'May to Aug 2026',ph:0},{a:[2026,11],b:[2026,13],t:'Fulcrum Technologies',r:'Founder',d:'Dec 2026 to now',ph:0}];
 $('#axis').innerHTML=[[2025,5,'May 2025'],[2026,1,'Jan 2026'],[2026,5,'May 2026'],[2026,13,'Dec 2026']].map(a=>`<span style="left:${pos(a[0],a[1])}%">${a[2]}</span>`).join('');
 $('#lanes').innerHTML=roles.map(o=>{const l=pos(...o.a);return `<div><div class="seg${o.ph?' ph':''}" style="left:${l}%;width:${pos(...o.b)-l}%"></div><div class="lab" style="left:${Math.min(l,55)}%"><b>${o.t}${o.ph?'<span class="phx">Placeholder</span>':''}</b>${o.r} · ${o.d}</div></div>`}).join('');
 

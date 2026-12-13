@@ -10,6 +10,5 @@ Static site, no build step. `index.html` is the home page and `img/` holds the p
 
 ## Before going public
 
-- Replace the two placeholder roles in the founder timeline (search `ph:1` in `index.html`).
 - Add case studies to the empty Our work section (search `id="wgrid"`).
 - Wire the contact form to an inbox or booking link (search `id="form"`).
