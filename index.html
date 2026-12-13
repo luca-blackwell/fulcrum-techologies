@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fulcrum Technologies</title>
-<meta name="claude:search" content="Home page for an operations automation and AI systems studio, in black and white. A centred question headline with a founder portrait and a tilting lever logo, a stat strip, an interactive estimate card, a grid of concept builds with demo links, service cards, a how-it-works section, founder bio with timeline, FAQ and a contact form. Laid out like a long agency or consulting home page with strong calls to action.">
+<meta name="claude:search" content="Home page for an operations automation and AI systems studio, in black and white. A centred question headline with a founder portrait and a tilting lever logo, a stat strip, service cards, an empty work showcase ready for case studies, a how-it-works section, founder bio with timeline, FAQ and a contact form. Laid out like a long agency or consulting home page with strong calls to action.">
 <meta name="description" content="Fulcrum Technologies builds operations automation and AI systems for small and mid-sized businesses internationally. Run leaner. Grow faster.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='360 215 865 570'%3E%3Cpath d='M598 225H1215L1115 347H671L534 515H369Z'/%3E%3Cpath d='M691 386H1090L987 515H637L611 485Z'/%3E%3Cpath d='M596 506L836 777H375Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -88,28 +88,7 @@ nav{position:sticky;top:0;z-index:50;background:var(--k);color:var(--w);display:
 .stat span{display:block;margin-top:8px;font:700 13px var(--d);font-stretch:112%;text-transform:uppercase;letter-spacing:.06em;color:#444}
 @media(max-width:800px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:36px}}
 
-/* estimate card */
 .grey{background:var(--s)}
-.card{background:var(--w);border-radius:20px;box-shadow:0 1px 0 var(--line),0 24px 60px rgba(0,0,0,.06);position:relative}
-.est{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);padding:clamp(24px,4vw,48px);align-items:center}
-.flag{position:absolute;top:-1px;right:28px;background:var(--k);color:var(--w);font:800 13px var(--d);font-stretch:112%;padding:8px 16px;border-radius:0 0 10px 10px;letter-spacing:.04em;text-transform:uppercase}
-.est h2{font-size:clamp(28px,3.2vw,44px);margin-bottom:14px}
-.ctl{display:grid;gap:14px}
-.ctl label{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}
-.ctl output{font:800 17px var(--d)}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;cursor:pointer;margin:0}
-input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--k) var(--p,50%),var(--s2) var(--p,50%))}
-input[type=range]::-moz-range-track{height:4px;background:var(--s2)}
-input[type=range]::-moz-range-progress{height:4px;background:var(--k)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:var(--k);border:4px solid #fff;box-shadow:0 0 0 1px var(--k)}
-input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--k);border:4px solid #fff}
-.rig svg{width:100%;height:auto;overflow:visible}
-.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0 22px}
-.res div{border-left:4px solid var(--k);padding-left:14px}
-.res b{display:block;font:800 clamp(28px,3.4vw,44px)/1.05 var(--d);font-stretch:116%}
-.res span{font-size:14px;color:var(--g)}
-.note{font-size:13px;color:var(--g);margin-top:14px}
-@media(max-width:860px){.est{grid-template-columns:minmax(0,1fr)}}
 
 /* section head */
 .head{margin-bottom:clamp(32px,4vw,52px)}
@@ -118,6 +97,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 
 /* work */
 .wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.slot{aspect-ratio:4/3.2;border:2px dashed var(--line);border-radius:20px;display:grid;place-items:center;background:var(--s)}
+.slot svg{width:64px;fill:var(--s2)}
 .wc{display:flex;flex-direction:column;overflow:hidden;transition:transform .35s var(--e),box-shadow .35s}
 .wc:hover{transform:translateY(-6px);box-shadow:0 30px 60px rgba(0,0,0,.12)}
 .wc .art{aspect-ratio:16/10;background:var(--k);position:relative;overflow:hidden;border-radius:20px 20px 0 0}
@@ -237,7 +218,7 @@ footer{background:var(--k);color:#cfcfcf;padding:clamp(48px,6vw,80px) max(5vw,16
 </head>
 <body>
 
-<a class="promo" href="#work"><b>NEW</b> Ten concept builds are live. <span>Try them free</span> →</a>
+<a class="promo" href="#contact"><b>NEW</b> Now booking discovery calls. <span>Start your project</span> →</a>
 
 <nav id="nav">
   <a class="brand" href="#" aria-label="Fulcrum Technologies, home">
@@ -266,7 +247,7 @@ footer{background:var(--k);color:#cfcfcf;padding:clamp(48px,6vw,80px) max(5vw,16
       <h1>Do you want to run leaner <em>and grow faster?</em></h1>
       <p class="sub">Fulcrum Technologies is a studio that builds operations automation and AI systems for small and mid-sized businesses internationally.</p>
       <a class="btn xl" href="#contact">I'm ready to run leaner <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a>
-      <a class="alt" href="#work">Or see what we build →</a>
+      <a class="alt" href="#services">Or see our services →</a>
     </div>
     <div class="hr" id="lever" role="img" aria-label="Fulcrum logo. Move the pointer to tilt the lever.">
       <img src="img/tower.jpg" alt="">
@@ -278,55 +259,21 @@ footer{background:var(--k);color:#cfcfcf;padding:clamp(48px,6vw,80px) max(5vw,16
 
 <section class="band" style="padding-block:clamp(40px,5vw,64px)">
   <div class="in stats" id="stats">
-    <div class="stat"><b>10</b><span>Concept builds live</span></div>
-    <div class="stat"><b>6</b><span>Service lines</span></div>
+        <div class="stat"><b>6</b><span>Service lines</span></div>
     <div class="stat"><b>4</b><span>Steps, audit to support</span></div>
     <div class="stat"><b>1</b><span>Founder on every project</span></div>
-  </div>
-</section>
-
-<section class="band grey" id="estimate">
-  <div class="in card est">
-    <span class="flag">Free tool</span>
-    <div class="rig">
-      <svg id="rig" viewBox="0 0 600 300" aria-label="Lever: one system on the long arm lifts your yearly manual hours">
-        <line x1="0" y1="282" x2="600" y2="282" stroke="#dcdcd8" stroke-width="2"/>
-        <g id="rbeam" style="transform-origin:200px 200px;transition:transform .7s cubic-bezier(.2,.8,.1,1)">
-          <rect x="20" y="194" width="560" height="12" rx="2" fill="#050505"/>
-          <rect id="loadbox" x="30" y="120" width="120" height="74" fill="#050505"/><text id="loadtx" x="90" y="164" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="20" fill="#fff">960 h</text>
-          <rect x="530" y="168" width="40" height="26" fill="none" stroke="#050505" stroke-width="3"/>
-          <text x="550" y="156" text-anchor="middle" font-family="Inter" font-size="14" fill="#6b6b6b">One system</text>
-        </g>
-        <path d="M200 206L250 282H150Z" fill="#050505"/>
-      </svg>
-      <div class="ctl">
-        <div><label for="hrs">Hours of repetitive work per week <output id="ohrs">20 h</output></label><input id="hrs" type="range" min="2" max="80" value="20"></div>
-        <div><label for="cost">Cost per hour <output id="ocost">€35</output></label><input id="cost" type="range" min="10" max="150" step="5" value="35"></div>
-        <div><label for="share">Share a system could take over <output id="oshare">50%</output></label><input id="share" type="range" min="10" max="90" step="5" value="50"></div>
-      </div>
-    </div>
-    <div>
-      <h2>What is manual work costing you?</h2>
-      <p class="mute">Move the sliders. The lever shows how much one well-placed system could lift.</p>
-      <div class="res">
-        <div><b id="rh">480 h</b><span>back to your team each year</span></div>
-        <div><b id="rv">€16,800</b><span>yearly value of that time</span></div>
-      </div>
-      <a class="btn xl" href="#contact" id="plan">Get my custom automation plan</a>
-      <p class="note">A rough estimate from your own inputs over 48 working weeks. It is not a quote or a promise.</p>
-    </div>
+    <div class="stat"><b>2</b><span>Working languages</span></div>
   </div>
 </section>
 
 <section class="band" id="work">
   <div class="in">
     <div class="head c">
-      <h2>Free: try our concept builds</h2>
-      <p class="sub">Working demos of the systems we build: assistants, dashboards, lead pipelines and content engines. Open one and click around.</p>
+      <h2>Our work</h2>
+      <p class="sub">Case studies of the systems we build will be shown here.</p>
     </div>
     <div class="wgrid" id="wgrid"></div>
-    <div class="c"><button class="btn o" id="all" type="button" aria-expanded="false">See all 10 builds</button></div>
-    <p class="disc">These are unofficial concept builds, each made for a real Barcelona business from its public information and the city's open data. None is client work, none of the companies was contacted or endorses them, and figures inside the demos are simulated.</p>
+    <div class="ctaRow"><a class="btn xl" href="#contact">Start a project</a></div>
   </div>
 </section>
 
@@ -337,7 +284,7 @@ footer{background:var(--k);color:#cfcfcf;padding:clamp(48px,6vw,80px) max(5vw,16
       <p class="sub">Start with one fix or a full platform. Every build is documented, handed over and supported.</p>
     </div>
     <div class="sgrid" id="sgrid"></div>
-    <div class="ctaRow"><a class="btn w xl" href="#contact">Start a project</a><a class="btn wo xl" href="#estimate">Estimate my savings</a></div>
+    <div class="ctaRow"><a class="btn w xl" href="#contact">Start a project</a><a class="btn wo xl" href="#how">How it works</a></div>
   </div>
 </section>
 
@@ -421,11 +368,10 @@ footer{background:var(--k);color:#cfcfcf;padding:clamp(48px,6vw,80px) max(5vw,16
       <p>Run leaner.<br>Grow faster.</p>
     </div>
     <div><h4>Services</h4><div id="fsvc"></div></div>
-    <div><h4>Work</h4><a href="#work">Concept builds</a><a href="demos/index.html">Full portfolio index</a><a href="#estimate">Savings estimate</a></div>
-    <div><h4>Studio</h4><a href="#how">How it works</a><a href="#founder">Founder</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+    <div><h4>Work</h4><a href="#work">Our work</a><a href="#how">How it works</a></div>
+    <div><h4>Studio</h4><a href="#founder">Founder</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
   </div>
   <div class="fine">
-    <span>Concept builds are unofficial demonstrations, not client work, and are not affiliated with or endorsed by the companies named. Savings figures on this page are estimates from your own inputs, not guarantees.</span>
     <span>© 2026 Fulcrum Technologies</span>
   </div>
 </footer>
@@ -451,53 +397,22 @@ $('#fsvc').innerHTML=svc.map(s=>`<a href="#s-${id(s[0])}">${s[0]}</a>`).join('')
 $('#fs').innerHTML=[...svc.map(s=>s[0]),'Not sure yet'].map(s=>`<option>${s}</option>`).join('');
 $$('[data-need]').forEach(a=>a.addEventListener('click',()=>{$('#fs').value=a.dataset.need}));
 
-/* work */
-const work=[
- ['01-la-pepita-guest-assistant.html','La Pepita','AI assistant','Guest assistant and booking triage','Cuts repeat phone and DM questions and turns queues into bookings.'],
- ['06-aticco-lead-pipeline.html','Aticco','CRM and leads','Lead pipeline, tour booking and follow-up','Answers every coworking enquiry in minutes with the right space and a tour slot.'],
- ['03-sharma-climbing-ops-dashboard.html','Sharma Climbing BCN','Dashboard','Live occupancy and front-desk dashboard','Shows members when it is quiet and gives the manager one daily view.'],
- ['02-vila-viniteca-wine-finder.html','Vila Viniteca','AI assistant','Smart wine finder and pairing assistant','Brings the in-store sommelier experience to the online shop.'],
- ['04-casa-bonay-review-intelligence.html','Hotel Casa Bonay','AI assistant','Review intelligence and reply drafting','Turns guest feedback into themes, alerts and faster personal replies.'],
- ['05-syra-coffee-site-selection.html','Syra Coffee','Dashboard','Open-data site selection map','Picks next shop locations with the city\'s own data.'],
- ['07-ih-barcelona-placement-and-enquiries.html','International House Barcelona','CRM and leads','Placement test and enquiry router','Qualifies every prospective student and hands admissions a ready lead.'],
- ['08-bornbike-bookings-and-fleet.html','BornBike','Dashboard','Booking, fleet and guide planner','Never double-book a bike; fleet, guides and revenue on one screen.'],
- ['09-sala-apolo-events-and-content.html','Sala Apolo','Automation','Event calendar and weekly content engine','Turns one event feed into newsletters and posts in three languages.'],
- ['10-altair-destination-finder-and-orders.html','Llibreria Altaïr','Automation','Destination finder and special orders','Find any destination in seconds and take special orders online.']];
-const art=i=>{let r=i*9301+49297;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
- const sh=(x,y,w,h,f)=>`<path d="M${x+h*.8} ${y}h${w}l${-h*.8} ${h}h${-w}Z" fill="${f}"/>`;
- let a='',b='';for(let k=0;k<4;k++)a+=sh(rnd()*260-40,20+rnd()*180,80+rnd()*220,14+rnd()*56,['#f5f5f3','#2a2a2a','#5e5e5e','#1a1a1a'][k]);
- for(let k=0;k<3;k++)b+=sh(rnd()*300,20+rnd()*180,60+rnd()*160,10+rnd()*40,['#d9d9d6','#3b3b3b','#8a8a8a'][k]);
- const tx=40+rnd()*220;
- return `<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice"><rect width="400" height="250" fill="#0b0b0b"/><g class="a1">${a}</g><g class="a2">${b}</g><path d="M${tx} 250l40-48 40 48Z" fill="#f5f5f3"/></svg>`};
-$('#wgrid').innerHTML=work.map((w,i)=>`<article class="card wc${i>2?' more':''}"><div class="art">${art(i+3)}<span class="tag">${w[2]}</span></div><div class="tx"><span class="co">${w[1]} · Concept</span><h3>${w[3]}</h3><p>${w[4]}</p><div class="bt"><a class="btn" href="demos/${w[0]}">Open live demo</a><a class="btn o" href="#contact">Build me this</a></div></div></article>`).join('');
-$('#all').onclick=()=>{const o=$('#wgrid').classList.toggle('showall');$('#all').textContent=o?'Show fewer':'See all 10 builds';$('#all').setAttribute('aria-expanded',o)};
+/* work: empty slots until case studies are added */
+$('#wgrid').innerHTML=Array(3).fill('<div class="slot"><svg viewBox="360 215 865 570" aria-hidden="true"><path d="M598 225H1215L1115 347H671L534 515H369Z"/><path d="M691 386H1090L987 515H637L611 485Z"/><path d="M596 506L836 777H375Z"/></svg></div>').join('');
 
 /* steps */
 const steps=[['Audit','We map how work really flows today and price the gains before anything is built.'],['Blueprint','One system, one owner, one outcome. Scope and cost agreed in writing.'],['Build','Short cycles with your team testing as we go. No surprises at launch.'],['Run','Training, handover and optional monthly support as you grow.']];
 $('#steps').innerHTML=steps.map(s=>`<div class="step"><h3>${s[0]}</h3><p>${s[1]}</p></div>`).join('');
 
 /* timeline */
-const t0=2025*12+5,t1=2026*12+12,span=t1-t0,pos=(y,m)=>((y*12+m-1)-t0)/span*100;
-const roles=[{a:[2025,6],b:[2025,10],t:'Factorial',r:'Product and Data Intern',d:'Jun to Sep 2025',ph:1},{a:[2026,1],b:[2026,7],t:'Glovo',r:'AI Operations Analyst',d:'Jan to Jun 2026',ph:1},{a:[2026,11],b:[2026,13],t:'Fulcrum Technologies',r:'Founder',d:'Dec 2026 to now',ph:0}];
-$('#axis').innerHTML=[[2025,6,'Jun 2025'],[2026,1,'Jan 2026'],[2026,6,'Jun 2026'],[2026,13,'Dec 2026']].map(a=>`<span style="left:${pos(a[0],a[1])}%">${a[2]}</span>`).join('');
+const t0=2025*12+4,t1=2026*12+12,span=t1-t0,pos=(y,m)=>((y*12+m-1)-t0)/span*100;
+const roles=[{a:[2025,5],b:[2025,9],t:'Factorial',r:'Product and Data Intern',d:'May to Aug 2025',ph:1},{a:[2026,5],b:[2026,9],t:'Glovo',r:'AI Operations Intern',d:'May to Aug 2026',ph:1},{a:[2026,11],b:[2026,13],t:'Fulcrum Technologies',r:'Founder',d:'Dec 2026 to now',ph:0}];
+$('#axis').innerHTML=[[2025,5,'May 2025'],[2026,1,'Jan 2026'],[2026,5,'May 2026'],[2026,13,'Dec 2026']].map(a=>`<span style="left:${pos(a[0],a[1])}%">${a[2]}</span>`).join('');
 $('#lanes').innerHTML=roles.map(o=>{const l=pos(...o.a);return `<div><div class="seg${o.ph?' ph':''}" style="left:${l}%;width:${pos(...o.b)-l}%"></div><div class="lab" style="left:${Math.min(l,55)}%"><b>${o.t}${o.ph?'<span class="phx">Placeholder</span>':''}</b>${o.r} · ${o.d}</div></div>`}).join('');
 
 /* faq */
-const faqs=[['Where do you work?','Internationally. Projects run remotely, with calls in English or Spanish and written updates you can forward to your team.'],['What does a first project look like?','Usually one painful workflow: an inbox, a spreadsheet or a hand-off that eats hours every week. We start with a short audit, agree a fixed scope, then build.'],['Which tools do you build on?','The ones you already pay for where possible: your CRM, Google Workspace or Microsoft 365, Stripe, your accounting software, plus automation platforms and AI models where they fit.'],['Is the work on this page real client work?','No. The ten projects are concept builds made from public information to show our approach. They are marked as unofficial and are not affiliated with the companies named.'],['What happens after launch?','You get documentation and a handover session. Monthly support is optional and covers fixes, monitoring and the next improvement.']];
+const faqs=[['Where do you work?','Internationally. Projects run remotely, with calls in English or Spanish and written updates you can forward to your team.'],['What does a first project look like?','Usually one painful workflow: an inbox, a spreadsheet or a hand-off that eats hours every week. We start with a short audit, agree a fixed scope, then build.'],['Which tools do you build on?','The ones you already pay for where possible: your CRM, Google Workspace or Microsoft 365, Stripe, your accounting software, plus automation platforms and AI models where they fit.'],['What happens after launch?','You get documentation and a handover session. Monthly support is optional and covers fixes, monitoring and the next improvement.']];
 $('#faqs').innerHTML=faqs.map((f,i)=>`<details${i?'':' open'}><summary>${f[0]}<i></i></summary><p>${f[1]}</p></details>`).join('');
-
-/* estimate */
-const fmt=n=>Math.round(n).toLocaleString('en-US');
-const calc=()=>{const h=+$('#hrs').value,c=+$('#cost').value,s=+$('#share').value/100;
- for(const k of ['hrs','cost','share']){const el=$('#'+k);el.style.setProperty('--p',((el.value-el.min)/(el.max-el.min)*100)+'%')}
- $('#ohrs').textContent=h+' h';$('#ocost').textContent='€'+c;$('#oshare').textContent=Math.round(s*100)+'%';
- const yh=h*48*s;$('#rh').textContent=fmt(yh)+' h';$('#rv').textContent='€'+fmt(yh*c);
- const tot=h*48,sz=Math.min(1,tot/3840),bw=70+sz*110,bh=40+sz*90,lb=$('#loadbox');
- lb.setAttribute('width',bw);lb.setAttribute('height',bh);lb.setAttribute('y',194-bh);
- const lt=$('#loadtx');lt.setAttribute('x',30+bw/2);lt.setAttribute('y',194-bh/2+7);lt.textContent=fmt(tot)+' h';
- $('#rbeam').style.transform=`rotate(${((s-.5)*18-sz*6+3).toFixed(2)}deg)`};
-$$('.ctl input').forEach(i=>i.addEventListener('input',calc));calc();
-$('#plan').addEventListener('click',()=>{const m=$('#fm');if(!m.value)m.value=`About ${$('#hrs').value} hours a week of repetitive work. Estimate: ${$('#rh').textContent} a year could be freed.`});
 
 /* stats count-up */
 const so=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting||RM)return;so.unobserve(e.target);const n=+e.target.textContent;let st=null;const f=t=>{st??=t;const p=Math.min(1,(t-st)/1000);e.target.textContent=Math.round(n*(1-(1-p)**3));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}),{threshold:.8});
