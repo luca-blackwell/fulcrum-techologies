@@ -26,7 +26,7 @@
     <div class="dd"><button type="button" aria-haspopup="true">Services <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 3l4 4 4-4"/></svg></button>
       <div class="menu" id="svcmenu"></div></div>
     <a href="#work">What we do</a>
-    <a href="work.html">Our work</a>
+    <a href="work.html" class="hot">Our work</a>
     <a href="#founder">Founder</a>
     <a href="#faq">FAQ</a>
     <a class="btn" href="#contact">Ready to run leaner</a>
@@ -36,8 +36,8 @@
 <header id="hero">
   <div class="hgrid">
     <div class="hl">
-      <div class="fr"><img src="img/luca.jpg" alt="Luca, founder of Fulcrum Technologies"></div>
-      <div class="cap">Luca, founder</div>
+      <div class="fr"><img src="img/luca.jpg" alt="Luca Blackwell, founder of Fulcrum Technologies"></div>
+      <div class="cap">Luca Blackwell, founder</div>
     </div>
     <div class="hc">
       <h1>Do you want to run leaner <em>and grow faster?</em></h1>
@@ -56,8 +56,8 @@
   <div class="in stats" id="stats">
     <div class="stat"><b>11</b><span>Projects delivered</span></div>
     <div class="stat"><b>5</b><span>Client companies</span></div>
-    <div class="stat"><b>4</b><span>Business areas covered</span></div>
-    <div class="stat"><b>1</b><span>Founder on every project</span></div>
+    <div class="stat"><b>50%</b><span>Less manual work, on average</span></div>
+    <div class="stat"><b>90%</b><span>Average accuracy of our AI systems</span></div>
   </div>
 </section>
 
@@ -83,17 +83,17 @@
 
 <section class="band grey" id="founder">
   <div class="in fgrid">
-    <div class="fr"><img src="img/luca.jpg" alt="Portrait of Luca"></div>
+    <div class="fr"><img src="img/luca.jpg" alt="Portrait of Luca Blackwell"></div>
     <div>
       <h2>About the founder</h2>
-      <p class="bio">Luca founded Fulcrum Technologies to give smaller companies the kind of operational systems that large companies take for granted. He saw how much of a growing business still runs on manual work that software could carry. At Fulcrum he leads every project personally: he sits with the people who do the work, finds the single point where a system will move the most weight, builds it, and stays on to keep it running.</p>
+      <p class="bio">Luca Blackwell founded Fulcrum Technologies to give smaller companies the kind of operational systems that large companies take for granted. He saw how much of a growing business still runs on manual work that software could carry. Fulcrum works closely with the people who do the work, finds the single point where a system will move the most weight, builds it, and stays on to keep it running.</p>
       <p class="bio">Before Fulcrum, he worked on AI operations at Glovo, on product and data at Factorial, and led an independent initiative that used AI to carry out authorised social engineering tests for companies.</p>
       <div class="tl">
         <h3>EXPERIENCE</h3>
         <div class="axis" id="axis"></div>
         <div class="lanes" id="lanes"></div>
       </div>
-      <div class="ctaRow" style="justify-content:flex-start;margin-top:0"><a class="btn xl" href="#contact">Talk to Luca</a><a class="btn o xl" href="work.html#experience">Full experience</a></div>
+      <div class="ctaRow" style="justify-content:flex-start;margin-top:0"><a class="btn xl" href="#contact">Talk to Luca Blackwell</a><a class="btn o xl" href="work.html#experience">Full experience</a></div>
     </div>
   </div>
 </section>
@@ -182,7 +182,7 @@ const faqs=[['Where do you work?','Internationally. Projects run remotely, with 
 $('#faqs').innerHTML=faqs.map((f,i)=>`<details${i?'':' open'}><summary>${f[0]}<i></i></summary><p>${f[1]}</p></details>`).join('');
 
 /* stats count-up */
-const so=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting||RM)return;so.unobserve(e.target);const n=+e.target.textContent;let st=null;const f=t=>{st??=t;const p=Math.min(1,(t-st)/1000);e.target.textContent=Math.round(n*(1-(1-p)**3));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}),{threshold:.8});
+const so=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting||RM)return;so.unobserve(e.target);const raw=e.target.textContent,n=parseFloat(raw),suf=raw.replace(/^[\d.]+/,'');let st=null;const f=t=>{st??=t;const p=Math.min(1,(t-st)/1000);e.target.textContent=Math.round(n*(1-(1-p)**3))+suf;if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}),{threshold:.8});
 $$('#stats b').forEach(b=>so.observe(b));
 
 /* nav */

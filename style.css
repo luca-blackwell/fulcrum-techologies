@@ -211,3 +211,16 @@ dialog#viewer::backdrop{background:rgba(0,0,0,.8)}
 .xc .role{font-weight:600;margin-bottom:8px}
 .xc ul{margin:0;padding-left:20px;display:grid;gap:8px;color:#333}
 @media(max-width:760px){.xc{grid-template-columns:minmax(0,1fr)}}
+
+/* nav highlight for Our work */
+.links>a.hot{color:#fff;border:1.5px solid #fff;border-radius:999px;padding:8px 18px;margin:0 6px;min-height:40px}
+.links>a.hot:hover{background:#fff;color:var(--k)}
+@media(max-width:980px){.links>a.hot{justify-content:center;margin:6px 0}}
+
+/* demo cards v2 */
+.dc .tx{gap:8px}
+.dc .tx p{color:#555}
+.dc button.cover{aspect-ratio:auto;background:var(--s);border-top:1px solid var(--line);padding:clamp(18px,2.4vw,28px) clamp(18px,2.4vw,28px) 0;display:block;overflow:hidden}
+.dc .cover img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top left;border-radius:10px 10px 0 0;border:1px solid var(--line);border-bottom:0;box-shadow:0 10px 30px rgba(0,0,0,.12);transition:transform .6s var(--e)}
+.dc:hover .cover img{transform:translateY(-6px) scale(1)}
+.dc .cover span{right:clamp(26px,3vw,40px);bottom:18px}

@@ -26,7 +26,7 @@
     <div class="dd"><button type="button" aria-haspopup="true">Services <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 3l4 4 4-4"/></svg></button>
       <div class="menu" id="svcmenu"></div></div>
     <a href="index.html#work">What we do</a>
-    <a href="work.html" aria-current="page">Our work</a>
+    <a href="work.html" class="hot" aria-current="page">Our work</a>
     <a href="index.html#founder">Founder</a>
     <a href="index.html#faq">FAQ</a>
     <a class="btn" href="index.html#contact">Ready to run leaner</a>
@@ -45,8 +45,8 @@
   <div class="in stats" id="stats">
     <div class="stat"><b>11</b><span>Projects delivered</span></div>
     <div class="stat"><b>5</b><span>Client companies</span></div>
-    <div class="stat"><b>4</b><span>Business areas covered</span></div>
-    <div class="stat"><b>10</b><span>Recurring workflows automated</span></div>
+    <div class="stat"><b>50%</b><span>Less manual work, on average</span></div>
+    <div class="stat"><b>90%</b><span>Average accuracy of our AI systems</span></div>
   </div>
 </section>
 
@@ -65,7 +65,7 @@
     <div class="head">
       <h2>System demos</h2>
       <p class="sub">Seven of the systems we build, shown screen by screen from start to finish.</p>
-      <p class="note">Each walkthrough follows a fictional company with sample data, so we can show the whole process without sharing client details. The box under each one shows what the same kind of system achieved in real client work.</p>
+      <p class="note">Each walkthrough follows a fictional company with sample data, so we can show the whole process without sharing client details.</p>
     </div>
     <div class="dgrid" id="dgrid"></div>
   </div>
@@ -75,7 +75,7 @@
   <div class="in">
     <div class="head">
       <h2>Experience</h2>
-      <p class="sub">Luca, the founder, leads every project. This is the work that led to Fulcrum.</p>
+      <p class="sub">The background of Luca Blackwell, founder of Fulcrum Technologies.</p>
     </div>
     <div class="xp" id="xp"></div>
   </div>
@@ -164,7 +164,7 @@ const demos=[
  ['document-processing','Document processing','Reads incoming orders and invoices, checks every field, enters them into your system and sends unclear ones for a quick review.','500+ documents a month, 80% fully automatic, 150+ hours saved.',
   ['A 3-page order at 6:40 AM',"It knows what it's reading",'Every field read, all 24 lines','Checked before it goes in','In the system in 21 seconds','Unclear? Fixed in seconds','Then it does the next jobs','Every document, on one screen','What changes for the business']]];
 const pad=n=>String(n).padStart(2,'0');
-$('#dgrid').innerHTML=demos.map((d,i)=>`<article class="dc"><button class="cover" data-d="${i}" aria-label="Open the ${d[1]} walkthrough"><img src="img/demos/${d[0]}/02-s.jpg" alt="" loading="lazy" width="720" height="405"><span>9 screens</span></button><div class="tx"><h3>${d[1]}</h3><p>${d[2]}</p><div class="real"><small>In client work</small>${d[3]}</div><button class="btn" data-d="${i}">View the walkthrough</button></div></article>`).join('')+`<article class="dc" style="background:var(--k);color:var(--w);border-color:var(--k)"><div class="tx" style="justify-content:center;padding:clamp(28px,4vw,48px)"><h3 style="font-size:clamp(26px,2.6vw,36px)">Need something different?</h3><p style="color:#c9c9c9">Every system is built around how your business already works. Tell us where the work piles up and we will tell you what we would build first.</p><a class="btn w" href="index.html#contact" style="margin-top:12px">Start a project</a></div></article>`;
+$('#dgrid').innerHTML=demos.map((d,i)=>`<article class="dc"><div class="tx"><h3>${d[1]}</h3><p>${d[2]}</p></div><button class="cover" data-d="${i}" aria-label="Open the ${d[1]} walkthrough, 9 screens"><img src="img/demos/${d[0]}/cover.jpg" alt="" loading="lazy" width="760" height="475"><span>View 9 screens →</span></button></article>`).join('')+`<article class="dc" style="background:var(--k);color:var(--w);border-color:var(--k)"><div class="tx" style="justify-content:center;padding:clamp(28px,4vw,48px)"><h3 style="font-size:clamp(26px,2.6vw,36px)">Need something different?</h3><p style="color:#c9c9c9">Every system is built around how your business already works. Tell us where the work piles up and we will tell you what we would build first.</p><a class="btn w" href="index.html#contact" style="margin-top:12px">Start a project</a></div></article>`;
 
 /* viewer */
 const dlg=$('#viewer');let cd=0,cs=0;
@@ -186,7 +186,7 @@ const xp=[
 $('#xp').innerHTML=xp.map(x=>`<div class="xc"><div><p class="when">${x[0]}</p><h3>${x[1]}</h3><p class="role">${x[2]}</p></div><ul>${x[3].map(l=>`<li>${l}</li>`).join('')}</ul></div>`).join('');
 
 /* stats count-up */
-const so=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting||RM)return;so.unobserve(e.target);const n=+e.target.textContent;let st=null;const f=t=>{st??=t;const p=Math.min(1,(t-st)/1000);e.target.textContent=Math.round(n*(1-(1-p)**3));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}),{threshold:.8});
+const so=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting||RM)return;so.unobserve(e.target);const raw=e.target.textContent,n=parseFloat(raw),suf=raw.replace(/^[\d.]+/,'');let st=null;const f=t=>{st??=t;const p=Math.min(1,(t-st)/1000);e.target.textContent=Math.round(n*(1-(1-p)**3))+suf;if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}),{threshold:.8});
 $$('#stats b').forEach(b=>so.observe(b));
 
 /* nav */
