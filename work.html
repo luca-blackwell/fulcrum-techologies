@@ -23,8 +23,6 @@
   </a>
   <button id="burger" aria-label="Open menu" aria-expanded="false"><svg width="18" height="12" viewBox="0 0 18 12" stroke="currentColor" stroke-width="1.8"><path d="M0 1h18M0 11h18"/></svg></button>
   <div class="links" id="links">
-    <div class="dd"><button type="button" aria-haspopup="true">Services <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 3l4 4 4-4"/></svg></button>
-      <div class="menu" id="svcmenu"></div></div>
     <a href="index.html#work">What we do</a>
     <a href="work.html" class="hot" aria-current="page">Our work</a>
     <a href="index.html#founder">Founder</a>
@@ -116,9 +114,8 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* services (same list as the home page) */
-const svc=['CRM setups and migrations','Workflow automations','API integrations','AI agents','Custom internal tools','Monthly support'];
+const svc=['AI outbound and lead generation', 'Lead follow-up and qualification', 'AI receptionists and booking', 'AI customer support agents', 'Content and review automation', 'Invoice and payment collection', 'Document processing and data entry', 'Workflow automation and reporting'];
 const id=s=>s.toLowerCase().replace(/[^a-z]+/g,'-');
-$('#svcmenu').innerHTML=svc.map(s=>`<a href="index.html#s-${id(s)}">${s}</a>`).join('');
 $('#fsvc').innerHTML=svc.map(s=>`<a href="index.html#s-${id(s)}">${s}</a>`).join('');
 
 /* results, from Luca's own figures */
@@ -193,7 +190,6 @@ $$('#stats b').forEach(b=>so.observe(b));
 const links=$('#links'),bg=$('#burger');
 bg.onclick=()=>{const o=links.classList.toggle('open');bg.setAttribute('aria-expanded',o)};
 links.addEventListener('click',e=>{if(e.target.closest('a')){links.classList.remove('open');bg.setAttribute('aria-expanded','false')}});
-$('.dd>button').addEventListener('click',e=>e.currentTarget.parentElement.classList.toggle('open'));
 }
 </script>
 </body>
