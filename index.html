@@ -84,14 +84,18 @@
     <div class="fr"><img src="img/luca.jpg" alt="Portrait of Luca Blackwell"></div>
     <div>
       <h2>About the founder</h2>
-      <p class="bio">Luca Blackwell founded Fulcrum Technologies to give smaller companies the kind of operational systems that large companies take for granted. He saw how much of a growing business still runs on manual work that software could carry. Fulcrum works closely with the people who do the work, finds the single point where a system will move the most weight, builds it, and stays on to keep it running.</p>
-      <p class="bio">Before Fulcrum, he worked on AI operations at Glovo, on product and data at Factorial, and led an independent initiative that used AI to carry out authorised social engineering tests for companies.</p>
-      <div class="tl">
-        <h3>EXPERIENCE</h3>
-        <div class="axis" id="axis"></div>
-        <div class="lanes" id="lanes"></div>
-      </div>
+      <p class="bio">Luca Blackwell founded Fulcrum Technologies to give smaller companies the kind of operational systems that large companies take for granted. He saw how much of a growing business still runs on manual work that software could carry.</p>
+      <p class="bio">Fulcrum works closely with the people who do the work, finds the single point where a system will move the most weight, builds it, and stays on to keep it running.</p>
     </div>
+  </div>
+  <div class="in path">
+    <h3 class="pathh">The path to Fulcrum</h3>
+    <ol class="stairs">
+      <li><span class="sn">01</span><b>AI security research</b><em>Independent Cyber Intelligence Initiative</em><p>Built AI agents that ran authorised attack simulations for 5 companies, testing how 200+ employees responded.</p><i></i></li>
+      <li><span class="sn">02</span><b>Product and data</b><em>Factorial</em><p>Turned customer calls and onboarding data into product changes at a fast-growing HR software company.</p><i></i></li>
+      <li><span class="sn">03</span><b>AI operations</b><em>Glovo</em><p>Helped bring AI into customer support, cutting first replies from 6 minutes to under 1 ahead of a 4-city rollout.</p><i></i></li>
+      <li class="now"><span class="sn">04</span><b>Founder</b><em>Fulcrum Technologies</em><p>Brings the same kind of systems to small and mid-sized businesses: 11 projects for 5 companies so far.</p><i></i></li>
+    </ol>
   </div>
 </section>
 
@@ -168,12 +172,6 @@ $('#chips').innerHTML=svc.map(s=>`<a class="chip" id="s-${id(s[0])}" href="#cont
 $('#fsvc').innerHTML=svc.map(s=>`<a href="#s-${id(s[0])}">${s[0]}</a>`).join('');
 $('#fs').innerHTML=[...svc.map(s=>s[0]),'Not sure yet'].map(s=>`<option>${s}</option>`).join('');
 $$('[data-need]').forEach(a=>a.addEventListener('click',()=>{$('#fs').value=a.dataset.need}));
-
-/* timeline */
-const t0=2024*12+3,t1=2026*12+12,span=t1-t0,pos=(y,m)=>((y*12+m-1)-t0)/span*100;
-const roles=[{a:[2024,4],b:[2025,6],t:'Independent Cyber Intelligence Initiative',r:'Founder and AI security researcher',d:'Apr 2024 to May 2025',ph:0},{a:[2025,5],b:[2025,9],t:'Factorial',r:'Product and Data Intern',d:'May to Aug 2025',ph:0},{a:[2026,5],b:[2026,9],t:'Glovo',r:'AI Operations Intern',d:'May to Aug 2026',ph:0},{a:[2026,9],b:[2026,13],t:'Fulcrum Technologies',r:'Founder',d:'Sep 2026 to now',ph:0}];
-$('#axis').innerHTML=[[2024,4,'Apr 2024'],[2025,1,'Jan 2025'],[2026,1,'Jan 2026'],[2026,13,'Now']].map(a=>`<span style="left:${pos(a[0],a[1])}%">${a[2]}</span>`).join('');
-$('#lanes').innerHTML=roles.map(o=>{const l=pos(...o.a);return `<div><div class="seg${o.ph?' ph':''}" style="left:${l}%;width:${pos(...o.b)-l}%"></div><div class="lab" style="${l>45?`margin-left:auto;text-align:right;right:${100-pos(...o.b)}%`:`left:${l}%`}"><b>${o.t}${o.ph?'<span class="phx">Placeholder</span>':''}</b>${o.r} · ${o.d}</div></div>`}).join('');
 
 /* faq */
 const faqs=[["Isn't this too expensive for a business our size?", "We start with one system, chosen because it saves the most time or brings in the most money, and we agree the expected result before anything is built. For example, one client's average time to get paid dropped from 34 to 20 days after we automated invoice collection. You pay for an outcome you can measure, not a long contract."], ["What if the AI makes a mistake in front of a customer?", "Every system works within rules you approve. It checks its own work, and anything unclear or sensitive goes to a person on your team. Our support agents resolve about 60% of enquiries on their own and pass the rest on with the full context, so your customers always get a correct answer."], ["Is our data safe?", "Systems run on your own accounts and tools wherever possible, with access only to the data they need. You own everything we build, and it is fully documented, so you always know what it does and where your data goes."], ["Will this replace our staff?", "No. It takes the repetitive work off them: the copy-paste, the reminders, the data entry. The workflows we have automated so far save 5 to 10 hours of admin a week, time your team can spend on customers and growth. They test the system while we build it, so they know it and trust it from day one."], ["We already tried ChatGPT or an automation tool. Why would this be different?", "A general tool doesn't know how your business works. We start by mapping your real process, then build a system connected to the tools you already use, like your CRM, calendar, email and accounting. That's why it keeps running after the first week instead of being forgotten."], ["How soon will we see results?", "You see the system working during the build, not only at launch, because we build in short cycles and test with your team. Once it's live, we measure it against the numbers agreed at the start, such as response time, hours saved or days to get paid."], ["What happens if something breaks after launch?", "You get documentation and a handover session, so your team knows how everything works. Optional monthly support covers monitoring, fixes and the next improvement, so the system keeps working as your business grows."]];
