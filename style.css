@@ -240,3 +240,10 @@ dialog#viewer::backdrop{background:rgba(0,0,0,.8)}
 .stairs li:nth-child(3){background:#2b2b2b;color:#fff;min-height:410px}
 .stairs li:nth-child(4){background:var(--k);color:#fff;min-height:470px}
 @media(max-width:860px){.stairs{grid-template-columns:minmax(0,1fr);border:0;gap:10px}.stairs li{min-height:0!important;border-radius:14px}.stairs li:nth-child(2){margin-left:6%}.stairs li:nth-child(3){margin-left:12%}.stairs li:nth-child(4){margin-left:18%}}
+
+/* testimonials: raw screenshots */
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px);align-items:start;max-width:1000px;margin:0 auto}
+.tgrid figure{margin:0}
+.tgrid img{width:100%;height:auto;border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.tgrid figcaption{font-size:14px;color:var(--g);margin-top:10px}
+@media(max-width:700px){.tgrid{grid-template-columns:minmax(0,1fr)}}
