@@ -11,4 +11,4 @@ Static site, no build step. `index.html` is the home page and `img/` holds the p
 ## Before going public
 
 - Add case studies to the empty Our work section (search `id="wgrid"`).
-- Wire the contact form to an inbox or booking link (search `id="form"`).
+- Contact form posts to FormSubmit (formsubmit.co/ajax/luca@fulcrum.contact). The first submission sends an activation email to that inbox.

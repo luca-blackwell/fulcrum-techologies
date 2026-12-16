@@ -135,15 +135,19 @@
           <label for="fc">Company<input id="fc" name="company" autocomplete="organization"></label>
           <label for="fs">What do you need?<select id="fs" name="need"></select></label>
         </div>
+        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
         <label for="fm">Where does the work pile up?<textarea id="fm" name="msg" placeholder="We copy every order from our shop into a spreadsheet, then into accounting..."></textarea></label>
         <button class="btn xl" type="submit">Send my brief</button>
       </form>
       <div id="done" role="status" aria-live="polite">
-        <b>Your brief is ready.</b>
-        <p class="mute" style="margin:6px 0 0">This form isn't connected to an inbox yet, so nothing was sent. Copy the brief below.</p>
+        <div id="sent"><b>Thanks, your brief was sent.</b>
+        <p class="mute" style="margin:6px 0 0">You'll get a reply at the email you gave.</p></div>
+        <div id="unsent"><b>Your brief couldn't be sent.</b>
+        <p class="mute" style="margin:6px 0 0">Please email it to <a href="mailto:luca@fulcrum.contact">luca@fulcrum.contact</a>. You can copy it below.</p>
         <pre id="brief"></pre>
-        <button class="btn" id="copy" type="button">Copy brief</button>
+        <button class="btn" id="copy" type="button">Copy brief</button></div>
       </div>
+      <p class="cmail">Prefer email? <a href="mailto:luca@fulcrum.contact">luca@fulcrum.contact</a></p>
     </div>
   </div>
 </section>
@@ -156,7 +160,7 @@
     </div>
     <div><h4>Services</h4><div id="fsvc"></div></div>
     <div><h4>Work</h4><a href="#work">What we do</a><a href="work.html">Our work</a><a href="work.html#results">Results</a><a href="work.html#demos">System demos</a></div>
-    <div><h4>Studio</h4><a href="#founder">Founder</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+    <div><h4>Studio</h4><a href="#founder">Founder</a><a href="#faq">FAQ</a><a href="#contact">Contact</a><a href="mailto:luca@fulcrum.contact">luca@fulcrum.contact</a></div>
   </div>
   <div class="fine">
     <span>© 2026 Fulcrum Technologies</span>
@@ -206,8 +210,11 @@ const loop=()=>{cu+=(tg-cu)*.08;beam.style.transform=`rotate(${cu.toFixed(2)}deg
 if(!RM)requestAnimationFrame(loop);
 
 /* form */
-$('#form').addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(!f.name.value.trim()||!/.+@.+\..+/.test(f.email.value)){(f.name.value.trim()?f.email:f.name).focus();return}
- $('#brief').textContent=`Name: ${f.name.value}\nEmail: ${f.email.value}\nCompany: ${f.company.value||'-'}\nNeed: ${f.need.value}\n\n${f.msg.value}`;f.style.display='none';$('#done').classList.add('on')});
+$('#form').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(!f.name.value.trim()||!/.+@.+\..+/.test(f.email.value)){(f.name.value.trim()?f.email:f.name).focus();return}
+ if(f._honey.value)return;const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Sending...';
+ $('#brief').textContent=`Name: ${f.name.value}\nEmail: ${f.email.value}\nCompany: ${f.company.value||'-'}\nNeed: ${f.need.value}\n\n${f.msg.value}`;
+ let ok=false;try{const r=await fetch('https://formsubmit.co/ajax/luca@fulcrum.contact',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({Name:f.name.value,Email:f.email.value,Company:f.company.value||'-',Need:f.need.value,Message:f.msg.value||'-',_replyto:f.email.value,_subject:`Website enquiry from ${f.name.value}`,_template:'table',_captcha:'false'})});const j=await r.json();ok=r.ok&&String(j.success)==='true'}catch(err){}
+ f.style.display='none';$('#'+(ok?'unsent':'sent')).style.display='none';$('#done').classList.add('on')});
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#brief').textContent);$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Select the text to copy'}});
 }
 </script>

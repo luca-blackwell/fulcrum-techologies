@@ -132,6 +132,8 @@ textarea{min-height:110px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--k);outline-offset:0}
 #done{display:none;background:var(--w);color:var(--k);border-radius:20px;padding:28px}
 #done.on{display:block}
+#done a{color:inherit;text-decoration:underline}
+.cmail{margin:16px 0 0;color:#c9c9c9}.cmail a{color:#fff;text-decoration:underline}
 #done pre{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--s);padding:14px;border-radius:10px;margin:12px 0}
 @media(max-width:860px){.cgrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.f2{grid-template-columns:minmax(0,1fr)}}
