@@ -210,7 +210,7 @@ const loop=()=>{cu+=(tg-cu)*.08;beam.style.transform=`rotate(${cu.toFixed(2)}deg
 if(!RM)requestAnimationFrame(loop);
 
 /* form: Web3Forms access key for luca@fulcrum.contact (public by design) */
-const W3F='';
+const W3F='fc8e879e-bdfe-401c-984b-dc2bf146f4af';
 $('#form').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(!f.name.value.trim()||!/.+@.+\..+/.test(f.email.value)){(f.name.value.trim()?f.email:f.name).focus();return}
  if(f.botcheck.value)return;const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Sending...';
  $('#brief').textContent=`Name: ${f.name.value}\nEmail: ${f.email.value}\nCompany: ${f.company.value||'-'}\nNeed: ${f.need.value}\n\n${f.msg.value}`;
