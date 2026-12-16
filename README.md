@@ -11,4 +11,4 @@ Static site, no build step. `index.html` is the home page and `img/` holds the p
 ## Before going public
 
 - Add case studies to the empty Our work section (search `id="wgrid"`).
-- Contact form posts to FormSubmit (formsubmit.co/ajax/luca@fulcrum.contact). The first submission sends an activation email to that inbox.
+- Contact form posts to Web3Forms. Put the access key (made for luca@fulcrum.contact at web3forms.com) in `W3F` in index.html. With no key, or if a send fails, visitors see their brief and a mailto link.

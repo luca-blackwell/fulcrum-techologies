@@ -135,7 +135,7 @@
           <label for="fc">Company<input id="fc" name="company" autocomplete="organization"></label>
           <label for="fs">What do you need?<select id="fs" name="need"></select></label>
         </div>
-        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+        <input type="text" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
         <label for="fm">Where does the work pile up?<textarea id="fm" name="msg" placeholder="We copy every order from our shop into a spreadsheet, then into accounting..."></textarea></label>
         <button class="btn xl" type="submit">Send my brief</button>
       </form>
@@ -209,11 +209,12 @@ lv.addEventListener('pointerdown',e=>{const r=lv.getBoundingClientRect();tg=(e.c
 const loop=()=>{cu+=(tg-cu)*.08;beam.style.transform=`rotate(${cu.toFixed(2)}deg)`;requestAnimationFrame(loop)};
 if(!RM)requestAnimationFrame(loop);
 
-/* form */
+/* form: Web3Forms access key for luca@fulcrum.contact (public by design) */
+const W3F='';
 $('#form').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(!f.name.value.trim()||!/.+@.+\..+/.test(f.email.value)){(f.name.value.trim()?f.email:f.name).focus();return}
- if(f._honey.value)return;const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Sending...';
+ if(f.botcheck.value)return;const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Sending...';
  $('#brief').textContent=`Name: ${f.name.value}\nEmail: ${f.email.value}\nCompany: ${f.company.value||'-'}\nNeed: ${f.need.value}\n\n${f.msg.value}`;
- let ok=false;try{const r=await fetch('https://formsubmit.co/ajax/luca@fulcrum.contact',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({Name:f.name.value,Email:f.email.value,Company:f.company.value||'-',Need:f.need.value,Message:f.msg.value||'-',_replyto:f.email.value,_subject:`Website enquiry from ${f.name.value}`,_template:'table',_captcha:'false'})});const j=await r.json();ok=r.ok&&String(j.success)==='true'}catch(err){}
+ let ok=false;if(W3F){const c=new AbortController();const t=setTimeout(()=>c.abort(),12000);try{const r=await fetch('https://api.web3forms.com/submit',{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({access_key:W3F,subject:`Website enquiry from ${f.name.value}`,from_name:'Fulcrum website',replyto:f.email.value,Name:f.name.value,Email:f.email.value,Company:f.company.value||'-',Need:f.need.value,Message:f.msg.value||'-'})});const j=await r.json();ok=r.ok&&j.success===true}catch(err){}clearTimeout(t)}
  f.style.display='none';$('#'+(ok?'unsent':'sent')).style.display='none';$('#done').classList.add('on')});
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#brief').textContent);$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Select the text to copy'}});
 }
