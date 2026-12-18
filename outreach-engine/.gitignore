@@ -1,0 +1,9 @@
+# Never commit secrets or data
+secrets/
+data/
+config.toml
+*.db
+*.db-*
+__pycache__/
+.venv/
+.pytest_cache/
