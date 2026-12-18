@@ -297,3 +297,9 @@ dialog#viewer::backdrop{background:rgba(0,0,0,.8)}
 .feat .btn{margin-right:10px;margin-top:6px}
 @media(max-width:900px){.feat{grid-template-columns:minmax(0,1fr)}}
 .otherh{font-size:clamp(24px,2.6vw,34px);margin:clamp(48px,6vw,80px) 0 10px}
+.feat button.fcov{all:unset;cursor:pointer;display:block;position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:var(--s2)}
+.feat button.fcov img{width:100%;height:100%;object-fit:cover;transition:transform .8s var(--e)}
+.feat button.fcov:hover img{transform:scale(1.02)}
+.feat button.fcov span{position:absolute;right:14px;bottom:14px;background:var(--k);color:var(--w);font:800 12px var(--d);padding:8px 14px;border-radius:99px;text-transform:uppercase;letter-spacing:.04em}
+.feat button.fcov:focus-visible{outline:3px solid #888;outline-offset:2px}
+.tgrid:has(figure:only-child){grid-template-columns:minmax(0,420px);justify-content:center}
