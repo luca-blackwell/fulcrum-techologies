@@ -1,0 +1,42 @@
+# Copy this file to config.toml and fill in the blanks.
+# config.toml is ignored by git, so your settings never leave your PC.
+
+[identity]
+sender = "luca@fulcrum.contact"        # the inbox the system sends from and reads
+sender_name = "Luca Blackwell"
+summary_to = "luca@fulcrum.contact"    # where the 18:00 daily summary goes
+home_timezone = "Europe/Madrid"
+
+[paths]
+data_dir = "data"                        # database, logs
+credentials = "secrets/credentials.json" # downloaded from Google Cloud (see SETUP.md)
+token = "secrets/token.json"             # created on first sign-in
+
+[sheet]
+spreadsheet_id = "1n1UYSjTmPU53BR_QBS_GGK4UYu2skVGl5-lL-DVl6Z4"
+leads_tab = "Leads"
+pipeline_tab = "Pipeline"
+
+[sending]
+window_start = "07:40"          # recipient's local time
+window_end = "10:20"
+min_gap_minutes = 6
+weekdays_only = true
+follow_up_days = [3, 7, 12, 18] # days after the first email
+switch_channel_day = 14         # no reply by then: flag for LinkedIn / 2nd email / Instagram
+# US commercial email law (CAN-SPAM) asks for a postal address and a way to opt out.
+# "undecided"     = no first emails to US leads until you choose
+# "footer"        = small grey line under the signature (fill postal_address)
+# "linkedin_only" = US leads go to LinkedIn, never email
+us_email_mode = "undecided"
+postal_address = ""
+
+[model]
+ollama_url = "http://localhost:11434"
+name = "qwen3.8:27b"            # under 16 GB of graphics memory or no card: "gemma4:26b"
+temperature = 0.4
+think = false                   # thinking off for drafting keeps it fast
+timeout_seconds = 600
+
+[labels]
+prefix = "Fulcrum"
