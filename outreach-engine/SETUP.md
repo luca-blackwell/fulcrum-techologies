@@ -16,9 +16,11 @@ Open **PowerShell** (press the Windows key, type PowerShell, press Enter) and pa
 
 ```
 cd $HOME
-git clone https://github.com/lucablackwell-fulcrum/fulcrum-techologies.git
+git clone https://github.com/luca-blackwell/fulcrum-techologies.git
 cd fulcrum-techologies\outreach-engine
 ```
+
+If Git asks you to sign in to GitHub, a browser window opens: sign in and approve. Until the pull request is merged, also run `git checkout claude/project-thread-rovu9d`.
 
 Later, to get updates I make: `cd $HOME\fulcrum-techologies; git pull`.
 
