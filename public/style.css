@@ -140,3 +140,7 @@ footer .in{display:flex;justify-content:space-between;align-items:center;gap:16p
   .wm small{display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+
+.btn.sm{padding:11px 20px;font-size:14px;margin-top:22px}
+a.shot{text-decoration:none;transition:transform .3s,box-shadow .3s}
+a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 40px 60px -28px rgba(0,0,0,.28)}

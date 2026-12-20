@@ -1,0 +1,80 @@
+import { esc, initials } from './data.js';
+
+const P = {
+  home: '<path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z"/>',
+  jobs: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5 6h6M5 8.5h6M5 11h3.5"/>',
+  cal: '<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
+  users: '<circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5c.6-2.4 2.4-3.6 4.5-3.6s3.9 1.2 4.5 3.6M11 3.2a2.4 2.4 0 0 1 0 4.6M12.4 9.9c1 .5 1.7 1.6 2.1 3.6"/>',
+  bld: '<path d="M3 13.5v-11h6v11M9 6h4v7.5M2 13.5h12M5 5h2M5 7.5h2M5 10h2"/>',
+  inv: '<path d="M4 1.8h8v12.4l-2-1.2-2 1.2-2-1.2-2 1.2z"/><path d="M6 5h4M6 7.5h4M6 10h2"/>',
+  chart: '<path d="M2.5 13.5h11M4.5 11V7.5M7.5 11V4M10.5 11V8.5M13.5 11V5.5"/>',
+  hist: '<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.6h2.6M8 5v3.2l2 1.3"/>',
+  plug: '<path d="M6 1.8v3M10 1.8v3M4 4.8h8v2.7a4 4 0 0 1-8 0zM8 11.5v2.7"/>',
+  lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
+  search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/>',
+  plus: '<path d="M8 3v10M3 8h10"/>',
+  undo: '<path d="M5.5 4 2.5 7l3 3"/><path d="M2.5 7h7a4 4 0 0 1 0 8H7"/>',
+  check: '<path d="m3 8.5 3 3 7-7"/>',
+  pin: '<path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/>',
+  cam: '<path d="M2 5.5h2.5L6 3.5h4l1.5 2H14v7.5H2z"/><circle cx="8" cy="9" r="2.3"/>',
+  pen: '<path d="M10.5 2.5 13.5 5.5 6 13H3v-3z"/>',
+  wifi: '<path d="M1.5 6a9.5 9.5 0 0 1 13 0M3.8 8.4a6.3 6.3 0 0 1 8.4 0M6.1 10.8a3 3 0 0 1 3.8 0"/><circle cx="8" cy="13" r=".8" fill="currentColor"/>',
+  off: '<path d="M2 2l12 12M1.5 6a9.5 9.5 0 0 1 4-2.3M10 3.9a9.5 9.5 0 0 1 4.5 2.1M3.8 8.4a6.3 6.3 0 0 1 2.6-1.4M6.1 10.8a3 3 0 0 1 3.8 0"/>',
+  bolt: '<path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z"/>',
+  chev: '<path d="m6 3.5 4.5 4.5L6 12.5"/>',
+  back: '<path d="M10 3.5 5.5 8l4.5 4.5"/>',
+};
+export const ic = (n, cls = '') => `<svg class="${cls}" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
+
+const COLORS = ['#3b5bfd', '#14a05a', '#d98a00', '#7c5cff', '#e0433b', '#0e7490', '#be185d', '#4d7c0f', '#9a3412', '#334155'];
+export const avatar = (name, size = 22) => {
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `<span class="av" style="background:${COLORS[h % COLORS.length]};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${esc(initials(name))}</span>`;
+};
+
+export function toast(msg, action) {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span>${msg}</span>` + (action ? `<button>${action.label}</button>` : '');
+  if (action) el.querySelector('button').onclick = () => { action.run(); el.remove(); };
+  box.appendChild(el);
+  setTimeout(() => el.remove(), action ? 6000 : 3200);
+  while (box.children.length > 3) box.firstChild.remove();
+}
+
+const overlay = () => document.getElementById('overlay');
+export function closeOverlay() { const o = overlay(); o.className = ''; o.innerHTML = ''; }
+export function openOverlay(html) {
+  const o = overlay();
+  o.innerHTML = html; o.className = 'on';
+  o.onclick = (e) => { if (e.target === o) closeOverlay(); };
+  return o;
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && overlay().className) closeOverlay(); });
+
+// ⌘K command palette. items: [{group,label,hint,run}]
+export function palette(getItems) {
+  const o = openOverlay(`<div class="pal" role="dialog" aria-label="Command menu"><input placeholder="Type a command or search jobs, customers, people…" aria-label="Search"><ul></ul></div>`);
+  const input = o.querySelector('input');
+  const ul = o.querySelector('ul');
+  let sel = 0, items = [];
+  const draw = () => {
+    items = getItems(input.value.trim().toLowerCase()).slice(0, 40);
+    let g = '';
+    ul.innerHTML = items.map((it, i) => {
+      const head = it.group !== g ? `<div class="grp">${(g = it.group)}</div>` : '';
+      return head + `<li data-i="${i}" class="${i === sel ? 'on' : ''}">${it.icon ? ic(it.icon) : ''}<span>${esc(it.label)}</span><small>${esc(it.hint || '')}</small></li>`;
+    }).join('') || '<div class="grp">No results</div>';
+  };
+  input.oninput = () => { sel = 0; draw(); };
+  input.onkeydown = (e) => {
+    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, items.length - 1); draw(); e.preventDefault(); }
+    if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); }
+    if (e.key === 'Enter' && items[sel]) { closeOverlay(); items[sel].run(); }
+    ul.querySelector('li.on')?.scrollIntoView({ block: 'nearest' });
+  };
+  ul.onclick = (e) => { const li = e.target.closest('li'); if (li) { closeOverlay(); items[+li.dataset.i].run(); } };
+  draw();
+  input.focus();
+}
