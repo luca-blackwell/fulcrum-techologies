@@ -1,14 +1,13 @@
 # Fulcrum Technologies website
 
-Static site, no build step. `index.html` is the home page and `img/` holds the photos.
+Static one-page site, no build step. Everything served lives in `public/`: `index.html` is the page, `style.css` the styles, `img/` the logo, photo and glass artwork.
 
-## Deploy on Cloudflare Pages
+## Deploy
 
-1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick this repo.
-2. Framework preset: None. Build command: leave empty. Build output directory: `/`.
-3. Save and deploy. Every push to `main` redeploys.
+Cloudflare Workers Builds deploys this repo with `wrangler.jsonc`, which serves `public/` as static assets. Every push to `main` redeploys.
 
-## Before going public
+`public/_redirects` sends the old `/about` and `/work` URLs to the matching sections of the home page.
 
-- Add case studies to the empty Our work section (search `id="wgrid"`).
-- Contact form posts to Web3Forms. Put the access key (made for luca@fulcrum.contact at web3forms.com) in `W3F` in index.html. With no key, or if a send fails, visitors see their brief and a mailto link.
+## Adding a finished project
+
+Copy one `<article class="project">` block inside `#work`, swap the mock for a screenshot (`<img>` inside `.shot`), and change the tag from "In progress".
