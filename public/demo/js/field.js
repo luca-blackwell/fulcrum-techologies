@@ -177,7 +177,9 @@ function conflictSheet() {
   const keys = Object.keys(theirs.patch).filter((k) => k in op.patch && k !== 'status');
   const who = theirs.actor === 'u1' ? 'Elena' : theirs.actor === 'u2' ? 'Jordi' : 'The office';
   const show = (v) => (typeof v === 'string' ? esc(v) : v == null ? '—' : esc(JSON.stringify(v)).slice(0, 80));
-  return `<div class="sheet" role="dialog" aria-label="Sync conflict"><h3>Two people changed the same job</h3><p class="muted">${who} edited ${keys.join(', ')} on ${op.jobId} while you had no signal. Nothing is lost: choose what to keep.</p>
+  const anim = F.conflictSeen ? ' style="animation:none"' : '';
+  F.conflictSeen = true;
+  return `<div class="sheet"${anim} role="dialog" aria-label="Sync conflict"><h3>Two people changed the same job</h3><p class="muted">${who} edited ${keys.join(', ')} on ${op.jobId} while you had no signal. Nothing is lost: choose what to keep.</p>
   ${keys.map((k) => `<div class="cmp"><div><b>${who}'s version</b>${show(theirs.patch[k])}</div><div><b>Your version</b>${show(op.patch[k])}</div></div>`).join('')}
   ${keys.includes('notes') ? '<button class="mbtn" data-r="merge">Keep both</button>' : ''}
   <button class="mbtn sec" data-r="mine">Keep mine</button><button class="mbtn sec" data-r="theirs">Keep ${who}'s</button></div>`;
@@ -192,7 +194,7 @@ export function resolve(choice) {
     const mine = op.patch.notes.split('\n').filter((l) => l.startsWith('Marc:')).join('\n');
     patch.notes = theirs.patch.notes + (mine ? '\n' + mine : '');
   }
-  F.conflict = null;
+  F.conflict = null; F.conflictSeen = false;
   updateJob(op.jobId, patch, TECH, op.label + (choice === 'merge' ? ' (merged with office edits)' : choice === 'theirs' ? ' (kept office edits)' : ' (kept own edits)'), { offline: true, madeAt: op.t });
   F.outbox.shift(); saveOutbox();
   F.offlineSince = new Date().toISOString();
