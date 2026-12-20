@@ -5,9 +5,5 @@
     "directory": "./public",
     "not_found_handling": "404-page"
   },
-  "routes": [
-    { "pattern": "fulcrum.contact", "custom_domain": true },
-    { "pattern": "www.fulcrum.contact", "custom_domain": true }
-  ],
   "previews": {}
 }
