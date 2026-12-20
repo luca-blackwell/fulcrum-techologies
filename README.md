@@ -1,14 +1,12 @@
 # Fulcrum Technologies website
 
-Static one-page site, no build step. `index.html` is the page, `style.css` the styles, `img/` the logo, photo and glass artwork.
+Static one-page site, no build step. Everything served lives in `public/`: `index.html` is the page, `style.css` the styles, `img/` the logo, photo and glass artwork.
 
-## Deploy on Cloudflare Pages
+## Deploy
 
-1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick this repo.
-2. Framework preset: None. Build command: leave empty. Build output directory: `/`.
-3. Save and deploy. Every push to `main` redeploys.
+Cloudflare Workers Builds deploys this repo with `wrangler.jsonc`, which serves `public/` as static assets. Every push to `main` redeploys.
 
-`_redirects` sends the old `/about` and `/work` URLs to the matching sections of the home page.
+`public/_redirects` sends the old `/about` and `/work` URLs to the matching sections of the home page.
 
 ## Adding a finished project
 
