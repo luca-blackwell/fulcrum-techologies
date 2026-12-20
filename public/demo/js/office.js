@@ -40,7 +40,7 @@ export function mountOffice(el) {
 function shell() {
   root.innerHTML = `
   <aside class="side">
-    <div class="org"><span class="lg">C</span><div><b>Corva Facilities</b><small>62 people · Barcelona</small></div></div>
+    <div class="org"><span class="lg">C</span><div><b>Corva Facilities</b><small>62 people · Austin, TX</small></div></div>
     <button class="srch" id="ok">${ic('search')}Search…<kbd>⌘K</kbd></button>
     <nav id="nav"></nav>
     <div class="me"><label for="role">Viewing as</label>
@@ -91,7 +91,7 @@ function drawMain() {
 
 // ---------- dashboard ----------
 function dash() {
-  header('Dashboard', `<span class="muted">${TODAY.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
+  header('Dashboard', `<span class="muted">${TODAY.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
   const today = db.jobs.filter((j) => sameDay(j.start, TODAY) && j.status !== 'cancelled');
   const done = today.filter((j) => ['done', 'invoiced', 'paid'].includes(j.status)).length;
   const month = db.jobs.filter((j) => { const d = new Date(j.start); return d.getMonth() === TODAY.getMonth() && d.getFullYear() === TODAY.getFullYear() && ['done', 'invoiced', 'paid'].includes(j.status); });
@@ -143,10 +143,10 @@ function revenueChart() {
   const vals = [], labels = [];
   for (let k = 5; k >= 0; k--) {
     const d = new Date(TODAY.getFullYear(), TODAY.getMonth() - k, 1);
-    labels.push(d.toLocaleDateString('en-GB', { month: 'short' }));
+    labels.push(d.toLocaleDateString('en-US', { month: 'short' }));
     vals.push(db.jobs.filter((j) => { const x = new Date(j.start); return x.getMonth() === d.getMonth() && x.getFullYear() === d.getFullYear() && ['done', 'invoiced', 'paid'].includes(j.status); }).reduce((s, j) => s + j.price, 0));
   }
-  return bars(vals, labels, (v) => '€' + Math.round(v / 1000) + 'k');
+  return bars(vals, labels, (v) => '$' + Math.round(v / 1000) + 'k');
 }
 function weeklyChart() {
   const vals = [], labels = [];
@@ -179,7 +179,7 @@ function jobs() {
   const rows = jobRows();
   mbody.innerHTML = `<div class="tbar"><input id="q" placeholder="Filter by job, customer or technician" value="${esc(S.q)}" aria-label="Filter jobs">
     <div class="chips">${Object.entries(FILTERS).map(([k, v]) => `<button class="chip ${S.filter === k && !S.stress ? 'on' : ''}" data-f="${k}">${v}</button>`).join('')}</div>
-    <span class="ct">${rows.length.toLocaleString('en-GB')} jobs</span>
+    <span class="ct">${rows.length.toLocaleString('en-US')} jobs</span>
     <button class="btn sm" id="stress" title="Shows that the table stays fast at scale">${S.stress ? 'Back to real data' : 'Load 50,000 jobs'}</button></div>
     <div class="thead"><span>ID</span><span>Job</span><span>Customer</span><span>Technician</span><span>Status</span><span>Date</span><span style="text-align:right">${role().money ? 'Value' : ''}</span></div>
     <div class="vlist" id="vl" style="height:${rows.length * 38}px"></div>`;
@@ -251,7 +251,7 @@ function drawer(id) {
       <dt>Site</dt><dd>${esc(site(j).name)} <span class="muted">· ${esc(site(j).address)}</span></dd>
       <dt>Technician</dt><dd><select id="tech" ${role().assign ? '' : 'disabled'}><option value="">Unassigned</option>${techs.map((t) => `<option value="${t.id}" ${t.id === j.techId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></dd>
       <dt>Status</dt><dd><select id="stat" ${role().assign ? '' : 'disabled'}>${[...STATUSES, 'cancelled'].map((s) => `<option value="${s}" ${s === j.status ? 'selected' : ''}>${STATUS_LABEL[s]}</option>`).join('')}</select></dd>
-      <dt>When</dt><dd>${new Date(j.start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtTime(j.start)} · ${j.hours}h</dd>
+      <dt>When</dt><dd>${new Date(j.start).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtTime(j.start)} · ${j.hours}h</dd>
       ${role().money ? `<dt>Value</dt><dd>${fmtMoney(j.price)}${j.invoiceNo ? ` <span class="muted mono">${j.invoiceNo}</span>` : ''}</dd>` : ''}
       <dt>Client approval</dt><dd>${j.approved ? '<span style="color:var(--green)">Approved</span>' : '<span class="muted">Waiting for client</span>'}</dd>
     </dl>
@@ -260,7 +260,7 @@ function drawer(id) {
     ${j.checklist ? `<div><div class="lbl">Checklist</div><div class="note">${j.checklist.map((c) => `${c.done ? '✓' : '○'} ${esc(c.t)}`).join('<br>')}</div></div>` : ''}
     ${j.photos.length ? `<div><div class="lbl">Photos from site</div><div class="photos">${j.photos.map((p) => `<img src="${p}" alt="Site photo">`).join('')}</div></div>` : ''}
     ${j.signature ? `<div><div class="lbl">Customer signature</div><div class="sig"><img src="${j.signature}" alt="Signature"></div></div>` : ''}
-    <div><div class="lbl">History</div><div class="tl">${hist.map((e) => `<div class="tli"><i></i><div><b>${esc(actorName(e.actor))}</b> ${esc(e.label)}<small>${ago(e.t)}${e.offline ? ' · made offline, synced later' : ''}</small></div></div>`).join('')}<div class="tli"><i></i><div><b>Jordi Vidal</b> created this job<small>${fmtDate(new Date(new Date(j.start) - 3 * DAY).toISOString())}</small></div></div></div></div>
+    <div><div class="lbl">History</div><div class="tl">${hist.map((e) => `<div class="tli"><i></i><div><b>${esc(actorName(e.actor))}</b> ${esc(e.label)}<small>${ago(e.t)}${e.offline ? ' · made offline, synced later' : ''}</small></div></div>`).join('')}<div class="tli"><i></i><div><b>Jake Turner</b> created this job<small>${fmtDate(new Date(new Date(j.start) - 3 * DAY).toISOString())}</small></div></div></div></div>
   </div>
   <div class="da">${actions(j)}</div>`;
   root.querySelector('.main').appendChild(d);
@@ -327,7 +327,7 @@ export function newJob(prefill = {}) {
 // ---------- schedule ----------
 function schedule() {
   const day = new Date(TODAY.getTime() + S.day * DAY);
-  header('Schedule', `<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
+  header('Schedule', `<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
   root.querySelector('#dp').onclick = () => { S.day--; schedule(); };
   root.querySelector('#dn').onclick = () => { S.day++; schedule(); };
   root.querySelector('#dt').onclick = () => { S.day = 0; schedule(); };
@@ -338,7 +338,7 @@ function schedule() {
   const blk = (j, abs = true) => { const p = pos(j); return `<div class="blk st-${j.status}" draggable="${role().assign}" data-id="${j.id}" style="${abs ? `left:${p.left}%;width:${p.width}%` : ''}" title="${esc(j.title)} · ${esc(customer(j.customerId).name)}"><b>${esc(j.title)}</b> · ${esc(customer(j.customerId).name)}</div>`; };
   const now = new Date(); const nowH = now.getHours() + now.getMinutes() / 60;
   mbody.innerHTML = `<div class="unassigned"><span class="muted">Unassigned (${un.length})${role().assign ? ', drag onto a technician:' : ''}</span>${un.slice(0, 8).map((j) => blk(j, false)).join('')}</div>
-  <div class="board"><div class="corner"></div><div class="hours">${Array.from({ length: 16 }, (_, i) => `<span>${String(7 + i).padStart(2, '0')}:00</span>`).join('')}</div>
+  <div class="board"><div class="corner"></div><div class="hours">${Array.from({ length: 16 }, (_, i) => `<span>${(7 + i) % 12 || 12} ${7 + i < 12 ? 'AM' : 'PM'}</span>`).join('')}</div>
   ${techs.map((t) => `<div class="tname">${avatar(t.name)}<span>${esc(t.name)}</span></div><div class="lane" data-tech="${t.id}">${S.day === 0 && nowH > 7 && nowH < 23 ? `<div class="nowline" style="left:${((nowH - 7) / 16) * 100}%"></div>` : ''}${dayJobs.filter((j) => j.techId === t.id).map((j) => blk(j)).join('')}</div>`).join('')}</div>`;
   let dragId = null;
   mbody.querySelectorAll('.blk').forEach((b) => {
@@ -405,7 +405,7 @@ function reports() {
   const cust = {};
   last90.forEach((j) => { cust[j.customerId] = (cust[j.customerId] || 0) + j.price; });
   const top = Object.entries(cust).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  mbody.innerHTML = `<div class="dash"><div class="kpis"><div class="kpi"><span>Revenue, 90 days</span><b>${fmtMoney(last90.reduce((s, j) => s + j.price, 0))}</b><small>+9% vs previous 90</small></div><div class="kpi"><span>Jobs completed</span><b>${last90.length.toLocaleString('en-GB')}</b><small>in 90 days</small></div><div class="kpi"><span>Average job value</span><b>${fmtMoney(last90.reduce((s, j) => s + j.price, 0) / last90.length)}</b><small>+€14</small></div><div class="kpi"><span>On-time arrival</span><b>94.2%</b><small>from GPS check-ins</small></div></div>
+  mbody.innerHTML = `<div class="dash"><div class="kpis"><div class="kpi"><span>Revenue, 90 days</span><b>${fmtMoney(last90.reduce((s, j) => s + j.price, 0))}</b><small>+9% vs previous 90</small></div><div class="kpi"><span>Jobs completed</span><b>${last90.length.toLocaleString('en-US')}</b><small>in 90 days</small></div><div class="kpi"><span>Average job value</span><b>${fmtMoney(last90.reduce((s, j) => s + j.price, 0) / last90.length)}</b><small>+$14</small></div><div class="kpi"><span>On-time arrival</span><b>94.2%</b><small>from GPS check-ins</small></div></div>
   <div class="grid2"><div class="card"><h3>Revenue by service, 90 days</h3><div style="padding:10px 14px 14px;display:grid;gap:8px">${svc.map(([n, v]) => `<div style="display:grid;grid-template-columns:150px 1fr 70px;gap:10px;align-items:center"><span>${n}</span><span style="height:8px;border-radius:4px;background:#0b0b0c;width:${(v / max) * 100}%"></span><span class="muted" style="text-align:right">${fmtMoney(v)}</span></div>`).join('')}</div></div>
   <div class="card"><h3>Top customers, 90 days</h3>${top.map(([id, v]) => `<div class="li">${avatar(customer(id).name)}<span>${esc(customer(id).name)}</span><span class="sp"></span><b style="font-weight:500">${fmtMoney(v)}</b></div>`).join('')}</div></div>
   <div class="card"><h3>Revenue, last 6 months</h3><div class="chart">${revenueChart()}</div></div></div>`;

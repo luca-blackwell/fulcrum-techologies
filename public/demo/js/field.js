@@ -29,7 +29,7 @@ export function mountField(node) {
   setInterval(() => { const c = el.querySelector('.clock'); if (c) c.textContent = clock(); }, 20000);
 }
 
-const clock = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const clock = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const snap = () => JSON.parse(JSON.stringify(db.jobs.filter((j) => j.techId === TECH)));
 
 // What the phone shows: the server copy when online, or the snapshot taken when
@@ -69,11 +69,11 @@ function banner() {
 function home(list) {
   const todayList = list.filter((j) => sameDay(j.start, TODAY));
   const left = todayList.filter((j) => ['scheduled', 'in_progress', 'new'].includes(j.status)).length;
-  return `<div class="ph"><h2>Today</h2><p>${TODAY.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${left} job${left === 1 ? '' : 's'} left</p></div>
+  return `<div class="ph"><h2>Today</h2><p>${TODAY.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })} · ${left} job${left === 1 ? '' : 's'} left</p></div>
   <div class="pbody">
-    <div class="toggle"><span><b style="font-weight:600">Simulate no signal</b><br><span class="muted" style="font-size:11.5px">Like a basement or a lift shaft</span></span><button class="sw ${F.online ? '' : 'on'}" id="net" aria-label="Toggle signal" role="switch" aria-checked="${!F.online}"></button></div>
+    <div class="toggle"><span><b style="font-weight:600">Simulate no signal</b><br><span class="muted" style="font-size:11.5px">Like a basement or an elevator shaft</span></span><button class="sw ${F.online ? '' : 'on'}" id="net" aria-label="Toggle signal" role="switch" aria-checked="${!F.online}"></button></div>
     ${banner()}
-    ${list.map((j) => `<button class="mcard" data-j="${j.id}"><div class="r"><b>${sameDay(j.start, TODAY) ? fmtTime(j.start) : new Date(j.start).toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + fmtTime(j.start)}</b><span class="sp"></span><span class="pill st-${j.status}"><i></i>${STATUS_LABEL[j.status]}</span></div><h4>${esc(j.title)}</h4><p>${esc(customer(j.customerId).name)} · ${esc(site(j).address)}</p>${j.pending ? `<p style="color:#8a5800">⏳ ${j.pending} change${j.pending > 1 ? 's' : ''} waiting for signal</p>` : ''}</button>`).join('') || '<div class="mcard"><p>No jobs today.</p></div>'}
+    ${list.map((j) => `<button class="mcard" data-j="${j.id}"><div class="r"><b>${sameDay(j.start, TODAY) ? fmtTime(j.start) : new Date(j.start).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + fmtTime(j.start)}</b><span class="sp"></span><span class="pill st-${j.status}"><i></i>${STATUS_LABEL[j.status]}</span></div><h4>${esc(j.title)}</h4><p>${esc(customer(j.customerId).name)} · ${esc(site(j).address)}</p>${j.pending ? `<p style="color:#8a5800">⏳ ${j.pending} change${j.pending > 1 ? 's' : ''} waiting for signal</p>` : ''}</button>`).join('') || '<div class="mcard"><p>No jobs today.</p></div>'}
   </div>`;
 }
 
@@ -132,7 +132,7 @@ function submit(jobId, patch, label) {
 function checkIn(j) {
   const s = site(j);
   let h = 0; for (const ch of s.address) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const lat = 41.38 + (h % 400) / 10000, lng = 2.15 + ((h >> 8) % 500) / 10000;
+  const lat = 30.26 + (h % 400) / 10000, lng = -97.75 + ((h >> 8) % 500) / 10000;
   submit(j.id, { status: 'in_progress', checkin: { lat, lng, acc: 4 + (h % 9), t: new Date().toISOString() } }, 'checked in on site');
 }
 
@@ -141,7 +141,7 @@ function addPhoto(j, dataUrl) { F.draft[j.id].photos.push(dataUrl); draw(); }
 function complete(j) {
   const d = F.draft[j.id];
   const patch = { status: 'done', checklist: d.checks, photos: d.photos, signature: d.sig };
-  if (d.note.trim()) patch.notes = (j.notes ? j.notes + '\n' : '') + 'Marc: ' + d.note.trim();
+  if (d.note.trim()) patch.notes = (j.notes ? j.notes + '\n' : '') + 'Mike: ' + d.note.trim();
   submit(j.id, patch, 'completed the job');
   delete F.draft[j.id];
   F.screen = 'home';
@@ -175,7 +175,7 @@ function flush() {
 function conflictSheet() {
   const { op, theirs } = F.conflict;
   const keys = Object.keys(theirs.patch).filter((k) => k in op.patch && k !== 'status');
-  const who = theirs.actor === 'u1' ? 'Elena' : theirs.actor === 'u2' ? 'Jordi' : 'The office';
+  const who = theirs.actor === 'u1' ? 'Rachel' : theirs.actor === 'u2' ? 'Jake' : 'The office';
   const show = (v) => (typeof v === 'string' ? esc(v) : v == null ? '—' : esc(JSON.stringify(v)).slice(0, 80));
   const anim = F.conflictSeen ? ' style="animation:none"' : '';
   F.conflictSeen = true;
@@ -191,7 +191,7 @@ export function resolve(choice) {
   const patch = { ...op.patch };
   if (choice === 'theirs') keys.forEach((k) => delete patch[k]);
   if (choice === 'merge' && keys.includes('notes')) {
-    const mine = op.patch.notes.split('\n').filter((l) => l.startsWith('Marc:')).join('\n');
+    const mine = op.patch.notes.split('\n').filter((l) => l.startsWith('Mike:')).join('\n');
     patch.notes = theirs.patch.notes + (mine ? '\n' + mine : '');
   }
   F.conflict = null; F.conflictSeen = false;
@@ -223,7 +223,7 @@ export function samplePhoto(j, n) {
   g.fillStyle = '#2f3237'; g.fillRect(200, 140, 34, 18);
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 212, 320, 28);
   g.fillStyle = '#fff'; g.font = '12px Inter, sans-serif';
-  g.fillText(`${j.id} · ${new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} · GPS ✓`, 10, 230);
+  g.fillText(`${j.id} · ${new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · GPS ✓`, 10, 230);
   return c.toDataURL('image/jpeg', 0.75);
 }
 

@@ -15,29 +15,29 @@ function rng(seed) {
   };
 }
 
-const FIRST = ['Marc','Laia','Jordi','Núria','Pau','Marta','Àlex','Clara','Sergi','Anna','David','Júlia','Oriol','Paula','Xavi','Irene','Raúl','Elena','Hugo','Carla','Iván','Sara','Bruno','Noa'];
-const LAST = ['Puig','Vidal','Serra','Ferrer','Soler','Roca','Font','Costa','Sala','Mas','Bosch','Pons','Navarro','Romero','Ortega','Gil','Molina','Castro'];
+const FIRST = ['James','Ashley','Tyler','Emily','Chris','Jessica','Brandon','Lauren','Kevin','Amanda','Ryan','Nicole','Josh','Hannah','Derek','Kayla','Marcus','Brittany','Luis','Taylor','Andre','Jordan','Cody','Maria'];
+const LAST = ['Johnson','Carter','Nguyen','Walker','Hughes','Ramirez','Bennett','Coleman','Patel','Foster','Hayes','Morgan','Price','Sullivan','Jenkins','Russell','Garza','Kim'];
 const CLIENTS = [
-  ['Marina Hotels', 'Hotel group'], ['Atlas Coworking', 'Coworking'], ['Nord Clinics', 'Private clinics'],
-  ['Bauhaus Retail', 'Retail chain'], ['Ribera Offices', 'Office landlord'], ['Fira Logistics', 'Warehousing'],
-  ['Pinar Schools', 'School group'], ['Lumen Gyms', 'Gym chain'], ['Ona Residences', 'Student housing'],
-  ['Cala Restaurants', 'Restaurant group'], ['Volta Labs', 'R&D labs'], ['Tramunt Bank', 'Bank branches'],
-  ['Sants Cinemas', 'Cinemas'], ['Delta Dental', 'Dental clinics'], ['Eixample Lofts', 'Residential'],
-  ['Brisa Spas', 'Spa & wellness'], ['Montjuïc Museums', 'Museums'], ['Sol Parking', 'Car parks'],
-  ['Garbí Pharma', 'Pharmacies'], ['Mercat Foods', 'Supermarkets'], ['Orbit Data', 'Data centre'],
-  ['Vela Marinas', 'Marinas'], ['Turó Seniors', 'Care homes'], ['Nexo Studios', 'Film studios'],
+  ['Lakeside Hotels', 'Hotel group'], ['Atlas Coworking', 'Coworking'], ['Northside Clinics', 'Urgent care'],
+  ['Bluebonnet Retail', 'Retail chain'], ['Ridgeline Offices', 'Office landlord'], ['Frontier Logistics', 'Warehousing'],
+  ['Pinecrest Schools', 'Charter schools'], ['Lumen Gyms', 'Gym chain'], ['Campus Row', 'Student housing'],
+  ['Copper Kitchen Group', 'Restaurant group'], ['Volta Labs', 'R&D labs'], ['Hill Country Bank', 'Bank branches'],
+  ['Starlight Cinemas', 'Movie theaters'], ['Brightline Dental', 'Dental offices'], ['Eastside Lofts', 'Apartments'],
+  ['Cedar Spas', 'Spa & wellness'], ['Capitol Museums', 'Museums'], ['Sunbelt Parking', 'Parking garages'],
+  ['Greenleaf Pharmacy', 'Pharmacies'], ['Market Street Foods', 'Grocery stores'], ['Orbit Data', 'Data center'],
+  ['Lake Travis Marinas', 'Marinas'], ['Oak Hollow Senior Living', 'Senior living'], ['Nexo Studios', 'Film studios'],
 ];
-const STREETS = ['Carrer de Mallorca','Passeig de Gràcia','Avinguda Diagonal','Carrer d’Aragó','Gran Via','Carrer de Balmes','Rambla de Catalunya','Carrer de Pujades','Carrer de Sants','Ronda de Sant Pere','Carrer del Consell de Cent','Avinguda de Roma'];
+const STREETS = [['Congress Ave','78701'],['N Lamar Blvd','78756'],['Guadalupe St','78705'],['Burnet Rd','78757'],['S 1st St','78704'],['E Riverside Dr','78741'],['W Cesar Chavez St','78703'],['Airport Blvd','78752'],['E 6th St','78702'],['Barton Springs Rd','78704'],['W Anderson Ln','78757'],['Research Blvd','78759']];
 export const SERVICES = [
   { name: 'Boiler service', price: [180, 320], hrs: 2 },
   { name: 'AC unit repair', price: [240, 680], hrs: 3 },
   { name: 'Electrical inspection', price: [150, 260], hrs: 2 },
   { name: 'Leak repair', price: [120, 420], hrs: 2 },
   { name: 'Fire alarm test', price: [200, 380], hrs: 2 },
-  { name: 'Lift safety check', price: [260, 450], hrs: 3 },
+  { name: 'Elevator safety check', price: [260, 450], hrs: 3 },
   { name: 'LED lighting retrofit', price: [900, 2400], hrs: 6 },
   { name: 'Ventilation clean', price: [300, 760], hrs: 4 },
-  { name: 'Emergency call-out', price: [220, 540], hrs: 2 },
+  { name: 'Emergency service call', price: [220, 540], hrs: 2 },
   { name: 'Water heater install', price: [650, 1400], hrs: 5 },
 ];
 export const STATUSES = ['new', 'scheduled', 'in_progress', 'done', 'invoiced', 'paid'];
@@ -51,22 +51,22 @@ function buildSeed() {
   const staff = [];
   const used = new Set();
   const person = () => { let n; do { n = pick(FIRST) + ' ' + pick(LAST); } while (used.has(n)); used.add(n); return n; };
-  staff.push({ id: 'u1', name: 'Elena Ruiz', role: 'owner', title: 'Managing Director' });
-  staff.push({ id: 'u2', name: 'Jordi Vidal', role: 'dispatcher', title: 'Operations Lead' });
-  staff.push({ id: 'u3', name: 'Laia Serra', role: 'dispatcher', title: 'Dispatcher' });
-  staff.push({ id: 'u4', name: 'Pau Ferrer', role: 'finance', title: 'Finance' });
-  used.add('Elena Ruiz'); used.add('Jordi Vidal'); used.add('Laia Serra'); used.add('Pau Ferrer');
-  staff.push({ id: 't1', name: 'Marc Puig', role: 'technician', title: 'Senior Technician', skills: 'HVAC · Electrical' });
-  used.add('Marc Puig');
+  staff.push({ id: 'u1', name: 'Rachel Brooks', role: 'owner', title: 'CEO' });
+  staff.push({ id: 'u2', name: 'Jake Turner', role: 'dispatcher', title: 'Operations Lead' });
+  staff.push({ id: 'u3', name: 'Megan Ortiz', role: 'dispatcher', title: 'Dispatcher' });
+  staff.push({ id: 'u4', name: 'Dan Fischer', role: 'finance', title: 'Finance' });
+  used.add('Rachel Brooks'); used.add('Jake Turner'); used.add('Megan Ortiz'); used.add('Dan Fischer');
+  staff.push({ id: 't1', name: 'Mike Reyes', role: 'technician', title: 'Senior Technician', skills: 'HVAC · Electrical' });
+  used.add('Mike Reyes');
   for (let i = 2; i <= 18; i++) staff.push({ id: 't' + i, name: person(), role: 'technician', title: i < 7 ? 'Senior Technician' : 'Technician', skills: pick(['HVAC', 'Electrical', 'Plumbing', 'Fire & safety', 'HVAC · Plumbing', 'Electrical · Lighting']) });
   const techs = staff.filter((s) => s.role === 'technician');
 
   const customers = CLIENTS.map(([name, kind], i) => {
     const contact = person();
-    const sites = Array.from({ length: between(1, 4) }, (_, k) => ({ id: `s${i}-${k}`, name: k === 0 ? 'Head office' : `Site ${k + 1}`, address: `${pick(STREETS)} ${between(4, 260)}, Barcelona` }));
+    const sites = Array.from({ length: between(1, 4) }, (_, k) => ({ id: `s${i}-${k}`, name: k === 0 ? 'Head office' : `Site ${k + 1}`, address: ((st) => `${between(1, 98) * 100 + between(0, 99)} ${st[0]}, Austin, TX ${st[1]}`)(pick(STREETS)) }));
     return { id: 'c' + (i + 1), name, kind, contact, email: contact.split(' ')[0].toLowerCase() + '@' + name.toLowerCase().replace(/[^a-z]/g, '') + '.example', sites, since: new Date(TODAY - between(200, 1400) * DAY).toISOString() };
   });
-  customers[0].contact = 'Sara Costa'; customers[0].email = 'sara@marinahotels.example';
+  customers[0].contact = 'Sarah Collins'; customers[0].email = 'sarah@lakesidehotels.example';
 
   const jobs = [];
   let n = 10000;
@@ -104,7 +104,7 @@ function buildSeed() {
       });
     }
   }
-  // A few hand-placed jobs that the story uses, all for Marina Hotels and Marc.
+  // A few hand-placed jobs that the story uses, all for Lakeside Hotels and Mike.
   const marina = customers[0];
   const base = new Date(); base.setMinutes(base.getMinutes() < 30 ? 30 : 60, 0, 0);
   const at = (h, m = 0) => new Date(base.getTime() + h * 3600000 + m * 60000).toISOString();
@@ -198,9 +198,9 @@ function emit(e) { listeners.forEach((fn) => fn(e)); }
 if (chan) chan.onmessage = (m) => { const e = m.data; if (e.type === 'reset') return location.reload(); applyEvent(e); emit(e); };
 
 // ---------- helpers ----------
-export const fmtMoney = (n) => '€' + Math.round(n).toLocaleString('en-GB');
-export const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-export const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+export const fmtMoney = (n) => '$' + Math.round(n).toLocaleString('en-US');
+export const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+export const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 export const ago = (iso) => {
   const s = (Date.now() - new Date(iso)) / 1000;
   if (s < 45) return 'just now';

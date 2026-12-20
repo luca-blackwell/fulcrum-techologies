@@ -67,16 +67,16 @@ async function story() {
   try {
     show('office'); setRole('owner'); openJob(STORY_JOB);
     await sleep(500);
-    coach('.drawer', '1 · Office', 'Corva runs its day here. Jordi has booked Marc on an urgent AC repair at Marina Hotels.', 'left');
+    coach('.drawer', '1 · Office', 'Corva runs its day here. Jake has booked Mike on an urgent AC repair at Lakeside Hotels.', 'left');
     await sleep(4200);
     show('field'); fieldApi.open(STORY_JOB); await sleep(400);
-    coach('.phone', '2 · Field app', 'Marc arrives at the hotel and checks in. The app records his GPS position and the time.', 'left');
+    coach('.phone', '2 · Field app', 'Mike arrives at the hotel and checks in. The app records his GPS position and the time.', 'left');
     await sleep(2600); fieldApi.checkIn(STORY_JOB); await sleep(1600);
     show('portal'); await sleep(200);
     coach('#plive .pj', '3 · Client portal', 'At the same moment, the hotel sees that the technician is on site. Nobody had to phone anyone.', 'above');
     await sleep(4200);
     show('field'); await sleep(200);
-    coach('.phone', '4 · No signal', 'Marc goes down to the plant room and loses signal. The app keeps working and saves everything on the phone.', 'left');
+    coach('.phone', '4 · No signal', 'Mike goes down to the mechanical room and loses signal. The app keeps working and saves everything on the phone.', 'left');
     setOnline(false); await sleep(3400);
     fieldApi.tick(STORY_JOB); await sleep(700);
     fieldApi.photo(STORY_JOB); await sleep(700);
@@ -87,10 +87,10 @@ async function story() {
     fieldApi.complete(STORY_JOB); await sleep(1200);
     show('office'); await sleep(200);
     updateJob(STORY_JOB, { notes: 'Room 412 unit blowing warm air. Guest moved to room 415, unit there needs a check too.' }, 'u2', 'edited the notes');
-    coach('.drawer', '5 · Meanwhile, in the office', 'Jordi updates the same job. Marc can\'t see it yet because he has no signal. This is where most apps lose data.', 'left');
+    coach('.drawer', '5 · Meanwhile, in the office', 'Jake updates the same job. Mike can\'t see it yet because he has no signal. This is where most apps lose data.', 'left');
     await sleep(4600);
     show('field'); await sleep(200);
-    coach('.phone', '6 · Signal is back', 'The phone syncs what it saved. Two people changed the notes, so it asks Marc which to keep instead of overwriting.', 'left');
+    coach('.phone', '6 · Signal is back', 'The phone syncs what it saved. Two people changed the notes, so it asks Mike which to keep instead of overwriting.', 'left');
     setOnline(true); await sleep(3800);
     if (F.conflict) { resolve('merge'); await sleep(2400); }
     show('office'); openJob(STORY_JOB); await sleep(400);
