@@ -44,9 +44,15 @@
 
   <div class="layers" id="layers" aria-label="Map layers"></div>
 
-  <div class="caption chap" id="caption" hidden aria-live="polite"></div>
   <div class="props" id="props"></div>
-  <div class="insp" id="insp" hidden></div>
+  <aside class="guide" id="guide" hidden aria-label="Guide">
+    <div class="gh"><div><b>Guide</b><span>What you're seeing, in plain words</span></div><button id="gmin" aria-label="Minimise guide" title="Minimise">–</button></div>
+    <div class="gb">
+      <section class="gsec gintro"><span class="gl">What this is</span><p id="gintro"></p></section>
+      <section class="gsec"><span class="gl">What's happening now</span><div class="chap" id="caption" aria-live="polite"></div></section>
+      <section class="gsec" id="gclicksec"><span class="gl">You clicked</span><div id="gclick"><p class="ghint">Click anything (a dot on the map, an icon on the left, a button) and it is explained here.</p></div><div class="insp" id="insp" hidden></div></section>
+    </div>
+  </aside>
 
   <footer class="timeline">
     <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 16 16" width="14" height="14"><path id="playi" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></button>
