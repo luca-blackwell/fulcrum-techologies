@@ -66,7 +66,6 @@ export const EXPLAIN = {
   'view': D('Camera views', 'Jump to a view. Drag to rotate, scroll to zoom.', ''),
   // top and bottom bar
   role: D('Signed in as', 'Switch who you are. Each role sees different things.', ''),
-  analyst: D('Ask the analyst', 'Ask questions in plain English.', 'It suggests, but never acts.'),
   hood: D('Under the hood', 'Live numbers on what the system is computing.', ''),
   clock: D('Clock', 'The time in the story.', ''),
   play: D('Play / pause', 'Plays or pauses the night.', ''),
@@ -104,7 +103,6 @@ export function whatWasClicked(t, f) {
   const b = t.closest('#rail button'); if (b) return 'panel:' + b.dataset.p;
   const l = t.closest('#layers button'); if (l) return l.dataset.l ? 'layer:' + l.dataset.l : 'view';
   if (t.closest('#role, .who')) return 'role';
-  if (t.closest('#askb')) return 'analyst';
   if (t.closest('#hoodb')) return 'hood';
   if (t.closest('.clock')) return 'clock';
   if (t.closest('#play')) return 'play';
