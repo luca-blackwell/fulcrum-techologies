@@ -98,7 +98,7 @@ document.getElementById('hintx').onclick = () => { hint.classList.add('gone'); l
 sizeHint(); addEventListener('resize', sizeHint);
 
 document.getElementById('reset').onclick = () => reset();
-document.getElementById('hinttext').innerHTML = `A working demo for a fictional company, ${esc(IND.company)}. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/demo/how-its-built/">how it's built</a>.`;
+document.getElementById('hinttext').innerHTML = `One system running all of ${esc(IND.company)}, a fictional company: the office, the field and the clients. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/demo/how-its-built/">how it's built</a>.`;
 
 const h = location.hash.slice(1);
 if (CFG.phoneMode) setView('field');

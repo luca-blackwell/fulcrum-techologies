@@ -170,3 +170,16 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 .cdone h3{font-size:24px}
 @media(max-width:860px){.cgrid{grid-template-columns:1fr}.cform .row2{grid-template-columns:1fr}}
 .ccard.glasspanel{max-width:none}
+
+/* Work: one system */
+.project.one .shot{padding:6% 5%;gap:0}
+.project.one .mock.phone{width:24%;margin-right:-7%}
+.project.one .mock.desk{width:70%}
+.project.one .mock.desk.portal{position:absolute;width:38%;right:4%;bottom:7%;z-index:3}
+.parts{list-style:none;padding:0;margin:56px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;counter-reset:p}
+.parts li{padding:22px 20px;border-radius:var(--r);background:var(--glass);border:1px solid rgba(255,255,255,.85);box-shadow:var(--glass-edge);counter-increment:p}
+.parts b{display:block;font-weight:500;letter-spacing:-.02em;margin-bottom:6px}
+.parts b::before{content:"0" counter(p);display:block;font-size:12px;letter-spacing:.08em;color:var(--mute);margin-bottom:10px}
+.parts p{color:var(--mute);font-size:15px;margin:0}
+@media (max-width:900px){.parts{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.parts{grid-template-columns:1fr}}
