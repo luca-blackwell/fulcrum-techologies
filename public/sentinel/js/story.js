@@ -32,7 +32,7 @@ export const CHAPTERS = [
     text: 'Drones are flown by remote control, and a remote control sends radio. Three receivers stamp the exact moment each burst arrives. Radio travels 300 m in a millionth of a second, so those tiny gaps say where it came from. Each gap draws a curve; the curves cross on land, right next to that SUV.',
   },
   {
-    t: 26, title: 'Over the fence', shot: [-4.4, -1.7, 3.2, 0.9, -0.7], spot: f => { const a = f.tracks.find(x => x.id === f.lead); return a ? a.p : [-4.4, -1.6]; }, look: 'The suggestion cards, bottom right',
+    t: 26, title: 'Over the fence', shot: [-4.4, -1.7, 3.2, 0.9, -0.7], spot: f => { const a = f.tracks.find(x => x.id === f.lead); return a ? a.p : [-4.4, -1.6]; }, look: 'The suggestion cards (Approve / Decline)',
     text: 'One drone flies over the plant fence into no-fly airspace. The other two stay outside: they were decoys. A case opens, and the system suggests two moves. It never acts on its own. A person approves each one (here, the watch officer approves after a few seconds).',
   },
   {

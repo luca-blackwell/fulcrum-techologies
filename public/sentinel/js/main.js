@@ -14,6 +14,7 @@ import { SATS, look, toLocal } from './sat.js';
 import { SATPASS } from './engine.js';
 import { restoreTech, trackName } from './panels2.js';
 import { CHAPTERS, chapterAt, textOf, readTime } from './story.js';
+import { whatWasClicked, nameFor, explainHtml, INTRO } from './guide.js';
 
 export const S = {
   t: 0, playing: false, speed: 1, actions: [], role: 'officer', panel: 'overview', sel: null,
@@ -62,6 +63,7 @@ let dirty = true;
   bindTimeline();
   initAnalyst();
   $('#loading').classList.add('gone');
+  initGuide();
   M.onPick(onPick);
   $('#go').onclick = () => { closeIntro(); S.story = true; S.guided = true; $('#story').checked = true; S.playing = true; S.chap = -1; setPlayIcon(); };
   $('#explore').onclick = () => { closeIntro(); S.guided = false; seek(96); M.flyTo(0.2, -1.8, 9, 0.85); };
@@ -143,9 +145,11 @@ function buildLayers() {
   const el = $('#layers');
   el.classList.add('glass');
   el.innerHTML = [['all', 'County'], ['plant', 'Plant'], ['ridge', 'Ridge'], ['top', '2D']].map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('') + '<span class="vsep"></span>' +
-    LAYERS.map(([k, n]) => `<button data-l="${k}" class="${S.layers[k] ? 'on' : ''}"><i></i>${n}</button>`).join('');
+    '<button class="lyb" data-more>Map layers ▾</button><div class="lypop" hidden>' +
+    LAYERS.map(([k, n]) => `<button data-l="${k}" class="${S.layers[k] ? 'on' : ''}"><i></i>${n}</button>`).join('') + '</div>';
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.more != null) { el.querySelector('.lypop').hidden = !el.querySelector('.lypop').hidden; return; }
     if (b.dataset.v) { S.userMoved = performance.now(); view(b.dataset.v); return; }
     setLayer(b.dataset.l, !S.layers[b.dataset.l]);
   };
@@ -401,7 +405,7 @@ function enterChapter(k, manual) {
   if (manual || !S.userMoved || performance.now() - S.userMoved > 6000) {
     S.userMoved = 0;
     if (c.shot === 'all') view('all');
-    else if (c.shot) { const [x, y, d, tilt, az] = c.shot, k = (innerWidth < 820 ? 0.26 : 0.16) * d * Math.sin(tilt); M.flyTo(x + Math.sin(az) * k, y - Math.cos(az) * k, d, tilt, az); }
+    else if (c.shot) { const [x, y, d, tilt, az] = c.shot, k = (innerWidth < 820 ? 0.26 : 0) * d * Math.sin(tilt); M.flyTo(x + Math.sin(az) * k, y - Math.cos(az) * k, d, tilt, az); }
   }
   if (c.panel && innerWidth >= 820 && S.panel !== c.panel) { S.panel = null; setPanel(c.panel); }
   if (c.layers) for (const [k2, on] of Object.entries(c.layers)) if (S.layers[k2] !== on) setLayer(k2, on);
@@ -410,15 +414,18 @@ function enterChapter(k, manual) {
 function guideOn() { return S.guided && !S.intro; }
 function renderChapter(force) {
   const el = $('#caption');
-  if (!guideOn() || S.chap < 0 || (innerWidth < 820 && S.panel)) { el.hidden = true; $('#guideb').classList.toggle('on', S.guided); return; }
-  $('#guideb').classList.add('on');
+  $('#guideb').classList.toggle('on', S.guided);
+  const g = $('#guide');
+  g.hidden = S.intro;
+  g.classList.toggle('panelopen', innerWidth < 820 && !!S.panel);
+  if (S.chap < 0) { el.innerHTML = '<p class="ghint">Press play to start the night.</p>'; el.dataset.k = ''; return; }
   const c = CHAPTERS[S.chap];
   el.hidden = false;
   const left = S.hold ? Math.max(0, (S.hold.until - performance.now()) / S.hold.len) : 0;
   if (force || el.dataset.k !== String(S.chap) || el.dataset.p !== String(S.playing)) {
     el.dataset.k = S.chap; el.dataset.p = S.playing;
     el.innerHTML = `<div class="ch-top"><span class="ch-n">${S.chap + 1} / ${CHAPTERS.length}</span><span class="ch-t">${clock(c.t, false)}</span><span class="sp"></span>
-      <button data-ch="prev" aria-label="Previous chapter" ${S.chap ? '' : 'disabled'}>‹</button><button data-ch="play" aria-label="${S.playing ? 'Pause' : 'Play'}">${S.playing ? '❚❚' : '▶'}</button><button data-ch="next" aria-label="Next chapter" ${S.chap < CHAPTERS.length - 1 ? '' : 'disabled'}>›</button><button data-ch="x" aria-label="Close guide">×</button></div>
+      <button data-ch="prev" aria-label="Previous chapter" ${S.chap ? '' : 'disabled'}>‹</button><button data-ch="play" aria-label="${S.playing ? 'Pause' : 'Play'}">${S.playing ? '❚❚' : '▶'}</button><button data-ch="next" aria-label="Next chapter" ${S.chap < CHAPTERS.length - 1 ? '' : 'disabled'}>›</button></div>
       <h3>${esc(c.title)}</h3><p>${esc(textOf(c))}</p>${c.look ? `<div class="ch-look"><i></i>Look at: ${esc(c.look)}</div>` : ''}<div class="ch-bar"><i></i></div>`;
     el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
   }
@@ -429,7 +436,6 @@ function bindChapter() {
   $('#caption').addEventListener('click', e => {
     const b = e.target.closest('[data-ch]'); if (!b) return;
     const v = b.dataset.ch;
-    if (v === 'x') { S.guided = false; renderChapter(); return; }
     if (v === 'play') { togglePlay(); renderChapter(true); return; }
     const k = v === 'next' ? Math.min(CHAPTERS.length - 1, S.chap + 1) : Math.max(0, S.chap - 1);
     S.t = CHAPTERS[k].t; lastEvT = S.t; dirty = true;
@@ -438,16 +444,32 @@ function bindChapter() {
   });
 }
 function stepChapter() {
-  if (!guideOn()) return;
+  if (!guideOn()) { const k = chapterAt(S.t); if (k !== S.chap) S.chap = k; S.hold = null; renderChapter(); return; }
   const k = chapterAt(S.t);
   if (k !== S.chap && S.playing) enterChapter(k);
   else if (k !== S.chap && !S.playing) { S.chap = k; renderChapter(true); }
   if (S.hold && performance.now() > S.hold.until) S.hold = null;
   renderChapter();
 }
+// ---------------- guide box: explain whatever was clicked ----------------
+function initGuide() {
+  $('#gintro').textContent = INTRO;
+  $('#gmin').onclick = () => { const g = $('#guide'); g.classList.toggle('min'); $('#gmin').textContent = g.classList.contains('min') ? '+' : '–'; };
+  document.addEventListener('click', e => {
+    if (e.target.closest('#guide')) return;
+    const k = whatWasClicked(e.target, frame());
+    if (!k) return;
+    S.explain = { k, name: nameFor(e.target) };
+    if (!e.target.closest('.mk') && S.sel) select(null);
+    $('#gclick').innerHTML = explainHtml(k, S.explain.name);
+    const g = $('#guide'); g.classList.remove('min'); $('#gmin').textContent = '–';
+    const sec = $('#gclicksec'); sec.classList.remove('flash'); sec.offsetHeight; sec.classList.add('flash');
+    sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, true);
+}
 // Rings the thing the chapter is about.
 function spotlight(f) {
-  if (!guideOn() || S.chap < 0) return;
+  if (S.chap < 0 || S.intro) return;
   const c = CHAPTERS[S.chap];
   const p = typeof c.spot === 'function' ? c.spot(f) : c.spot;
   if (!p) return;
