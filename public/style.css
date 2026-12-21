@@ -147,3 +147,26 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 .view.compact{padding:clamp(48px,6vw,80px) 0}
 .view.compact .big{font-size:clamp(22px,2.4vw,30px)}
 .big .muted{color:var(--mute)}
+/* contact box */
+.cgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(28px,5vw,64px);align-items:start;text-align:left}
+.cgrid h2{font-size:clamp(32px,4vw,50px)}
+.next{list-style:none;counter-reset:n;margin:28px 0 0;padding:0;display:grid;gap:16px}
+.next li{counter-increment:n;position:relative;padding-left:44px;font-size:15.5px;color:#444;line-height:1.5}
+.next li::before{content:counter(n);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:#000;color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
+.next b{display:block;color:var(--ink);font-weight:600}
+.alt{margin-top:26px;font-size:14px;color:var(--mute)}
+.alt a,.fine a{color:var(--ink)}
+.cform,.cdone{display:grid;gap:14px;padding:clamp(20px,3vw,30px);border-radius:24px;background:rgba(255,255,255,.7);box-shadow:var(--glass-edge);border:1px solid rgba(255,255,255,.8)}
+.cform[hidden],.cdone[hidden]{display:none}
+.cform label{display:grid;gap:6px;font-size:13.5px;font-weight:500;color:#333}
+.cform label small{color:var(--mute);font-weight:400}
+.cform input,.cform textarea{font:inherit;font-size:15px;padding:12px 14px;border-radius:14px;border:1px solid rgba(0,0,0,.1);background:#fff;outline:0;resize:vertical;transition:border-color .2s,box-shadow .2s}
+.cform input:focus,.cform textarea:focus{border-color:#000;box-shadow:0 0 0 3px rgba(0,0,0,.08)}
+.cform .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cform .btn{justify-content:center;border:0;cursor:pointer;font-family:inherit}
+.fine{font-size:13px;color:var(--mute);text-align:center}
+.cdone .fine{text-align:left}
+.err{color:#c0352b;font-size:14px}
+.cdone h3{font-size:24px}
+@media(max-width:860px){.cgrid{grid-template-columns:1fr}.cform .row2{grid-template-columns:1fr}}
+.ccard.glasspanel{max-width:none}

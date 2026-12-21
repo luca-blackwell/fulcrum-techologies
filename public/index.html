@@ -172,12 +172,36 @@
   <img class="curves" src="img/glass-curves.jpg" alt="" loading="lazy">
   <div class="in">
     <div class="ccard glasspanel">
-      <span class="kicker">Contact</span>
-      <h2>Tell me what your company runs on.</h2>
-      <p class="sub">The quickest way to reach me is email or LinkedIn.</p>
-      <div class="ctas">
-        <a class="btn dark" href="mailto:luca@fulcrum.contact">luca@fulcrum.contact</a>
-        <a class="btn glass" href="https://www.linkedin.com/in/lucablackwell" target="_blank" rel="noopener">LinkedIn</a>
+      <div class="cgrid">
+        <div>
+          <span class="kicker">Start here</span>
+          <h2>Tell me what's slowing your team down.</h2>
+          <p class="sub">Describe one problem in your company, or a system you're using or building that isn't doing the job. A few sentences is enough.</p>
+          <ol class="next">
+            <li><b>You tell me the problem.</b> What happens today, which tools you use, and what would make the team's day easier.</li>
+            <li><b>I get back to you myself.</b> I'll read it, ask a few questions and tell you honestly whether custom software is worth it for you.</li>
+            <li><b>We talk it through.</b> If it makes sense, we get on a short call and I show you what I'd build and how long it would take.</li>
+          </ol>
+          <p class="alt">Prefer email or LinkedIn? <a href="mailto:luca@fulcrum.contact">luca@fulcrum.contact</a> · <a href="https://www.linkedin.com/in/lucablackwell" target="_blank" rel="noopener">LinkedIn</a></p>
+        </div>
+        <form class="cform" id="cform" novalidate>
+          <div class="row2">
+            <label>Your name<input name="name" autocomplete="name" required></label>
+            <label>Company<input name="company" autocomplete="organization" required></label>
+          </div>
+          <label>Work email<input name="email" type="email" autocomplete="email" required></label>
+          <label>What's not working today?<textarea name="problem" rows="4" required placeholder="e.g. We schedule 40 technicians from a spreadsheet and invoices go out a week late."></textarea></label>
+          <label><span>What do you use for it now? <small>Optional</small></span><input name="tools" placeholder="e.g. Excel, QuickBooks, an old internal tool"></label>
+          <button class="btn dark" type="submit">Send it to Luca</button>
+          <p class="fine">It goes straight to me, not a sales team.</p>
+          <p class="err" id="cerr" hidden></p>
+        </form>
+        <div class="cdone" id="cdone" hidden>
+          <h3>Your email is ready to send.</h3>
+          <p>Your email app should have opened with everything filled in. Hit send there and I'll get back to you myself.</p>
+          <p class="fine">Nothing opened? Copy your message and email it to <a href="mailto:luca@fulcrum.contact">luca@fulcrum.contact</a>.</p>
+          <button class="btn glass sm" id="ccopy" type="button">Copy my message</button>
+        </div>
       </div>
     </div>
   </div>
@@ -190,6 +214,25 @@
   </div>
 </footer>
 
+<script>
+(function(){
+  var f=document.getElementById('cform'), done=document.getElementById('cdone'), err=document.getElementById('cerr'), body='';
+  f.addEventListener('submit',function(e){
+    e.preventDefault();
+    var d=Object.fromEntries(new FormData(f)), miss=[];
+    if(!d.name.trim())miss.push('your name');
+    if(!d.company.trim())miss.push('your company');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim()))miss.push('a valid email');
+    if(d.problem.trim().length<10)miss.push('a few words about the problem');
+    if(miss.length){err.textContent='Please add '+miss.join(', ')+'.';err.hidden=false;return;}
+    err.hidden=true;
+    body='What is not working today:\n'+d.problem.trim()+'\n\n'+(d.tools.trim()?'What we use now: '+d.tools.trim()+'\n\n':'')+d.name.trim()+'\n'+d.company.trim()+'\n'+d.email.trim();
+    location.href='mailto:luca@fulcrum.contact?subject='+encodeURIComponent(d.company.trim()+': '+d.problem.trim().split(/[.\n]/)[0].slice(0,60))+'&body='+encodeURIComponent(body);
+    f.hidden=true;done.hidden=false;
+  });
+  document.getElementById('ccopy').addEventListener('click',function(){navigator.clipboard&&navigator.clipboard.writeText(body);this.textContent='Copied';});
+})();
+</script>
 <script>
 document.getElementById('y').textContent=new Date().getFullYear();
 const nav=document.getElementById('nav');
