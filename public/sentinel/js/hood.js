@@ -1,6 +1,7 @@
 import { S, frame, SIM } from './main.js';
 import { fireArr } from './engine.js';
 import { esc, clock } from './util.js';
+import { quality } from './map.js';
 
 let fps = 60, lastF = performance.now(), frames = 0;
 (function tick(now) { frames++; if (now - lastF > 1000) { fps = frames * 1000 / (now - lastF); frames = 0; lastF = now; } requestAnimationFrame(tick); })(performance.now());
@@ -21,11 +22,11 @@ export function renderHood(el, first) {
       <div class="st"><b>${SIM.ms.toFixed(0)} ms</b><span>to re-run the whole night (961 steps) after any decision</span></div>
       <div class="st"><b>${fire.ms.toFixed(0)} ms</b><span>fire model, 65,536 cells on real terrain</span></div>
       <div class="st"><b>${S.cov ? S.cov.ms.toFixed(0) + ' ms' : '—'}</b><span>${S.cov ? S.cov.checks.toLocaleString() + ' camera line-of-sight checks' : 'camera coverage (turn on the layer)'}</span></div>
-      <div class="st"><b>${Math.round(fps)}</b><span>frames per second, 520k terrain triangles</span></div>
+      <div class="st"><b>${Math.round(fps)}</b><span>frames per second · graphics tier ${quality().tier}, sharpness ${quality().dpr}× (adapts to your device)</span></div>
     </div>
   </div>
   <div class="box"><h3>What makes it one system</h3>
-    <p class="t2" style="margin-bottom:8px">Every number on screen is computed live in your browser, not pre-recorded.</p>
+    <p class="t2" style="margin-bottom:8px">Every number on screen is computed live in your browser, not pre-recorded. <a href="how-its-built/" style="color:var(--ink)">Full write-up with live labs →</a></p>
     <p><b>1. One night, cause and effect.</b> Everything you see comes from one simulation. Decline a suggestion or turn off auto-approve and the rest of the night changes: no escort drone means the SUV gets away; no reroute means Engine 41 drives into smoke and the fire is never held.</p>
     <p style="margin-top:8px"><b>2. Real terrain does real work.</b> The fire runs uphill on real slopes. Cameras can't see through real hills, so blind spots are computed, not drawn. Radio links need line of sight over the ridge. Even the camera feeds are rendered from the elevation data.</p>
     <p style="margin-top:8px"><b>3. Fire, grid and people are linked.</b> The fire model feeds the power grid twin, which finds that losing Line 1 would black out the hospital and suggests the switch that prevents it. The same model closes roads in the router and draws the evacuation zone.</p>

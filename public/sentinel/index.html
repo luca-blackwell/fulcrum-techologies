@@ -33,6 +33,7 @@
     <label class="who" title="Each role sees and can do different things"><span>Signed in as</span><select id="role" aria-label="Role"></select></label>
     <button class="ghost" id="askb" title="Ask the AI analyst"><span class="hm">Ask the </span>analyst <kbd>/</kbd></button>
     <button class="ghost" id="hoodb" title="See how the system works as it runs">Under the hood</button>
+    <a class="ghost hib" id="hib" href="how-its-built/">How it's built</a>
   </div>
 </header>
 
@@ -50,7 +51,7 @@
     <div class="gb">
       <section class="gsec gintro"><span class="gl">What this is</span><p id="gintro"></p></section>
       <section class="gsec"><span class="gl">What's happening now</span><div class="chap" id="caption" aria-live="polite"></div></section>
-      <section class="gsec" id="gclicksec"><span class="gl">You clicked</span><div id="gclick"><p class="ghint">Click anything (a dot on the map, an icon on the left, a button) and it is explained here.</p></div><div class="insp" id="insp" hidden></div></section>
+      <section class="gsec" id="gclicksec"><span class="gl">You clicked</span><div id="gclick"><p class="ghint">Click anything to learn what it is.</p></div><div class="insp" id="insp" hidden></div></section>
     </div>
   </aside>
 
@@ -75,9 +76,9 @@
     <div class="card">
       <small>Live demo · every person, place, plate and feed is synthetic</small>
       <h1>One night in Calder County.</h1>
-      <p>One screen watches a power plant, a port and the hills around them. Tonight, three drones come in from the sea and a fire starts on the ridge. In about five minutes, a guide walks you through how the system spots each one, works out what is going on, and suggests what to do. A person approves every move.</p>
-      <div class="ctas"><button class="btn pri" id="go">Play the night</button><button class="btn" id="explore">Explore on my own</button></div>
-      <ul><li><b>Real terrain.</b> 23 km of real coastline, in 3D.</li><li><b>Real math, live in your browser.</b> Tracking three drones at once, finding a pilot by radio timing, satellite orbits, a fire forecast run 100 times, and 900 evacuating cars.</li><li><b>Change anything.</b> Turn off Auto-approve and decide yourself. The rest of the night changes with you.</li></ul>
+      <p>Three drones come in from the sea and a fire starts on the ridge. Watch how one system handles it all.</p>
+      <div class="ctas"><button class="btn pri" id="go"><span>▶ Play the night <small>Guided, about 4 minutes</small></span><span class="rec">Recommended</span></button><button class="btn" id="explore">or explore on my own</button></div>
+      <ul><li><b>Real terrain</b> and real math, live in your browser.</li><li><b>Change any decision</b> and the night plays out differently.</li><li><a href="how-its-built/">How it's built →</a></li></ul>
     </div>
   </div>
   <div class="loading" id="loading"><i></i><span>Loading terrain</span></div>

@@ -9,7 +9,7 @@ export const CELL = SIZE / G;      // km per analysis cell
 export let H = null;               // Float32Array, metres
 
 export async function loadTerrain() {
-  const res = await fetch('data/elev.bin');
+  const res = await fetch(new URL('../data/elev.bin', import.meta.url));
   const raw = new Int16Array(await res.arrayBuffer());
   H = new Float32Array(raw.length);
   for (let i = 0; i < raw.length; i++) H[i] = raw[i] / 10;

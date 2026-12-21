@@ -210,7 +210,28 @@ function hud(g, c, t, extra = {}) {
   g.beginPath(); g.moveTo(W / 2 - 14, Hh / 2); g.lineTo(W / 2 - 5, Hh / 2); g.moveTo(W / 2 + 5, Hh / 2); g.lineTo(W / 2 + 14, Hh / 2);
   g.moveTo(W / 2, Hh / 2 - 14); g.lineTo(W / 2, Hh / 2 - 5); g.moveTo(W / 2, Hh / 2 + 5); g.lineTo(W / 2, Hh / 2 + 14); g.stroke();
 }
+// Cheap bloom: shrink the frame to 1/4, then add it back smoothly scaled up, so
+// hot spots and lights glow like a real sensor. Plus fine scanlines.
+let bloomCv = null, scanCv = null;
+function bloom(g) {
+  if (!bloomCv) { bloomCv = document.createElement('canvas'); bloomCv.width = W / 4; bloomCv.height = Hh / 4; }
+  const b = bloomCv.getContext('2d');
+  b.globalCompositeOperation = 'copy'; b.filter = 'none';
+  b.drawImage(g.canvas, 0, 0, W / 4, Hh / 4);
+  b.globalCompositeOperation = 'multiply'; b.drawImage(bloomCv, 0, 0); // squares the brightness so only bright parts bloom
+  g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.55; g.imageSmoothingEnabled = true;
+  g.drawImage(bloomCv, -4, -3, W + 8, Hh + 6);
+  g.restore();
+}
+function scanlines(g) {
+  if (!scanCv) {
+    scanCv = document.createElement('canvas'); scanCv.width = 4; scanCv.height = 3;
+    const x = scanCv.getContext('2d'); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 2, 4, 1);
+  }
+  g.save(); g.fillStyle = g.createPattern(scanCv, 'repeat'); g.fillRect(0, 0, W, Hh); g.restore();
+}
 function finish(g, t) {
+  scanlines(g);
   const gc = grainCanvas();
   const ox = Math.floor(hash(t, 1) * 256), oy = Math.floor(hash(t, 2) * 256);
   g.save(); g.globalCompositeOperation = 'overlay';
@@ -370,6 +391,7 @@ export function drawFeed(cv, id, t, f, ctx) {
       if (p.ok) { hot(g, p.x, p.y, 3, 2, 0.9); box(g, p.x - 10, p.y - 8, 20, 16, 'D-3 · FRIENDLY', '#7cc4ff'); }
     }
   }
+  bloom(g);
   hud(g, c, t, { banner });
   finish(g, t);
   return out;
@@ -429,6 +451,7 @@ function drawDrone(g, id, t, f, ctx) {
     if (sx > 0 && sx < W && sy > 0 && sy < Hh) { hot(g, sx, sy, 4, 3); box(g, sx - 10, sy - 8, 20, 16, tm.id + ' · FRIENDLY', '#7cc4ff'); }
   }
   const c = { id, name: id === 'D-3' ? 'Fire mapper · nadir' : 'Escort · nadir', mode: 'thermal', az: 0, pitch: -90 };
+  bloom(g);
   hud(g, c, t, { left: `ALT ${d.alt} m AGL  BAT ${Math.round(d.bat)}%  ${d.p[0].toFixed(3)}, ${d.p[1].toFixed(3)}`, right: 'AES-256 · mesh + LTE bonded', banner: id === 'D-3' && ctx.fireMin > 0 ? 'MAPPING FIRE EDGE' : null, bannerColor: 'rgba(255,181,71,.9)' });
   finish(g, t);
 }

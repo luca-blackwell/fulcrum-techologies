@@ -3,43 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How the demo is built · Fulcrum Technologies</title>
-<meta name="description" content="How the Fulcrum live demo works: one log of changes, an offline-first field app, conflict handling, live sync between devices and a server on Cloudflare.">
+<title>How Corva is built · Fulcrum Technologies</title>
+<meta name="description" content="How the Corva demo works: an event log instead of overwrites, an offline-first field app with conflict handling, live sync on Cloudflare Durable Objects, a tamper-evident hash chain and one set of security rules on both sides. With live labs.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="canonical" href="https://www.fulcrum.contact/demo/how-its-built/">
-<meta name="theme-color" content="#f3f3f3">
+<meta name="theme-color" content="#07080b">
 <link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/build.css">
 <style>
-  .doc{padding:150px 0 90px}
-  .doc h1{font-size:clamp(40px,6vw,72px);margin-bottom:22px}
-  .doc .lead{font-size:20px;color:var(--mute);max-width:36em}
-  .doc section{padding:70px 0 0}
-  .doc h2{font-size:clamp(28px,3.4vw,40px);margin-bottom:14px}
-  .doc p{max-width:40em;margin-bottom:14px}
-  .doc .muted{color:var(--mute)}
-  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:34px}
-  .fact{padding:24px;border-radius:22px;background:var(--glass);box-shadow:var(--glass-edge);border:1px solid rgba(255,255,255,.7)}
-  .fact b{display:block;font-size:17px;letter-spacing:-.01em;margin-bottom:6px}
-  .fact p{font-size:15px;color:#444;margin:0}
-  .diagram{margin-top:30px;border-radius:26px;background:#0b0b0c;padding:clamp(16px,3vw,34px);box-shadow:0 40px 80px -40px rgba(0,0,0,.6)}
-  .diagram svg{width:100%;height:auto;display:block}
-  pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;line-height:1.6;background:#0b0b0c;color:#d7d7dc;border-radius:18px;padding:22px 24px;overflow:auto;margin:18px 0 6px;max-width:44em}
-  pre .k{color:#9fb0ff}pre .s{color:#86efac}pre .c{color:#6b6b70}
-  ol.steps{margin:16px 0 0 0;padding:0;list-style:none;counter-reset:s;max-width:40em}
-  ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 44px}
-  ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;border-radius:50%;background:#0b0b0c;color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
-  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px;max-width:900px}
-  .two .fact ul{margin:8px 0 0 18px;font-size:15px;color:#444}
-  .two .fact li{margin-bottom:4px}
-  .back{display:flex;gap:12px;flex-wrap:wrap;margin-top:70px}
-  @media(max-width:720px){.two{grid-template-columns:1fr}}
+  .devs{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px}
+  @media(max-width:700px){.devs{grid-template-columns:1fr}}
+  .dev{padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+  .dev .dh{font-weight:600;font-size:13.5px;margin-bottom:4px}
+  .dev .kv{display:grid;grid-template-columns:70px 1fr;gap:8px;font-size:13px}
+  .dev .kv span{color:var(--mute)}.dev .kv b{font-weight:500;color:var(--ink)}
+  .dev .btns{margin-top:8px}.dev .lbtn{padding:6px 10px;font-size:12.5px}
+  .dev .q{font-size:12.5px;color:var(--warn);margin-top:4px}
+  .dev .conf{margin-top:8px;padding:10px;border-radius:10px;background:rgba(255,181,71,.08);border:1px solid rgba(255,181,71,.25);font-size:13px}
+  .dev .conf p{color:var(--ink2);margin:4px 0 6px}
+  .good{color:var(--ok)}.bad{color:var(--bad)}
+  .olog{padding:14px 16px;display:flex;flex-direction:column;gap:6px;max-height:360px;overflow:auto}
+  .le{display:grid;grid-template-columns:34px 1fr;gap:8px;font-size:13px;color:var(--ink2);padding:6px 0;border-bottom:1px solid var(--line)}
+  .le b{color:var(--ink);font-weight:500}.le i{color:var(--warn);font-style:normal;font-size:11.5px}
+  .le small{display:block;font-family:var(--mono);font-size:11px;color:var(--mute)}
+  .le .n{font-family:var(--mono);font-size:11px;color:var(--mute)}
+  .le.fut{opacity:.3}
+  .vbox{height:340px;overflow:auto;position:relative;background:#040507}
+  .vrows{position:absolute;left:0;right:0;top:0}
+  .vr{display:grid;grid-template-columns:90px 1.3fr 1.4fr 1fr 80px;gap:10px;height:34px;align-items:center;padding:0 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink2)}
+  .vr span:first-child{font-family:var(--mono);font-size:12px;color:var(--ink)}
+  .vr span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  @media(max-width:600px){.vr{grid-template-columns:80px 1fr 70px}.vr span:nth-child(3),.vr span:nth-child(4){display:none}}
+  table.tm{width:100%;border-collapse:collapse;margin-top:6px;font-size:13.5px}
+  table.tm th{text-align:left;font-weight:500;color:var(--mute);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:10px 12px;border-bottom:1px solid var(--line2)}
+  table.tm td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink2);line-height:1.5}
+  table.tm td:first-child{color:var(--ink);font-weight:500;width:26%}
+  table.tm td code{font-family:var(--mono);font-size:12px;color:#dfe3ff}
+  .tmwrap{border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:auto}
 </style>
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="Fulcrum Technologies">
-<meta property="og:title" content="How the demo is built · Fulcrum">
-<meta property="og:description" content="One log of changes, an offline-first field app, conflict handling and live sync between devices.">
+<meta property="og:title" content="How Corva is built · Fulcrum">
+<meta property="og:description" content="An event log, an offline-first field app, live sync, a tamper-evident chain and one set of security rules on both sides. Try each one.">
 <meta property="og:url" content="https://www.fulcrum.contact/demo/how-its-built/">
 <meta property="og:image" content="https://www.fulcrum.contact/img/og-demo.jpg">
 <meta property="og:image:width" content="1200">
@@ -48,145 +54,256 @@
 <meta name="twitter:image" content="https://www.fulcrum.contact/img/og-demo.jpg">
 </head>
 <body>
-<nav id="nav">
-  <a class="brand" href="/" aria-label="Fulcrum Technologies, home">
-    <img src="/img/fulcrum-icon.png" alt="" width="36" height="36">
-    <span class="wm"><b>Fulcrum</b><small>TECHNOLOGIES</small></span>
-  </a>
-  <div class="links">
-    <a href="/#work">Work</a>
-    <a class="pill" href="/demo/">Open the demo</a>
+<nav class="bnav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Corva</span></a>
+    <div class="toc" id="toc">
+      <a href="#log">Event log</a><a href="#offline">Offline</a><a href="#sync">Live sync</a><a href="#rules">Rules</a><a href="#chain">Tamper check</a><a href="#scale">Scale</a><a href="#security">Security</a><a href="#business">The business</a>
+    </div>
+    <span class="sp"></span>
+    <a class="pillb" href="/demo/">Open the demo</a>
   </div>
 </nav>
 
-<main class="doc">
-  <div class="in narrow">
-    <span class="kicker">Under the hood</span>
-    <h1>How the demo is built.</h1>
-    <p class="lead">The demo is a working system, not a video or a clickable mockup. This page explains how it works for anyone who wants to look closer. You can also turn on <b>Under the hood</b> in the demo and watch each part happen as you click.</p>
+<main>
+<header class="hero wrap">
+  <span class="kick">How it's built</span>
+  <h1>A real system, not a mockup.</h1>
+  <p class="lead">Corva runs a whole services company: office, field crews, clients and money. This page shows how it works underneath, in plain words and in engineering detail, with labs that run the real code.</p>
+  <div class="stats">
+    <div><b>1</b><span>log of changes behind every screen</span></div>
+    <div><b>0</b><span>changes lost when the signal drops</span></div>
+    <div><b>SHA-256</b><span>chain over every stored change</span></div>
+    <div><b>100,000</b><span>rows that still scroll smoothly</span></div>
+    <div><b>76 KB</b><span>of app code, gzipped. No framework</span></div>
+    <div><b>0</b><span>third-party scripts, cookies or trackers</span></div>
+  </div>
+  <div class="mode" role="group" aria-label="Detail level"><button class="on" data-mode="both">Plain words + engineering</button><button data-mode="plain">Plain words only</button></div>
 
-    <div class="facts">
-      <div class="fact"><b>One log of changes</b><p>Every edit is saved as an event with who made it, what changed and the values before and after. The office platform, the field app and the client portal are three views of that same log.</p></div>
-      <div class="fact"><b>Works with no signal</b><p>The field app keeps its own copy of the day's jobs. Without signal, changes wait on the phone and are replayed in order once it's back.</p></div>
-      <div class="fact"><b>Nothing gets overwritten</b><p>If the office changed the same thing while the phone was offline, the phone shows both versions and asks which to keep.</p></div>
-      <div class="fact"><b>Live across devices</b><p>Your phone and your desktop share one session through a small server on Cloudflare. Each change is stored in order and passed on to the other screen.</p></div>
-      <div class="fact"><b>Fast at any size</b><p>The jobs table only draws the rows you can see, so 50,000 jobs load and scroll as smoothly as fifty.</p></div>
-      <div class="fact"><b>Roles and an audit trail</b><p>Dispatchers don't see prices and finance can't reschedule. Every change can be traced back to a person and undone.</p></div>
+  <div class="arch" role="img" aria-label="Architecture: office, field app and client portal write events through one validator into a log. The log syncs between tabs and through a Cloudflare Durable Object to other devices, sealed by a hash chain.">
+    <svg viewBox="0 0 1100 360" fill="none" font-family="Inter,system-ui,sans-serif">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l10 5-10 5z" fill="#6b7080"/></marker>
+      <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171a22"/><stop offset="1" stop-color="#0e1016"/></linearGradient></defs>
+      <g font-size="14" font-weight="600" fill="#f2f3f5">
+        <rect x="20" y="30" width="200" height="70" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="40" y="60">Office</text><text x="40" y="82" font-size="11.5" font-weight="400" fill="#8b90a0">Desktop browser</text>
+        <rect x="20" y="140" width="200" height="70" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="40" y="170">Field app</text><text x="40" y="192" font-size="11.5" font-weight="400" fill="#8b90a0">Phone · offline outbox</text>
+        <rect x="20" y="250" width="200" height="70" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="40" y="280">Client portal</text><text x="40" y="302" font-size="11.5" font-weight="400" fill="#8b90a0">The customer's own view</text>
+        <rect x="290" y="125" width="170" height="100" rx="16" fill="#1a1420" stroke="#7a3a5a"/><text x="310" y="157">guard.js</text><text x="310" y="179" font-size="11.5" font-weight="400" fill="#c9a0b8">One set of rules,</text><text x="310" y="195" font-size="11.5" font-weight="400" fill="#c9a0b8">browser and server</text>
+        <rect x="530" y="95" width="240" height="160" rx="18" fill="#0f1424" stroke="#4a4aaa"/><text x="552" y="127">Event log</text>
+        <g font-family="JetBrains Mono,monospace" font-size="11.5" font-weight="400" fill="#c9d1ff"><text x="552" y="155">#41 checked in · J-20481</text><text x="552" y="177">#42 completed · offline</text><text x="552" y="199">#43 invoice created</text><text x="552" y="221" fill="#86efac">#44 paid · h=9f3a…</text></g>
+        <rect x="840" y="30" width="240" height="80" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="860" y="60">Durable Object, one per session</text><text x="860" y="82" font-size="11.5" font-weight="400" fill="#8b90a0">WebSocket · SQLite · hash chain</text>
+        <rect x="840" y="135" width="240" height="80" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="860" y="165">Other tabs</text><text x="860" y="187" font-size="11.5" font-weight="400" fill="#8b90a0">BroadcastChannel, no server</text>
+        <rect x="840" y="240" width="240" height="80" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="860" y="270">Derived views</text><text x="860" y="292" font-size="11.5" font-weight="400" fill="#8b90a0">Costing, stock, payroll, cash</text>
+      </g>
+      <g stroke="#6b7080" stroke-width="1.5" marker-end="url(#ar)">
+        <path d="M220 65C260 65 260 150 286 160"/><path d="M220 175H286"/><path d="M220 285C260 285 260 200 286 190"/>
+        <path d="M460 175H526"/><path d="M770 140C810 140 800 70 836 70"/><path d="M770 175H836"/><path d="M770 215C810 215 800 280 836 280"/>
+      </g>
+      <text x="650" y="290" text-anchor="middle" font-size="12" fill="#8b90a0">Every screen reads from it. Every action adds to it.</text>
+    </svg>
+  </div>
+</header>
+
+<div class="wrap">
+
+<section class="part" id="log">
+  <span class="num">01 · The data</span>
+  <h2>Changes, never overwrites.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Most software saves the latest version and forgets how it got there. Corva keeps every change, in order, with who made it. The office, the field app and the client portal are three views of that same list.</p>
+      <p class="why">That one choice gives you the audit log, undo, offline work and live updates for free.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Event sourcing on the client.</b> The company is a deterministic seed (a mulberry32 PRNG with a fixed seed and a shared start time, so every device in a session generates the same six months of jobs) plus a log of events folded on top. <code>applyEvent</code> is the only write path: validate, de-duplicate by id, apply, append. Undo is a new event that writes <code>prev</code> back, so history is append-only.</p>
+<pre class="code"><span class="c">// one event in the log</span>
+{ <span class="k">"type"</span>: <span class="s">"job.update"</span>, <span class="k">"id"</span>: <span class="s">"m3k9x2a7"</span>, <span class="k">"jobId"</span>: <span class="s">"J-20481"</span>,
+  <span class="k">"actor"</span>: <span class="s">"t1"</span>, <span class="k">"label"</span>: <span class="s">"checked in on site"</span>,
+  <span class="k">"patch"</span>: { <span class="k">"status"</span>: <span class="s">"in_progress"</span>, <span class="k">"checkin"</span>: { <span class="k">"lat"</span>: <span class="n">30.2672</span>, <span class="k">"lng"</span>: <span class="n">-97.7431</span> } },
+  <span class="k">"prev"</span>:  { <span class="k">"status"</span>: <span class="s">"scheduled"</span>, <span class="k">"checkin"</span>: <span class="k">null</span> },
+  <span class="k">"baseV"</span>: <span class="n">3</span>, <span class="k">"t"</span>: <span class="s">"2026-12-21T15:02:11Z"</span> }</pre>
+      <p>Side effects are derived, not stored twice: logging parts decrements stock in the fold; when stock crosses a reorder point, a <code>rec.create</code> for a draft purchase order is emitted, merged into an open draft for the same supplier if one exists.</p>
+      <span class="src">public/demo/js/data.js</span></div>
+  </div>
+</section>
+
+<section class="part" id="offline">
+  <span class="num">02 · Offline</span>
+  <h2>Built for basements and loading bays.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Field crews lose signal all the time. The phone keeps working, saves every action, and sends them in order when signal comes back. If the office changed the same thing meanwhile, it asks which to keep. It never silently picks a winner.</p>
+      <p class="why">Try it: turn off the phone's signal, make changes on both sides, then bring signal back.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Outbox with ordered replay.</b> Offline actions are applied optimistically to a local snapshot and queued in <code>localStorage</code>, so they survive the app being killed. On reconnect the outbox is flushed strictly in order, one at a time.</p>
+      <p><b>Field-level conflict detection.</b> Before each queued op is committed, it is compared with events from other actors since <code>offlineSince</code>. Overlapping fields (except monotonic status) stop the flush and surface a three-way choice; notes can be merged line by line. Both edits stay in the audit log either way.</p>
+      <p>The phone also reacts to the browser's real <code>online</code>/<code>offline</code> events, so airplane mode on a real phone in a live session takes the same path.</p>
+      <span class="src">public/demo/js/field.js</span></div>
+  </div>
+  <div class="lab" id="lab-off">
+    <div class="lh"><span class="t"><i></i>Live lab: lose signal</span><span class="hint">Same algorithm as the field app, on one job.</span><span class="sp"></span><button class="lbtn" id="o-reset">Reset</button><button class="lbtn pri" id="o-net">Turn off signal on the phone</button></div>
+    <div class="lb">
+      <div><div class="devs" id="o-devs"></div>
+        <div class="ctl" style="padding:0 16px 16px"><label>Rewind the job <b id="o-rwv">now</b></label><input type="range" id="o-rw" min="0" max="0" value="0"></div></div>
+      <div class="side" style="padding:0"><div class="olog" id="o-log"></div></div>
     </div>
   </div>
+</section>
 
-  <div class="in">
-    <div class="diagram" role="img" aria-label="Diagram: the office platform, field app and client portal all write to one ordered log of changes, which syncs through a server to every device and out to payments, accounting and texts.">
-      <svg viewBox="0 0 1000 430" fill="none" font-family="Inter,system-ui,sans-serif">
-        <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l10 5-10 5z" fill="#6b6b70"/></marker></defs>
-        <g font-size="15" font-weight="600" fill="#fff">
-          <rect x="30" y="40" width="220" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="52" y="72">Office platform</text><text x="52" y="94" font-size="12" font-weight="400" fill="#8b8b92">Desktop, any browser</text>
-          <rect x="30" y="178" width="220" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="52" y="210">Field app</text><text x="52" y="232" font-size="12" font-weight="400" fill="#8b8b92">Phone, with an offline queue</text>
-          <rect x="30" y="316" width="220" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="52" y="348">Client portal</text><text x="52" y="370" font-size="12" font-weight="400" fill="#8b8b92">The customer's own view</text>
-          <rect x="370" y="140" width="260" height="150" rx="20" fill="#0f1220" stroke="#3b5bfd"/><text x="394" y="176">Log of changes</text>
-          <g font-family="JetBrains Mono,monospace" font-size="11.5" font-weight="400" fill="#9fb0ff"><text x="394" y="204">#41  checked in · J-20481</text><text x="394" y="226">#42  completed · offline</text><text x="394" y="248">#43  invoice created</text><text x="394" y="270" fill="#86efac">#44  paid by card</text></g>
-          <rect x="740" y="40" width="230" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="762" y="72">Live session server</text><text x="762" y="94" font-size="12" font-weight="400" fill="#8b8b92">Cloudflare, one per session</text>
-          <rect x="740" y="178" width="230" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="762" y="210">Payments, accounting</text><text x="762" y="232" font-size="12" font-weight="400" fill="#8b8b92">Stripe, QuickBooks, Xero</text>
-          <rect x="740" y="316" width="230" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="762" y="348">Texts and PDFs</text><text x="762" y="370" font-size="12" font-weight="400" fill="#8b8b92">Customer updates, invoices</text>
-        </g>
-        <g stroke="#6b6b70" stroke-width="1.6" marker-end="url(#a)">
-          <path d="M250 77C320 77 320 180 366 190"/><path d="M250 215H366"/><path d="M250 353C320 353 320 250 366 240"/>
-          <path d="M630 180C690 180 690 77 736 77"/><path d="M630 215H736"/><path d="M630 250C690 250 690 353 736 353"/>
-        </g>
-        <text x="500" y="320" text-anchor="middle" font-size="12" fill="#8b8b92">Every screen reads from it. Every action adds to it.</text>
-      </svg>
-    </div>
+<section class="part" id="sync">
+  <span class="num">03 · Live sync</span>
+  <h2>Your phone and your desktop, in one session.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Scan the code in the demo and the field app opens on your real phone. Both devices join a tiny server that exists only for your session. Each change goes there, gets confirmed, and appears on the other screen. If the connection drops, nothing is lost.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>One Cloudflare Durable Object per session</b>, addressed by a 12-character id from a 31-letter alphabet (~59 bits, rejection-sampled to avoid modulo bias). It uses hibernatable WebSockets and its own SQLite table <code>ev(seq, id UNIQUE, body, h)</code>. An alarm deletes the session after 24 hours.</p>
+<div class="math">client → hello{kind, init?}      server → welcome{meta, events, head}
+client → event{e}                server → ack{id, seq, h}  + broadcast
+                                 server → error{bad-event | rate}</div>
+      <p><b>At-least-once delivery, exactly-once effect.</b> Unacknowledged events stay in a persisted pending queue and are re-sent after every reconnect (exponential backoff, 0.8 s × 2ⁿ up to 10 s). The <code>UNIQUE(id)</code> constraint and the client's id set make duplicates harmless. Messages are processed through a single promise chain, so the hash chain has one order even under concurrent sockets. Tabs in the same browser sync over <code>BroadcastChannel</code> with no server at all.</p>
+      <span class="src">src/worker.js · public/demo/js/live.js</span></div>
   </div>
+</section>
 
-  <div class="in narrow">
-    <section>
-      <span class="kicker">The data</span>
-      <h2>Changes, not overwrites.</h2>
-      <p>Most business software saves the latest version of a record and forgets how it got there. Here, the company is the starting data plus every change made since, in order. That one choice is what makes the audit log, undo, offline work and live updates possible, because each of them is just a way of reading or replaying the same list.</p>
-      <p>This is what one change looks like when Mike checks in on site:</p>
-<pre><span class="c">// one event in the log</span>
-{ <span class="k">"type"</span>: <span class="s">"job.update"</span>,  <span class="k">"jobId"</span>: <span class="s">"J-20481"</span>,
-  <span class="k">"actor"</span>: <span class="s">"t1"</span>,  <span class="k">"label"</span>: <span class="s">"checked in on site"</span>,
-  <span class="k">"patch"</span>: { <span class="k">"status"</span>: <span class="s">"in_progress"</span>,
-             <span class="k">"checkin"</span>: { <span class="k">"lat"</span>: 30.2672, <span class="k">"lng"</span>: -97.7431, <span class="k">"acc"</span>: 6 } },
-  <span class="k">"prev"</span>:  { <span class="k">"status"</span>: <span class="s">"scheduled"</span>, <span class="k">"checkin"</span>: null },
-  <span class="k">"baseV"</span>: 3,  <span class="k">"t"</span>: <span class="s">"2026-12-21T15:02:11Z"</span> }</pre>
-      <p class="muted">Undo is a new event that puts the previous values back, so the history never loses anything.</p>
-    </section>
-
-    <section>
-      <span class="kicker">Offline</span>
-      <h2>Built for basements and loading bays.</h2>
-      <p>People in the field lose signal all the time. An app that stops working or quietly drops their work is worse than paper. The field app is built so losing signal changes nothing for the person holding the phone.</p>
-      <ol class="steps">
-        <li>When signal drops, the phone keeps a copy of its jobs and carries on as normal.</li>
-        <li>Every action, like a check-in, a photo or a signature, is saved on the phone in a queue. It survives the app being closed.</li>
-        <li>When signal is back, the queue is sent in the order things happened.</li>
-        <li>Before each change is sent, the app checks whether someone else changed the same fields in the meantime. If they did, it stops and asks. It never picks a winner silently.</li>
-      </ol>
-      <p>In the demo you can try this two ways: the "Simulate no signal" switch on the phone, or the real thing, with airplane mode on your own phone in a live session.</p>
-    </section>
-
-    <section>
-      <span class="kicker">Live sessions</span>
-      <h2>Your phone and your desktop, in sync.</h2>
-      <p>Scanning the code in the demo opens the field app on your real phone, using its real camera, GPS and touchscreen. Both devices join a session that runs on Cloudflare as a Durable Object: a tiny server with its own storage that exists only for that session.</p>
-      <p>Devices send each change over a WebSocket. The session stores it in order and confirms it back. Until that confirmation arrives, the device keeps the change and sends it again after any reconnect, so a dropped connection can't lose work. Changes that arrive twice are recognised and ignored. Sessions delete themselves after 24 hours.</p>
-      <p>Tabs in the same browser don't need the server at all. They talk to each other directly, which is why opening the demo in two tabs shows changes instantly.</p>
-    </section>
-
-    <section>
-      <span class="kicker">The whole business</span>
-      <h2>One record, from request to profit.</h2>
-      <p>A job starts as a request in the client portal. The office turns it into a quote, filled in from the price list, and the client signs it on screen. That signature creates the job, so nothing gets typed twice. Recurring contracts book their own visits the same way.</p>
-      <p>When the job is done, the hours from the check-in and the parts logged on the phone become its real cost, so every job shows what it actually made. The same parts come off stock, and when something runs low a purchase order to the supplier is drafted. The same hours become timesheets with overtime worked out, ready for payroll. The owner's cash forecast is built from unpaid invoices, booked work, payroll and bills, all of it already in the system.</p>
-    </section>
-
-    <section>
-      <span class="kicker">Security</span>
-      <h2>Safe enough to hand to strangers.</h2>
-      <p>Anyone on the internet can open this demo and type anything into it, so it's built the way a client system would be. Every change, whether it comes from your own screen, another tab or someone else's phone, goes through the same set of rules before it's stored or shown. A change has to be small, plain data from a known kind of user. Anything that tries to sneak in a script, a link to somewhere else or a way to rewrite the app's internals is turned away. The server runs the exact same rules, so skipping the app and talking to the server directly doesn't help.</p>
-      <p>The page itself only runs code from this site. The browser is told so by a strict security policy, there are no trackers, no third-party scripts and no cookies, and fonts are served from here too. Each change is sealed with a fingerprint of everything before it, so history can't be quietly edited. Live sessions use long random links, only accept connections from this site, limit how fast any one visitor can send, cap how much a session can hold and delete themselves after a day. The contact form's keys live in Cloudflare, never in the code.</p>
-      <p>You don't have to take that on trust. Open Under the hood in the demo, go to Security, and try to break it.</p>
-    </section>
-
-    <section>
-      <span class="kicker">One platform</span>
-      <h2>Same code, different business.</h2>
-      <p>The switch at the top left of the demo turns the company into a facilities maintenance firm, a freight company or a home services business. Services, checklists, wording, customers and the story all change. The code that runs the platform doesn't. Everything that differs lives in one settings file.</p>
-      <p>That's how client work goes too. Most of what a company needs is the same underneath, so the time goes into the parts that are specific to how that business actually runs.</p>
-    </section>
-
-    <section>
-      <span class="kicker">Honest notes</span>
-      <h2>What's real in the demo.</h2>
-      <div class="two">
-        <div class="fact"><b>Real</b><ul>
-          <li>Everything you click, in your browser</li>
-          <li>The live session server and phone sync</li>
-          <li>Your phone's GPS, camera and signature</li>
-          <li>Offline queue and conflict handling</li>
-          <li>Invoice PDFs and CSV exports, made on your device</li>
-          <li>Roles, audit log and undo</li>
-          <li>Security rules, rate limits and the tamper check</li>
-          <li>Quotes, signatures, stock, timesheets and job costing</li>
-        </ul></div>
-        <div class="fact"><b>Simulated, and labelled</b><ul>
-          <li>Stripe payments run in test mode with the public test card</li>
-          <li>QuickBooks, Xero and Gusto syncs are shown, not sent</li>
-          <li>The map is a drawing of Austin, with positions worked out from the schedule</li>
-          <li>Texts appear in the portal instead of going to a phone number</li>
-          <li>There's no login, so everyone can try every role</li>
-        </ul></div>
+<section class="part" id="rules">
+  <span class="num">04 · One set of rules</span>
+  <h2>Safe enough to hand to strangers.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Anyone on the internet can open this demo and type anything. Every change, from your screen, another tab or someone's phone, passes the same checks before it's stored or shown. The server runs the exact same file, so going around the app doesn't help.</p>
+      <p class="why">Try to sneak something past it below.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>A single allow-list validator</b>, imported by the browser (<code>applyEvent</code>) and by the Worker (<code>store</code>). Known event types and collections only; regex-checked ids, actors and record ids; a recursive walk that limits depth (6), keys (64), list length (200), string length (5,000) and total size (1.2 MB).</p>
+      <ul>
+        <li>Field names must match <code>^[A-Za-z][A-Za-z0-9_]{0,31}$</code>, and <code>__proto__</code>, <code>constructor</code>, <code>prototype</code> are refused: no prototype pollution through <code>Object.assign</code>.</li>
+        <li>Strings starting with <code>javascript:</code>, <code>vbscript:</code> or <code>data:</code> are refused, except base64 JPEG/PNG under 450 KB. SVG is refused because it can carry script.</li>
+        <li>Rendering escapes everything; images go through <code>safeImg</code> even when they came from this device.</li>
+      </ul>
+      <span class="src">public/demo/js/guard.js</span></div>
+  </div>
+  <div class="lab" id="lab-guard">
+    <div class="lh"><span class="t"><i></i>Live lab: try to break it</span><span class="hint">Edit the change, or pick an attack.</span></div>
+    <div class="lb">
+      <div style="padding:16px"><textarea class="json" spellcheck="false" aria-label="A change, as JSON"></textarea></div>
+      <div class="side">
+        <div class="chips"><button class="chip" data-g="ok">Normal check-in</button><button class="chip" data-g="script">Script link</button><button class="chip" data-g="proto">Prototype pollution</button><button class="chip" data-g="actor">Fake admin</button><button class="chip" data-g="type">Unknown command</button><button class="chip" data-g="image">SVG with script</button><button class="chip" data-g="deep">Deep nesting</button></div>
+        <div class="verdict" id="g-out"></div>
+        <div class="ms" id="g-ms"></div>
       </div>
-      <p style="margin-top:20px">In a client build those become the real thing: live Stripe and accounting connections, texts through an SMS provider, sign-in with the company's existing accounts and permissions checked on the server, a proper database with backups, error monitoring and automated tests. The front end is about 200 KB of plain JavaScript with no framework and no build step, which is part of why it loads fast on a phone with one bar of signal.</p>
-    </section>
-
-    <div class="back">
-      <a class="btn dark" href="/demo/">Open the demo</a>
-      <a class="btn glass" href="/">Back to Fulcrum</a>
     </div>
   </div>
+</section>
+
+<section class="part" id="chain">
+  <span class="num">05 · Tamper check</span>
+  <h2>History that can't be quietly edited.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Every stored change gets a fingerprint that includes the fingerprint before it. Change one letter anywhere in the past, and every fingerprint after it stops matching.</p>
+      <p class="why">Edit any line below and watch the chain break.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>A hash chain</b>: <code>hₙ = SHA-256(hₙ₋₁ ‖ bodyₙ)</code> with a zero genesis, computed with Web Crypto inside the Durable Object as each change is inserted. The head hash is returned in every <code>ack</code>, so clients hold a commitment to the whole history and can detect a rewritten log.</p>
+<pre class="code"><span class="k">const</span> prev = lastRow?.h || GENESIS;
+<span class="k">const</span> h = <span class="k">await</span> sha256(prev + body);
+sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>, e.id, body, h);</pre>
+      <span class="src">src/worker.js</span></div>
+  </div>
+  <div class="lab" id="lab-chain">
+    <div class="lh"><span class="t"><i></i>Live lab: tamper with the past</span><span class="sp"></span><button class="lbtn" id="c-reset">Undo my edits</button></div>
+    <div class="lb">
+      <div class="chain"></div>
+      <div class="side"><div class="out" id="c-out"></div><p class="ms">Same SHA-256 chain as the server, computed in your browser.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="scale">
+  <span class="num">06 · Scale</span>
+  <h2>Fast with fifty jobs or a hundred thousand.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>The jobs table only draws the rows you can see. Scroll through 100,000 jobs and the page still has about twenty rows on it, so it never slows down.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>List virtualisation</b>: a spacer of <code>N × rowHeight</code> keeps the native scrollbar honest; on scroll, one <code>requestAnimationFrame</code> computes the visible window (plus overscan) and replaces a translated container's rows. DOM size is O(viewport), not O(N). Lookups go through <code>Map</code> indexes (<code>byId</code>, <code>staffById</code>, <code>custById</code>), so a re-render doesn't scan arrays.</p>
+      <p>No framework, no bundler: about 3,000 lines of ES modules served as-is, which is part of why the field app opens fast on one bar of signal.</p>
+      <span class="src">public/demo/js/office.js</span></div>
+  </div>
+  <div class="lab" id="lab-table">
+    <div class="lh"><span class="t"><i></i>Live lab: 100,000 jobs</span><span class="hint">Scroll the list as fast as you like.</span><span class="sp"></span><button class="lbtn" id="v-jump">Jump somewhere random</button></div>
+    <div class="lb">
+      <div class="vbox"><div class="vin"></div><div class="vrows"></div></div>
+      <div class="side"><div class="out" id="v-out"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="security">
+  <span class="num">07 · Security</span>
+  <h2>The threats, and what stops each one.</h2>
+  <div class="tmwrap"><table class="tm">
+    <thead><tr><th>Threat</th><th>In plain words</th><th>What stops it</th></tr></thead>
+    <tbody>
+      <tr><td>Injected script (XSS)</td><td>Someone types code that runs in your browser.</td><td>Strict CSP: <code>script-src 'self'</code>, no inline scripts. All output escaped. Validator refuses script URLs and SVG.</td></tr>
+      <tr><td>Forged changes</td><td>Someone skips the app and talks to the server directly.</td><td>The server imports the same <code>guard.js</code>; anything refused in the browser is refused there too.</td></tr>
+      <tr><td>Rewriting history</td><td>Someone changes a past record.</td><td>SHA-256 hash chain; the head hash goes to every client with each ack.</td></tr>
+      <tr><td>Flooding</td><td>Someone sends thousands of changes.</td><td>40 changes per 10 s per socket; 60 connections per 10 min and 5 contact messages per hour per IP (a Limiter Durable Object); 8 MB and 3,000 events per session.</td></tr>
+      <tr><td>Guessing sessions</td><td>Someone joins your session.</td><td>~59-bit random ids, origin allow-list, sessions deleted after 24 h.</td></tr>
+      <tr><td>Clickjacking, tracking</td><td>The page is framed or watched.</td><td><code>frame-ancestors 'none'</code>, no cookies, no third-party code, fonts served from this site.</td></tr>
+      <tr><td>Leaked keys</td><td>Secrets end up in the public code.</td><td>The email key lives in Cloudflare's settings, never in the repository.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="part" id="business">
+  <span class="num">08 · The whole business</span>
+  <h2>One record, from request to profit.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>A client asks for work in the portal. The office sends a quote, the client signs it, and that signature creates the job. The phone's check-in and parts become the job's real cost, the stock count and the payroll hours. Nothing is typed twice.</p>
+      <p class="why">The switch at the top left turns the same code into a facilities, freight or home services company.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <ul>
+        <li><b>Quotes</b> prefill from the price list and parts catalog; signing emits a <code>job.create</code> and a <code>rec.update</code> linking quote and job, both as the client's actor, so the audit log shows who agreed to what.</li>
+        <li><b>Job costing</b>: hours from check-in to completion × each tech's rate, plus parts at cost, against the price. Margin by service on the Profit page.</li>
+        <li><b>Timesheets</b>: daily hours derived from check-ins, overtime over 40 h/week, exported as a Gusto-style CSV.</li>
+        <li><b>Cash forecast</b>: unpaid invoices by due date, booked work, payroll runs and bills, week by week.</li>
+        <li><b>Multi-tenant by configuration</b>: services, parts, checklists, wording, customers and the story live in one settings module; the platform code doesn't branch on industry.</li>
+      </ul>
+      <span class="src">public/demo/js/biz.js · ops.js · industries.js</span></div>
+  </div>
+</section>
+
+<section class="part" id="honest">
+  <span class="num">Honest notes</span>
+  <h2>What's real in the demo.</h2>
+  <div class="honest">
+    <div><h3>Real</h3><ul>
+      <li>Everything you click, in your browser</li>
+      <li>The live session server and phone sync</li>
+      <li>Your phone's GPS, camera and signature</li>
+      <li>Offline queue and conflict handling</li>
+      <li>Invoice PDFs and CSV exports, made on your device</li>
+      <li>Roles, audit log, undo, security rules, rate limits and the tamper check</li>
+    </ul></div>
+    <div><h3>Simulated, and labelled</h3><ul>
+      <li>Stripe runs in test mode with the public test card</li>
+      <li>QuickBooks, Xero and Gusto syncs are shown, not sent</li>
+      <li>The map is a drawing of Austin, positions come from the schedule</li>
+      <li>Texts appear in the portal instead of going to a phone</li>
+      <li>No login, so anyone can try every role</li>
+    </ul></div>
+  </div>
+</section>
+
+<div class="end">
+  <p>Built by one person, end to end.</p>
+  <a class="pillb" href="/demo/">Open the demo</a>
+  <a class="pillb ghost" href="/sentinel/how-its-built/">How Sentinel is built</a>
+  <a class="pillb ghost" href="/">Back to Fulcrum</a>
+</div>
+</div>
 </main>
+<script src="/js/build.js" defer></script>
+<script type="module" src="lab.js"></script>
 </body>
 </html>

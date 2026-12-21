@@ -23,11 +23,11 @@ export function rng(seed) {
 }
 const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
-export function members(n = RUNS, seed = 1043) {
+export function members(n = RUNS, seed = 1043, base = WIND) {
   const r = rng(seed), out = [];
   for (let k = 0; k < n; k++) out.push({
-    from: WIND.from + gauss(r) * 14,                 // WX-2 vane spread, degrees
-    mph: Math.max(6, WIND.mph + gauss(r) * 4.5),     // gusty: 18 ± 4.5 mph
+    from: base.from + gauss(r) * 14,                 // WX-2 vane spread, degrees
+    mph: Math.max(base.mph < 8 ? 1 : 6, base.mph + gauss(r) * 4.5),     // gusty: 18 ± 4.5 mph
     R0: 1.4 * Math.exp(gauss(r) * 0.22),             // fuel moisture ± 22 %
   });
   return out;
