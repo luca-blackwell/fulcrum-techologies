@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f3f3">
 <title>Live demo · Corva Facilities · Built by Fulcrum</title>
-<meta name="description" content="A working operations platform, offline field app and client portal for a fictional 60-person company. Click anything: it's your own private copy.">
+<meta name="description" content="A working operations platform, offline field app and client portal for a fictional 60-person company. Run the field app on your own phone, live.">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,6 +16,7 @@
 <body>
 <header class="top">
   <a class="fl" href="/" title="Back to Fulcrum"><img src="/img/fulcrum-icon.png" alt="" width="22" height="22"><span>Built by <b>Fulcrum</b></span></a>
+  <label class="ind" title="The same platform, set up for a different business"><span>Business</span><select id="ind" aria-label="Business"></select></label>
   <div class="views" role="tablist" aria-label="View">
     <button data-view="all" class="on">Everything</button>
     <button data-view="office">Office platform</button>
@@ -22,11 +24,13 @@
     <button data-view="portal">Client portal</button>
   </div>
   <div class="tr">
+    <button class="ghost ib" id="qr" title="Run the field app on your phone, live"><span>On your phone</span></button>
+    <button class="ghost ib" id="hoodb" title="See what the system is doing as you click"><span>Under the hood</span></button>
     <button class="story" id="play"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>Play the 60-second story</button>
     <button class="ghost" id="reset" title="Start again from a clean company">Reset</button>
   </div>
 </header>
-<div class="hint" id="hint">This is a working demo for a fictional company, Corva Facilities. It's your own private copy, so click, edit and break anything. Open it in a second tab to watch changes sync live.<button aria-label="Dismiss" id="hintx">×</button></div>
+<div class="hint" id="hint"><span id="hinttext"></span><button aria-label="Dismiss" id="hintx">×</button></div>
 <main id="stage" data-view="all">
   <section class="pane office" id="office" aria-label="Office platform"></section>
   <section class="pane field" id="field" aria-label="Field app"><div class="phone"><div class="island"></div><div class="screen" id="phone"></div></div><p class="cap">Field app · Mike, technician</p></section>
@@ -34,6 +38,6 @@
 </main>
 <div id="toasts" aria-live="polite"></div>
 <div id="overlay"></div>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/boot.js"></script>
 </body>
 </html>

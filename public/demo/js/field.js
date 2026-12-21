@@ -1,17 +1,17 @@
-import { db, TODAY, DAY, STATUS_LABEL, updateJob, on, fmtTime, esc, customer, site, sameDay } from './data.js';
+import { db, TODAY, DAY, IND, STATUS_LABEL, updateJob, on, fmtTime, esc, customer, site, sameDay, person } from './data.js';
 import { ic, toast } from './ui.js';
+import { trace } from './trace.js';
+import * as live from './live.js';
 
 const TECH = 't1';
-const OB_KEY = 'corva-outbox-v1-' + TODAY.toISOString().slice(0, 10);
-export const F = { online: true, screen: 'home', outbox: [], snapshot: null, offlineSince: null, missed: 0, syncing: false, draft: {} };
+const ME = () => person(TECH).name.split(' ')[0];
+const PHONE = !!globalThis.CORVA?.phoneMode;
+const OB_KEY = 'corva-outbox-v2-' + (live.room() || IND.key + '-' + TODAY.toISOString().slice(0, 10));
+export const F = { online: true, screen: 'home', outbox: [], snapshot: null, offlineSince: null, missed: 0, syncing: false, draft: {}, auto: false, locating: false };
 let el, pendingDraw = false;
 document.addEventListener('focusout', () => { if (pendingDraw) { pendingDraw = false; setTimeout(draw, 0); } });
 
-const CHECKS = {
-  'AC unit repair': ['Isolate power to the unit', 'Check refrigerant pressure', 'Clean filters and coils', 'Test cooling output'],
-  'Leak repair': ['Shut off water supply', 'Find and fix the leak', 'Pressure test', 'Dry and clean the area'],
-  default: ['Safety check on arrival', 'Do the work', 'Test that it works', 'Leave the area clean'],
-};
+const CHECKS = IND.checks;
 
 try { F.outbox = JSON.parse(localStorage.getItem(OB_KEY) || '[]'); } catch { F.outbox = []; }
 const saveOutbox = () => localStorage.setItem(OB_KEY, JSON.stringify(F.outbox));
@@ -27,6 +27,13 @@ export function mountField(node) {
     draw();
   });
   setInterval(() => { const c = el.querySelector('.clock'); if (c) c.textContent = clock(); }, 20000);
+  // On a real phone in a live session, the real network decides: losing the
+  // connection puts the app in offline mode, and getting it back syncs.
+  if (PHONE) live.onStatus((st) => {
+    if (st.state === 'offline' && F.online) { F.auto = true; setOnline(false); }
+    else if (st.state === 'live' && !F.online && F.auto) { F.auto = false; setOnline(true); }
+    else if (st.state === 'ended') draw();
+  });
 }
 
 const clock = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -50,11 +57,12 @@ function draw() {
   const keep = lastScreen === F.screen ? el.querySelector('.pbody')?.scrollTop || 0 : 0;
   lastScreen = F.screen;
   const list = myJobs().filter((j) => (sameDay(j.start, TODAY) || (new Date(j.start) > TODAY && new Date(j.start) - TODAY < 3 * DAY)) && j.status !== 'cancelled').sort((a, b) => a.start.localeCompare(b.start));
-  const net = F.online ? `${ic('wifi')}<span>5G</span>` : `${ic('off')}<span>No signal</span>`;
+  const net = F.online ? `${ic('wifi')}<span>${PHONE ? 'Live' : '5G'}</span>` : `${ic('off')}<span>No signal</span>`;
   let body;
   if (F.screen === 'home') body = home(list);
   else body = detail(job(F.screen));
-  el.innerHTML = `<div class="sbar"><span class="clock">${clock()}</span><span class="net">${net}</span></div>${body}${F.conflict ? conflictSheet() : ''}`;
+  const ended = PHONE && live.status().state === 'ended' ? `<div class="sheet" role="dialog"><h3>This session has ended</h3><p class="muted">The demo on the other screen was reset or switched to another business. Scan the new code to join again.</p><a class="mbtn" href="/demo/">Open the full demo</a></div>` : '';
+  el.innerHTML = `${PHONE ? '' : `<div class="sbar"><span class="clock">${clock()}</span><span class="net">${net}</span></div>`}${body}${F.conflict ? conflictSheet() : ''}${ended}`;
   el.querySelector('.pbody').scrollTop = keep;
   wire();
 }
@@ -69,9 +77,9 @@ function banner() {
 function home(list) {
   const todayList = list.filter((j) => sameDay(j.start, TODAY));
   const left = todayList.filter((j) => ['scheduled', 'in_progress', 'new'].includes(j.status)).length;
-  return `<div class="ph"><h2>Today</h2><p>${TODAY.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })} · ${left} job${left === 1 ? '' : 's'} left</p></div>
+  return `<div class="ph">${PHONE ? `<div class="livebar"><span class="dot ${F.online ? '' : 'off'}"></span>${F.online ? 'Live with your other screen' : 'Offline, saving on this phone'}<span class="sp"></span>${esc(person(TECH).name)}</div>` : ''}<h2>Today</h2><p>${TODAY.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })} · ${left} job${left === 1 ? '' : 's'} left</p></div>
   <div class="pbody">
-    <div class="toggle"><span><b style="font-weight:600">Simulate no signal</b><br><span class="muted" style="font-size:11.5px">Like a basement or an elevator shaft</span></span><button class="sw ${F.online ? '' : 'on'}" id="net" aria-label="Toggle signal" role="switch" aria-checked="${!F.online}"></button></div>
+    <div class="toggle"><span><b style="font-weight:600">Simulate no signal</b><br><span class="muted" style="font-size:11.5px">${PHONE ? 'Or turn on airplane mode for real' : 'Like a basement or an elevator shaft'}</span></span><button class="sw ${F.online ? '' : 'on'}" id="net" aria-label="Toggle signal" role="switch" aria-checked="${!F.online}"></button></div>
     ${banner()}
     ${list.map((j) => `<button class="mcard" data-j="${j.id}"><div class="r"><b>${sameDay(j.start, TODAY) ? fmtTime(j.start) : new Date(j.start).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + fmtTime(j.start)}</b><span class="sp"></span><span class="pill st-${j.status}"><i></i>${STATUS_LABEL[j.status]}</span></div><h4>${esc(j.title)}</h4><p>${esc(customer(j.customerId).name)} · ${esc(site(j).address)}</p>${j.pending ? `<p style="color:#8a5800">⏳ ${j.pending} change${j.pending > 1 ? 's' : ''} waiting for signal</p>` : ''}</button>`).join('') || '<div class="mcard"><p>No jobs today.</p></div>'}
   </div>`;
@@ -88,7 +96,9 @@ function detail(j) {
   <div class="pbody">
     ${banner()}
     <div class="mcard"><div class="r"><span class="pill st-${j.status}"><i></i>${STATUS_LABEL[j.status]}</span><span class="sp"></span><b>${fmtTime(j.start)}</b></div><p>${ic('pin')} ${esc(site(j).address)}</p>${j.notes ? `<p style="color:var(--ink2)">${esc(j.notes)}</p>` : ''}</div>
-    ${j.status === 'scheduled' ? `<button class="mbtn" id="ci">${ic('pin')} Check in on site</button><p class="muted" style="font-size:11.5px;text-align:center">Records your GPS position and arrival time</p>` : ''}
+    ${j.status === 'scheduled' && !j.enRoute ? `<button class="mbtn sec" id="omw">${ic('car')} On my way</button><p class="muted" style="font-size:11.5px;text-align:center;margin-top:-4px">Texts ${esc(customer(j.customerId).contact.split(' ')[0])} your arrival time</p>` : ''}
+    ${j.status === 'scheduled' && j.enRoute ? `<div class="mcard"><p>${ic('car')} On the way since ${fmtTime(j.enRoute.t)} · arriving around ${fmtTime(j.enRoute.eta)}</p></div>` : ''}
+    ${j.status === 'scheduled' ? `<button class="mbtn" id="ci" ${F.locating ? 'disabled' : ''}>${ic('pin')} ${F.locating ? 'Getting your location…' : 'Check in on site'}</button><p class="muted" style="font-size:11.5px;text-align:center">${PHONE ? "Uses this phone's real GPS. Only your other screen sees it, and the session is deleted after 24 hours." : 'Records your GPS position and arrival time'}</p>` : ''}
     ${j.checkin ? `<div class="mcard"><p>${ic('check')} Checked in at ${fmtTime(j.checkin.t)} · GPS ${j.checkin.lat.toFixed(4)}, ${j.checkin.lng.toFixed(4)} (±${j.checkin.acc} m)</p></div>` : ''}
     ${started ? `
       <div class="mcard"><h4>Checklist</h4>${d.checks.map((c, i) => `<label class="chk"><input type="checkbox" data-c="${i}" ${c.done ? 'checked' : ''}>${esc(c.t)}</label>`).join('')}</div>
@@ -110,6 +120,7 @@ function wire() {
   if (!j) return;
   const d = F.draft[j.id];
   $('#ci') && ($('#ci').onclick = () => checkIn(j));
+  $('#omw') && ($('#omw').onclick = () => onMyWay(j));
   el.querySelectorAll('[data-c]').forEach((c) => (c.onchange = () => { d.checks[+c.dataset.c].done = c.checked; draw(); }));
   $('#nt') && ($('#nt').oninput = (e) => { d.note = e.target.value; });
   if ($('#ph')) {
@@ -126,14 +137,28 @@ function submit(jobId, patch, label) {
   if (F.online) { updateJob(jobId, patch, TECH, label); return; }
   F.outbox.push({ jobId, patch, label, t: new Date().toISOString() });
   saveOutbox();
+  trace('outbox', `No signal: "${label}" on ${jobId} saved on the phone. ${F.outbox.length} change${F.outbox.length === 1 ? '' : 's'} waiting.`);
   draw();
+}
+
+function onMyWay(j) {
+  const eta = new Date(Date.now() + 15 * 60000); eta.setMinutes(Math.ceil(eta.getMinutes() / 5) * 5, 0, 0);
+  submit(j.id, { enRoute: { t: new Date().toISOString(), eta: eta.toISOString() } }, 'is on the way');
+  if (F.online) toast(`${esc(customer(j.customerId).contact.split(' ')[0])} got a text with your arrival time`);
 }
 
 function checkIn(j) {
   const s = site(j);
   let h = 0; for (const ch of s.address) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const lat = 30.26 + (h % 400) / 10000, lng = -97.75 + ((h >> 8) % 500) / 10000;
-  submit(j.id, { status: 'in_progress', checkin: { lat, lng, acc: 4 + (h % 9), t: new Date().toISOString() } }, 'checked in on site');
+  const fake = () => ({ lat: 30.26 + (h % 400) / 10000, lng: -97.75 + ((h >> 8) % 500) / 10000, acc: 4 + (h % 9) });
+  const go = (p, real) => { F.locating = false; submit(j.id, { status: 'in_progress', checkin: { ...p, real, t: new Date().toISOString() } }, 'checked in on site'); };
+  if (!PHONE || !navigator.geolocation) return go(fake(), false);
+  F.locating = true; draw();
+  navigator.geolocation.getCurrentPosition(
+    (pos) => go({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) }, true),
+    () => { go(fake(), false); toast('No location permission, so a sample position was used'); },
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 },
+  );
 }
 
 function addPhoto(j, dataUrl) { F.draft[j.id].photos.push(dataUrl); draw(); }
@@ -141,7 +166,7 @@ function addPhoto(j, dataUrl) { F.draft[j.id].photos.push(dataUrl); draw(); }
 function complete(j) {
   const d = F.draft[j.id];
   const patch = { status: 'done', checklist: d.checks, photos: d.photos, signature: d.sig };
-  if (d.note.trim()) patch.notes = (j.notes ? j.notes + '\n' : '') + 'Mike: ' + d.note.trim();
+  if (d.note.trim()) patch.notes = (j.notes ? j.notes + '\n' : '') + ME() + ': ' + d.note.trim();
   submit(j.id, patch, 'completed the job');
   delete F.draft[j.id];
   F.screen = 'home';
@@ -151,7 +176,8 @@ function complete(j) {
 
 export function setOnline(on) {
   if (on === F.online || F.syncing) return;
-  if (!on) { F.online = false; F.snapshot = snap(); F.offlineSince = new Date().toISOString(); F.missed = 0; F.justSynced = 0; draw(); return; }
+  if (!on) { F.online = false; F.snapshot = snap(); F.offlineSince = new Date().toISOString(); F.missed = 0; F.justSynced = 0; trace('outbox', `Phone went offline. It keeps a copy of its ${F.snapshot.length} jobs and queues every change from now on.`); draw(); return; }
+  if (!F.auto && PHONE && live.status().state === 'offline') return;
   F.online = true;
   if (!F.outbox.length) { F.snapshot = null; draw(); if (F.missed) toast(`${F.missed} update${F.missed > 1 ? 's' : ''} from the office arrived`); return; }
   flush();
@@ -159,12 +185,13 @@ export function setOnline(on) {
 
 function flush() {
   F.syncing = true; draw();
+  if (F.outbox.length) trace('sync', `Replaying ${F.outbox.length} queued change${F.outbox.length === 1 ? '' : 's'} in the order they were made.`);
   const total = F.outbox.length;
   const step = () => {
     if (!F.outbox.length) { F.syncing = false; F.snapshot = null; F.justSynced = total; saveOutbox(); draw(); setTimeout(() => { F.justSynced = 0; draw(); }, 4000); return; }
     const op = F.outbox[0];
     const theirs = db.events.filter((e) => e.jobId === op.jobId && e.actor !== TECH && e.t > F.offlineSince && e.type === 'job.update' && Object.keys(e.patch).some((k) => k in op.patch && k !== 'status'));
-    if (theirs.length) { F.syncing = false; F.conflict = { op, theirs: theirs[0] }; draw(); return; }
+    if (theirs.length) { F.syncing = false; F.conflict = { op, theirs: theirs[0] }; trace('conflict', `Conflict on ${op.jobId}: the office changed ${Object.keys(theirs[0].patch).filter((k) => k in op.patch).join(', ')} while the phone was offline. Asking ${ME()} instead of overwriting.`); draw(); return; }
     updateJob(op.jobId, op.patch, TECH, op.label, { offline: true, madeAt: op.t });
     F.outbox.shift(); saveOutbox();
     setTimeout(step, 650);
@@ -175,7 +202,7 @@ function flush() {
 function conflictSheet() {
   const { op, theirs } = F.conflict;
   const keys = Object.keys(theirs.patch).filter((k) => k in op.patch && k !== 'status');
-  const who = theirs.actor === 'u1' ? 'Rachel' : theirs.actor === 'u2' ? 'Jake' : 'The office';
+  const who = person(theirs.actor)?.name.split(' ')[0] || 'The office';
   const show = (v) => (typeof v === 'string' ? esc(v) : v == null ? '—' : esc(JSON.stringify(v)).slice(0, 80));
   const anim = F.conflictSeen ? ' style="animation:none"' : '';
   F.conflictSeen = true;
@@ -191,10 +218,11 @@ export function resolve(choice) {
   const patch = { ...op.patch };
   if (choice === 'theirs') keys.forEach((k) => delete patch[k]);
   if (choice === 'merge' && keys.includes('notes')) {
-    const mine = op.patch.notes.split('\n').filter((l) => l.startsWith('Mike:')).join('\n');
+    const mine = op.patch.notes.split('\n').filter((l) => l.startsWith(ME() + ':')).join('\n');
     patch.notes = theirs.patch.notes + (mine ? '\n' + mine : '');
   }
   F.conflict = null; F.conflictSeen = false;
+  trace('conflict', `Resolved: ${choice === 'merge' ? 'kept both versions of the notes' : choice === 'theirs' ? "kept the office's version" : "kept the phone's version"}. Both edits stay in the audit log.`);
   updateJob(op.jobId, patch, TECH, op.label + (choice === 'merge' ? ' (merged with office edits)' : choice === 'theirs' ? ' (kept office edits)' : ' (kept own edits)'), { offline: true, madeAt: op.t });
   F.outbox.shift(); saveOutbox();
   F.offlineSince = new Date().toISOString();
@@ -207,7 +235,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('.sheet [
 function shrink(file) {
   return new Promise((res) => {
     const img = new Image();
-    img.onload = () => { const c = document.createElement('canvas'); const s = 320 / Math.max(img.width, img.height); c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.72)); };
+    img.onload = () => { const c = document.createElement('canvas'); const s = 560 / Math.max(img.width, img.height); c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.62)); };
     img.src = URL.createObjectURL(file);
   });
 }
@@ -238,7 +266,7 @@ function pad(cv, d) {
   cv.onpointerup = () => { drawing = false; if (moved > 6) { d.sigImg = cv.toDataURL(); d.sig = trimSig(cv); draw(); } };
   el.querySelector('#clr').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); d.sig = null; d.sigImg = null; moved = 0; draw(); };
 }
-function trimSig(cv) { const c = document.createElement('canvas'); c.width = 280; c.height = 120; c.getContext('2d').drawImage(cv, 0, 0, 280, 120); return c.toDataURL('image/png'); }
+function trimSig(cv) { const c = document.createElement('canvas'); c.width = 280; c.height = 120; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 280, 120); g.drawImage(cv, 0, 0, 280, 120); return c.toDataURL('image/jpeg', 0.85); }
 
 export function autoSign(j) {
   const d = F.draft[j.id]; const cv = el.querySelector('#pad'); if (!cv || !d) return;
@@ -256,4 +284,4 @@ function notify(title, body, jobId) {
   setTimeout(() => n.remove(), 4200);
 }
 
-export const fieldApi = { open: (id) => { F.screen = id; draw(); }, home: () => { F.screen = 'home'; draw(); }, job, draft: (id) => F.draft[id], redraw: () => draw(), checkIn: (id) => checkIn(job(id)), photo: (id) => addPhoto(job(id), samplePhoto(job(id), F.draft[id].photos.length)), sign: (id) => autoSign(job(id)), complete: (id) => complete(job(id)), tick: (id) => { F.draft[id].checks.forEach((c) => (c.done = true)); draw(); } };
+export const fieldApi = { onMyWay: (id) => onMyWay(job(id)), open: (id) => { F.screen = id; draw(); }, home: () => { F.screen = 'home'; draw(); }, job, draft: (id) => F.draft[id], redraw: () => draw(), checkIn: (id) => checkIn(job(id)), photo: (id) => addPhoto(job(id), samplePhoto(job(id), F.draft[id].photos.length)), sign: (id) => autoSign(job(id)), complete: (id) => complete(job(id)), tick: (id) => { F.draft[id].checks.forEach((c) => (c.done = true)); draw(); } };

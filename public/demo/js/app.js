@@ -1,13 +1,86 @@
-import { db, load, reset, updateJob } from './data.js';
+import { db, load, reset, updateJob, IND, SEED_NOW, ownEvents, clearLocal, esc } from './data.js';
 import { mountOffice, openJob, route, setRole, S } from './office.js';
 import { mountField, fieldApi, setOnline, resolve, F } from './field.js';
 import { mountPortal, portalApi } from './portal.js';
-import { toast } from './ui.js';
+import { mountHood, toggle as toggleHood } from './hood.js';
+import { toast, ic, openOverlay, closeOverlay } from './ui.js';
+import { INDUSTRIES } from './industries.js';
+import * as live from './live.js';
 
+const CFG = globalThis.CORVA;
 load();
+document.title = `Live demo · ${IND.company} · Built by Fulcrum`;
+document.querySelector('.field .cap').textContent = `Field app · ${db.staffById.get('t1').name.split(' ')[0]}, ${IND.worker}`;
+document.querySelector('.portal .cap').textContent = `Client portal · ${db.custById.get('c1').contact.split(' ')[0]}${db.custById.get('c1').name !== db.custById.get('c1').contact ? ', ' + db.custById.get('c1').name : ''}`;
+document.querySelector('.bbar span').textContent = `portal.${IND.company.split(' ')[0].toLowerCase()}.example · ${db.custById.get('c1').name}`;
 mountOffice(document.getElementById('office'));
 mountField(document.getElementById('phone'));
 mountPortal(document.getElementById('portalview'));
+mountHood();
+if (CFG.phoneMode) document.body.classList.add('phonemode');
+if (CFG.notice) setTimeout(() => toast(esc(CFG.notice)), 400);
+
+// ---------- top bar controls ----------
+const indSel = document.getElementById('ind');
+indSel.innerHTML = Object.values(INDUSTRIES).map((i) => `<option value="${i.key}" ${i.key === IND.key ? 'selected' : ''}>${i.label}</option>`).join('');
+indSel.onchange = () => {
+  if (live.room()) live.leave({ end: true });
+  localStorage.setItem('corva-industry', indSel.value);
+  const u = new URL(location.href); u.searchParams.delete('industry'); u.searchParams.delete('room');
+  setTimeout(() => location.replace(u.pathname + u.search + u.hash), live.room() ? 200 : 0);
+};
+const hoodB = document.getElementById('hoodb');
+hoodB.insertAdjacentHTML('afterbegin', ic('code'));
+hoodB.onclick = () => toggleHood();
+if (localStorage.getItem('corva-hood') && !CFG.phoneMode && innerWidth > 980) toggleHood(true);
+const qrB = document.getElementById('qr');
+qrB.insertAdjacentHTML('afterbegin', ic('phone'));
+qrB.onclick = openPhone;
+live.onStatus((st) => {
+  qrB.classList.toggle('live', st.state === 'live' && st.devices.phone > 0);
+  qrB.querySelector('span').textContent = st.room && st.devices.phone ? 'Phone connected' : 'On your phone';
+  const q = document.getElementById('qstat');
+  if (q) q.innerHTML = st.devices.phone ? `<i class="ok"></i>Your phone is connected. Anything you do there shows up here.` : st.state === 'live' ? '<i></i>Waiting for your phone…' : st.state === 'offline' ? '<i class="bad"></i>Reconnecting…' : '<i></i>Starting a live session…';
+  if (st.phoneJoined && !CFG.phoneMode) { toast('Your phone joined. Try checking in on a job there.'); setTimeout(() => document.getElementById('qstat') && closeOverlay(), 1600); }
+});
+
+async function qrSvg(text) {
+  const { default: qrcode } = await import('./vendor-qrcode.js');
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" width="196" height="196" shape-rendering="crispEdges" aria-label="QR code"><rect x="-3" y="-3" width="${n + 6}" height="${n + 6}" fill="#fff"/><path d="${d}" fill="#0b0b0c"/></svg>`;
+}
+
+async function openPhone() {
+  const who = db.staffById.get('t1').name.split(' ')[0];
+  const o = openOverlay(`<div class="modal qrm" role="dialog" aria-label="Open on your phone"><h2>Run the field app on your phone</h2>
+    <p class="muted">Scan this with your phone's camera. You'll be ${who}, the ${IND.worker}. Check in with your real GPS, take a real photo, sign with your finger, and watch it land here. Turn on airplane mode halfway to see it work offline.</p>
+    <div class="qrbox" id="qrbox"><div class="qrph"></div></div>
+    <div class="qstat" id="qstat"><i></i>Starting a live session…</div>
+    <p class="muted small" id="qurl"></p>
+    <div class="acts"><button class="btn" id="qend" hidden>End session</button><span style="flex:1"></span><button class="btn" id="qcopy" disabled>Copy link</button><button class="btn pri" id="qdone">Done</button></div></div>`);
+  o.querySelector('#qdone').onclick = closeOverlay;
+  try {
+    if (!live.room()) {
+      const id = live.newRoomId();
+      await live.join(id, { kind: 'desktop', init: { meta: { industry: IND.key, now: SEED_NOW }, events: ownEvents() } });
+      sessionStorage.setItem('corva-room', id);
+    }
+    const url = `${location.origin}/demo/?room=${live.room()}`;
+    o.querySelector('#qrbox').innerHTML = await qrSvg(url);
+    o.querySelector('#qurl').innerHTML = `Or open <b>${esc(url.replace(/^https?:\/\//, ''))}</b> on your phone. The session is private to you and deleted after 24 hours.`;
+    const cp = o.querySelector('#qcopy'); cp.disabled = false; cp.onclick = () => { navigator.clipboard?.writeText(url); toast('Link copied'); };
+    const end = o.querySelector('#qend'); end.hidden = false;
+    end.onclick = () => { live.leave({ end: true }); closeOverlay(); toast('Live session ended. Your phone has been disconnected.'); };
+    live.onStatus(() => {}); // refresh the status line
+    const st = live.status(); document.getElementById('qstat').innerHTML = st.devices.phone ? '<i class="ok"></i>Your phone is connected.' : '<i></i>Waiting for your phone…';
+  } catch (err) {
+    live.leave();
+    o.querySelector('#qrbox').innerHTML = '<div class="qrph err">Live sessions need the server, which can\'t be reached right now.</div>';
+    document.getElementById('qstat').innerHTML = '<i class="bad"></i>Not connected';
+  }
+}
 
 const stage = document.getElementById('stage');
 const views = document.querySelector('.views');
@@ -24,10 +97,12 @@ if (localStorage.getItem('corva-hint') === 'x') hint.classList.add('gone');
 document.getElementById('hintx').onclick = () => { hint.classList.add('gone'); localStorage.setItem('corva-hint', 'x'); sizeHint(); };
 sizeHint(); addEventListener('resize', sizeHint);
 
-document.getElementById('reset').onclick = () => { localStorage.removeItem('corva-outbox-v1-' + new Date(new Date().setHours(0,0,0,0)).toISOString().slice(0, 10)); reset(); };
+document.getElementById('reset').onclick = () => reset();
+document.getElementById('hinttext').innerHTML = `A working demo for a fictional company, ${esc(IND.company)}. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/demo/how-its-built/">how it's built</a>.`;
 
 const h = location.hash.slice(1);
-if (['office', 'field', 'portal'].includes(h)) setView(h);
+if (CFG.phoneMode) setView('field');
+else if (['office', 'field', 'portal'].includes(h)) setView(h);
 else if (matchMedia('(max-width: 980px)').matches) setView(matchMedia('(pointer:coarse)').matches ? 'field' : 'office');
 if (h.startsWith('job=')) openJob(h.slice(4));
 
@@ -61,36 +136,37 @@ const show = (v) => { if (!wide()) setView(v); else if (stage.dataset.view !== '
 
 async function story() {
   const j = db.byId.get(STORY_JOB);
-  if (j.status !== 'scheduled' || F.outbox.length || !F.online) { sessionStorage.setItem('corva-story', '1'); localStorage.removeItem('corva-outbox-v1-' + new Date(new Date().setHours(0,0,0,0)).toISOString().slice(0, 10)); reset(); return; }
+  if (j.status !== 'scheduled' || j.enRoute || F.outbox.length || !F.online) { sessionStorage.setItem('corva-story', '1'); reset(); return; }
+  const T = IND.story, tech = db.staffById.get('t1').name.split(' ')[0], disp = db.staffById.get('u2').name.split(' ')[0], co = IND.company.split(' ')[0];
   running = true; cancel = false;
   play.classList.add('running'); play.lastChild.textContent = 'Stop the story';
   try {
     show('office'); setRole('owner'); openJob(STORY_JOB);
     await sleep(500);
-    coach('.drawer', '1 · Office', 'Corva runs its day here. Jake has booked Mike on an urgent AC repair at Lakeside Hotels.', 'left');
+    coach('.drawer', '1 · Office', `${co} runs its day here. ${disp} has booked ${tech} on ${T.booking} for ${esc(db.custById.get('c1').name)}.`, 'left');
     await sleep(4200);
     show('field'); fieldApi.open(STORY_JOB); await sleep(400);
-    coach('.phone', '2 · Field app', 'Mike arrives at the hotel and checks in. The app records his GPS position and the time.', 'left');
-    await sleep(2600); fieldApi.checkIn(STORY_JOB); await sleep(1600);
+    coach('.phone', '2 · Field app', `${tech} taps On my way, which texts ${T.client} an arrival time. Then he ${T.arrive} and checks in. The app records his GPS position and the time.`, 'left');
+    await sleep(2200); fieldApi.onMyWay(STORY_JOB); await sleep(1600); fieldApi.checkIn(STORY_JOB); await sleep(1400);
     show('portal'); await sleep(200);
-    coach('#plive .pj', '3 · Client portal', 'At the same moment, the hotel sees that the technician is on site. Nobody had to phone anyone.', 'above');
+    coach('#plive .pj', '3 · Client portal', `${T.Client} got a text when ${tech} set off, and can see he's on site now. Nobody had to phone anyone.`, 'above');
     await sleep(4200);
     show('field'); await sleep(200);
-    coach('.phone', '4 · No signal', 'Mike goes down to the mechanical room and loses signal. The app keeps working and saves everything on the phone.', 'left');
+    coach('.phone', '4 · No signal', `${tech} ${T.lowSignal}. The app keeps working and saves everything on the phone.`, 'left');
     setOnline(false); await sleep(3400);
     fieldApi.tick(STORY_JOB); await sleep(700);
     fieldApi.photo(STORY_JOB); await sleep(700);
     fieldApi.sign(STORY_JOB); await sleep(800);
     el('#phone .pbody').scrollTop = 9999;
-    const note = el('#nt'); if (note) { note.value = 'Replaced the fan capacitor.'; fieldApi.draft(STORY_JOB).note = note.value; }
+    const note = el('#nt'); if (note) { note.value = T.techNote; fieldApi.draft(STORY_JOB).note = note.value; }
     await sleep(900);
     fieldApi.complete(STORY_JOB); await sleep(1200);
     show('office'); await sleep(200);
-    updateJob(STORY_JOB, { notes: 'Room 412 unit blowing warm air. Guest moved to room 415, unit there needs a check too.' }, 'u2', 'edited the notes');
-    coach('.drawer', '5 · Meanwhile, in the office', 'Jake updates the same job. Mike can\'t see it yet because he has no signal. This is where most apps lose data.', 'left');
+    updateJob(STORY_JOB, { notes: T.officeNote }, 'u2', 'edited the notes');
+    coach('.drawer', '5 · Meanwhile, in the office', `${disp} updates the same job. ${tech} can't see it yet because he has no signal. This is where most apps lose data.`, 'left');
     await sleep(4600);
     show('field'); await sleep(200);
-    coach('.phone', '6 · Signal is back', 'The phone syncs what it saved. Two people changed the notes, so it asks Mike which to keep instead of overwriting.', 'left');
+    coach('.phone', '6 · Signal is back', `The phone syncs what it saved. Two people changed the notes, so it asks ${tech} which to keep instead of overwriting.`, 'left');
     setOnline(true); await sleep(3800);
     if (F.conflict) { resolve('merge'); await sleep(2400); }
     show('office'); openJob(STORY_JOB); await sleep(400);
@@ -98,13 +174,13 @@ async function story() {
     await sleep(4400);
     el('.drawer [data-act="invoice"]')?.click(); await sleep(1400);
     show('portal'); portalApi.pay(STORY_JOB); await sleep(600);
-    coach('#portalview .pay', '8 · The client pays', 'The hotel pays the invoice by card in the portal, using Stripe in test mode.', 'above');
+    coach('#portalview .pay', '8 · The client pays', `${T.Client} pays the invoice by card in the portal, using Stripe in test mode.`, 'above');
     await sleep(3000); portalApi.submitPay(STORY_JOB); await sleep(2600);
     show('office'); route('integrations'); await sleep(300);
     coach('.card', '9 · Accounting', 'The payment and invoice sync to QuickBooks on their own. Nobody types anything twice.', 'above');
     await sleep(4000);
     route('audit'); await sleep(300);
-    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now click around: it\'s your own copy. Try ⌘K, drag jobs on the Schedule, or switch roles in the bottom left.', 'right');
+    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or switch the business at the top left.', 'right');
     await sleep(6500);
   } catch { /* stopped */ }
   endCoach(); running = false; cancel = false;
@@ -115,4 +191,4 @@ const el = (s) => document.querySelector(s);
 play.onclick = () => { if (running) { cancel = true; return; } story(); };
 if (sessionStorage.getItem('corva-story')) { sessionStorage.removeItem('corva-story'); setTimeout(story, 600); }
 
-window.__corva = { db, S, F };
+window.__corva = { db, S, F, fieldApi, updateJob, live };

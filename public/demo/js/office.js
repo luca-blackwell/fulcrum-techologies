@@ -1,5 +1,7 @@
-import { db, TODAY, DAY, STATUSES, STATUS_LABEL, SERVICES, updateJob, createJob, undo, logSync, on, fmtMoney, fmtDate, fmtTime, ago, esc, customer, person, site, sameDay } from './data.js';
+import { db, TODAY, DAY, IND, STATUSES, STATUS_LABEL, SERVICES, updateJob, createJob, undo, logSync, on, fmtMoney, fmtDate, fmtTime, ago, esc, customer, person, site, sameDay } from './data.js';
 import { ic, avatar, toast, palette, openOverlay, closeOverlay } from './ui.js';
+import { invoicePdf, downloadBlob } from './pdf.js';
+import { trace } from './trace.js';
 
 const ROLES = {
   owner: { user: 'u1', label: 'Owner', routes: '*', assign: true, money: true },
@@ -7,7 +9,7 @@ const ROLES = {
   finance: { user: 'u4', label: 'Finance', routes: ['dash', 'jobs', 'customers', 'invoices', 'reports', 'audit', 'integrations'], assign: false, money: true },
 };
 const NAV = [
-  ['dash', 'Dashboard', 'home'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule', 'cal'], ['customers', 'Customers', 'bld'], ['team', 'Team', 'users'],
+  ['dash', 'Dashboard', 'home'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule', 'cal'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'],
   ['-', 'Finance'], ['invoices', 'Invoices', 'inv'], ['reports', 'Reports', 'chart'],
   ['-', 'Admin'], ['audit', 'Audit log', 'hist'], ['integrations', 'Integrations', 'plug'],
 ];
@@ -29,7 +31,7 @@ export function mountOffice(el) {
     drawMain();
     if (mbody && keep) mbody.scrollTop = keep;
     if (e.jobId) flashJob(e.jobId);
-    if (e.actor && !Object.values(ROLES).some((r) => r.user === e.actor) && e.type !== 'sync.log') {
+    if (e.actor && root.offsetParent && !Object.values(ROLES).some((r) => r.user === e.actor) && e.type !== 'sync.log') {
       toast(`${esc(actorName(e.actor))} ${esc(e.label)} · ${e.jobId}`, { label: 'Open', run: () => openJob(e.jobId) });
     }
     document.querySelectorAll('.kpi').forEach((k) => { k.classList.remove('flash'); void k.offsetWidth; k.classList.add('flash'); });
@@ -40,7 +42,7 @@ export function mountOffice(el) {
 function shell() {
   root.innerHTML = `
   <aside class="side">
-    <div class="org"><span class="lg">C</span><div><b>Corva Facilities</b><small>62 people · Austin, TX</small></div></div>
+    <div class="org"><span class="lg">C</span><div><b>${esc(IND.company)}</b><small>${esc(IND.size)}</small></div></div>
     <button class="srch" id="ok">${ic('search')}Search…<kbd>⌘K</kbd></button>
     <nav id="nav"></nav>
     <div class="me"><label for="role">Viewing as</label>
@@ -105,9 +107,9 @@ function dash() {
   mbody.innerHTML = `<div class="dash">
     <div class="kpis">
       <div class="kpi"><span>Jobs today</span><b>${done} / ${today.length}</b><small>${today.length - done} still to do</small></div>
-      ${m ? `<div class="kpi"><span>Revenue this month</span><b>${fmtMoney(rev)}</b><small class="${delta < 0 ? 'dn' : ''}">${delta >= 0 ? '+' : ''}${delta}% vs same point last month</small></div>` : `<div class="kpi"><span>Unassigned jobs</span><b>${unassigned}</b><small class="${unassigned ? 'dn' : ''}">${unassigned ? 'Need a technician' : 'All assigned'}</small></div>`}
+      ${m ? `<div class="kpi"><span>Revenue this month</span><b>${fmtMoney(rev)}</b><small class="${delta < 0 ? 'dn' : ''}">${delta >= 0 ? '+' : ''}${delta}% vs same point last month</small></div>` : `<div class="kpi"><span>Unassigned jobs</span><b>${unassigned}</b><small class="${unassigned ? 'dn' : ''}">${unassigned ? 'Need a ' + IND.worker : 'All assigned'}</small></div>`}
       ${m ? `<div class="kpi"><span>Unpaid invoices</span><b>${fmtMoney(unpaid.reduce((s, j) => s + j.price, 0))}</b><small class="dn">${unpaid.length} invoices</small></div>` : `<div class="kpi"><span>Upcoming this week</span><b>${db.jobs.filter((j) => { const d = (new Date(j.start) - TODAY) / DAY; return d >= 1 && d < 7; }).length}</b><small>scheduled</small></div>`}
-      <div class="kpi"><span>Technicians on a job</span><b>${inField} / 18</b><small>right now</small></div>
+      <div class="kpi"><span>${IND.Workers} on a job</span><b>${inField} / ${IND.staffCount}</b><small>right now</small></div>
     </div>
     <div class="grid2">
       <div class="card"><h3>${m ? 'Revenue, last 6 months' : 'Jobs completed per week'}<span class="sp"></span><span class="muted" style="font-weight:400">${m ? 'Paid and invoiced' : 'Last 12 weeks'}</span></h3><div class="chart">${m ? revenueChart() : weeklyChart()}</div></div>
@@ -177,16 +179,18 @@ function jobRows() {
 function jobs() {
   header('Jobs');
   const rows = jobRows();
-  mbody.innerHTML = `<div class="tbar"><input id="q" placeholder="Filter by job, customer or technician" value="${esc(S.q)}" aria-label="Filter jobs">
+  mbody.innerHTML = `<div class="tbar"><input id="q" placeholder="Filter by job, customer or ${IND.worker}" value="${esc(S.q)}" aria-label="Filter jobs">
     <div class="chips">${Object.entries(FILTERS).map(([k, v]) => `<button class="chip ${S.filter === k && !S.stress ? 'on' : ''}" data-f="${k}">${v}</button>`).join('')}</div>
     <span class="ct">${rows.length.toLocaleString('en-US')} jobs</span>
+    <button class="btn sm" id="csv" title="Download these rows as a spreadsheet">${ic('down')}Export CSV</button>
     <button class="btn sm" id="stress" title="Shows that the table stays fast at scale">${S.stress ? 'Back to real data' : 'Load 50,000 jobs'}</button></div>
-    <div class="thead"><span>ID</span><span>Job</span><span>Customer</span><span>Technician</span><span>Status</span><span>Date</span><span style="text-align:right">${role().money ? 'Value' : ''}</span></div>
+    <div class="thead"><span>ID</span><span>Job</span><span>Customer</span><span>${IND.Worker}</span><span>Status</span><span>Date</span><span style="text-align:right">${role().money ? 'Value' : ''}</span></div>
     <div class="vlist" id="vl" style="height:${rows.length * 38}px"></div>`;
   const q = mbody.querySelector('#q');
   q.oninput = () => { S.q = q.value; const pos = q.selectionStart; jobs(); const n = mbody.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); };
   mbody.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { S.filter = b.dataset.f; S.stress = null; jobs(); }));
   mbody.querySelector('#stress').onclick = toggleStress;
+  mbody.querySelector('#csv').onclick = () => exportCsv(rows);
   const vl = mbody.querySelector('#vl');
   const paint = () => {
     const top = Math.max(0, Math.floor((mbody.scrollTop - 80) / 38) - 10);
@@ -207,6 +211,22 @@ function rowHtml(j, i) {
     <span class="id">${j.id}</span><span class="ttl">${esc(j.title)}</span><span class="sub">${esc(c ? c.name : j.cust)}</span>
     <span class="who">${t ? avatar(t.name, 18) + esc(t.name) : j.tech ? avatar(j.tech, 18) + esc(j.tech) : '<span class="muted">Unassigned</span>'}</span>
     <span>${pill(j.status)}</span><span class="muted">${fmtDate(j.start)}</span><span class="num">${role().money ? fmtMoney(j.price) : ''}</span></div>`;
+}
+
+function exportCsv(rows) {
+  const t0 = performance.now();
+  const m = role().money;
+  const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const head = ['Job ID', 'Job', IND.customersLabel.replace(/s$/, ''), 'Address', IND.Worker, 'Status', 'Date', 'Time', ...(m ? ['Value (USD)', 'Invoice'] : [])];
+  const lines = [head.join(',')];
+  for (const j of rows) {
+    const c = customer(j.customerId), d = new Date(j.start);
+    lines.push([j.id, j.title, c ? c.name : j.cust, c ? site(j).address : '', person(j.techId)?.name || j.tech || '', STATUS_LABEL[j.status], d.toLocaleDateString('en-US'), fmtTime(j.start), ...(m ? [j.price, j.invoiceNo || ''] : [])].map(q).join(','));
+  }
+  downloadBlob(new Blob([lines.join('\r\n')], { type: 'text/csv' }), `${IND.company.toLowerCase().replace(/\s+/g, '-')}-jobs-${TODAY.toISOString().slice(0, 10)}.csv`);
+  const ms = Math.round(performance.now() - t0);
+  trace('event', `Exported ${rows.length.toLocaleString('en-US')} rows to CSV in ${ms} ms${m ? '' : ' (prices left out for this role)'}`);
+  toast(`Exported ${rows.length.toLocaleString('en-US')} jobs${m ? '' : ', without prices for this role'}`);
 }
 
 function toggleStress() {
@@ -249,14 +269,15 @@ function drawer(id) {
     <dl class="props">
       <dt>Customer</dt><dd>${esc(c.name)}</dd>
       <dt>Site</dt><dd>${esc(site(j).name)} <span class="muted">· ${esc(site(j).address)}</span></dd>
-      <dt>Technician</dt><dd><select id="tech" ${role().assign ? '' : 'disabled'}><option value="">Unassigned</option>${techs.map((t) => `<option value="${t.id}" ${t.id === j.techId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></dd>
+      <dt>${IND.Worker}</dt><dd><select id="tech" ${role().assign ? '' : 'disabled'}><option value="">Unassigned</option>${techs.map((t) => `<option value="${t.id}" ${t.id === j.techId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></dd>
       <dt>Status</dt><dd><select id="stat" ${role().assign ? '' : 'disabled'}>${[...STATUSES, 'cancelled'].map((s) => `<option value="${s}" ${s === j.status ? 'selected' : ''}>${STATUS_LABEL[s]}</option>`).join('')}</select></dd>
       <dt>When</dt><dd>${new Date(j.start).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtTime(j.start)} · ${j.hours}h</dd>
       ${role().money ? `<dt>Value</dt><dd>${fmtMoney(j.price)}${j.invoiceNo ? ` <span class="muted mono">${j.invoiceNo}</span>` : ''}</dd>` : ''}
       <dt>Client approval</dt><dd>${j.approved ? '<span style="color:var(--green)">Approved</span>' : '<span class="muted">Waiting for client</span>'}</dd>
     </dl>
     <div><div class="lbl">Notes</div><textarea class="note" id="notes" ${role().assign ? '' : 'readonly'}>${esc(j.notes)}</textarea></div>
-    ${j.checkin ? `<div><div class="lbl">Check-in</div><div class="note">${ic('pin')} ${j.checkin.lat.toFixed(5)}, ${j.checkin.lng.toFixed(5)} · ${fmtTime(j.checkin.t)} · within ${j.checkin.acc} m of the site</div></div>` : ''}
+    ${j.enRoute && !j.checkin ? `<div><div class="lbl">On the way</div><div class="note">${ic('car')} Left at ${fmtTime(j.enRoute.t)}, arriving around ${fmtTime(j.enRoute.eta)}. ${esc(c.contact)} got a text.</div></div>` : ''}
+    ${j.checkin ? `<div><div class="lbl">Check-in</div><div class="note">${ic('pin')} ${j.checkin.lat.toFixed(5)}, ${j.checkin.lng.toFixed(5)} · ${fmtTime(j.checkin.t)} · ${j.checkin.real ? `real GPS from the phone, accurate to ${j.checkin.acc} m` : `within ${j.checkin.acc} m of the site`}</div></div>` : ''}
     ${j.checklist ? `<div><div class="lbl">Checklist</div><div class="note">${j.checklist.map((c) => `${c.done ? '✓' : '○'} ${esc(c.t)}`).join('<br>')}</div></div>` : ''}
     ${j.photos.length ? `<div><div class="lbl">Photos from site</div><div class="photos">${j.photos.map((p) => `<img src="${p}" alt="Site photo">`).join('')}</div></div>` : ''}
     ${j.signature ? `<div><div class="lbl">Customer signature</div><div class="sig"><img src="${j.signature}" alt="Signature"></div></div>` : ''}
@@ -279,6 +300,7 @@ function actions(j) {
   if (role().money && j.status === 'done') a.push(`<button class="btn pri" data-act="invoice">Create invoice</button>`);
   if (role().money && j.status === 'invoiced') a.push(`<button class="btn pri" data-act="paid">Mark as paid</button>`);
   if (role().assign && j.status === 'new' && !j.approved) a.push(`<button class="btn" data-act="remind">Remind client to approve</button>`);
+  if (role().money && j.invoiceNo) a.push(`<button class="btn" data-act="pdf">${ic('down')}Invoice PDF</button>`);
   a.push(`<button class="btn" data-act="copy">Copy link</button>`);
   return a.join('');
 }
@@ -296,6 +318,7 @@ function act(j, what) {
     undoToast(e, 'Marked as paid');
   }
   if (what === 'remind') toast(`Reminder sent to ${esc(customer(j.customerId).contact)} (demo: no email is actually sent)`);
+  if (what === 'pdf') { downloadBlob(invoicePdf(j), `${j.invoiceNo}.pdf`); trace('event', `Generated ${j.invoiceNo}.pdf in the browser${j.photos.length ? `, with ${j.photos.length} photo${j.photos.length > 1 ? 's' : ''} and the signature` : ''}`); }
   if (what === 'copy') { navigator.clipboard?.writeText(location.origin + '/demo/#job=' + j.id); toast('Link copied'); }
 }
 
@@ -307,7 +330,7 @@ export function newJob(prefill = {}) {
   const o = openOverlay(`<form class="modal" id="nf"><h2>New job</h2>
     <label>Customer<select name="c">${db.customers.map((c) => `<option value="${c.id}" ${prefill.c === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label>Work<select name="s">${SERVICES.map((s, i) => `<option value="${i}" ${prefill.s === i ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
-    <label>Technician<select name="t"><option value="">Assign later</option>${db.staff.filter((s) => s.role === 'technician').map((t) => `<option value="${t.id}" ${prefill.t === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+    <label>${IND.Worker}<select name="t"><option value="">Assign later</option>${db.staff.filter((s) => s.role === 'technician').map((t) => `<option value="${t.id}" ${prefill.t === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
     <label>Notes<textarea name="n" rows="2">${esc(prefill.n || '')}</textarea></label>
     <div class="acts"><button type="button" class="btn" id="cx">Cancel</button><button class="btn pri">Create job</button></div></form>`);
   o.querySelector('#cx').onclick = closeOverlay;
@@ -337,7 +360,7 @@ function schedule() {
   const pos = (j) => { const d = new Date(j.start); const h = d.getHours() + d.getMinutes() / 60; return { left: ((h - 7) / 16) * 100, width: (Math.min(j.hours, 23 - h) / 16) * 100 }; };
   const blk = (j, abs = true) => { const p = pos(j); return `<div class="blk st-${j.status}" draggable="${role().assign}" data-id="${j.id}" style="${abs ? `left:${p.left}%;width:${p.width}%` : ''}" title="${esc(j.title)} · ${esc(customer(j.customerId).name)}"><b>${esc(j.title)}</b> · ${esc(customer(j.customerId).name)}</div>`; };
   const now = new Date(); const nowH = now.getHours() + now.getMinutes() / 60;
-  mbody.innerHTML = `<div class="unassigned"><span class="muted">Unassigned (${un.length})${role().assign ? ', drag onto a technician:' : ''}</span>${un.slice(0, 8).map((j) => blk(j, false)).join('')}</div>
+  mbody.innerHTML = `<div class="unassigned"><span class="muted">Unassigned (${un.length})${role().assign ? ', drag onto a ' + IND.worker + ':' : ''}</span>${un.slice(0, 8).map((j) => blk(j, false)).join('')}</div>
   <div class="board"><div class="corner"></div><div class="hours">${Array.from({ length: 16 }, (_, i) => `<span>${(7 + i) % 12 || 12} ${7 + i < 12 ? 'AM' : 'PM'}</span>`).join('')}</div>
   ${techs.map((t) => `<div class="tname">${avatar(t.name)}<span>${esc(t.name)}</span></div><div class="lane" data-tech="${t.id}">${S.day === 0 && nowH > 7 && nowH < 23 ? `<div class="nowline" style="left:${((nowH - 7) / 16) * 100}%"></div>` : ''}${dayJobs.filter((j) => j.techId === t.id).map((j) => blk(j)).join('')}</div>`).join('')}</div>`;
   let dragId = null;
