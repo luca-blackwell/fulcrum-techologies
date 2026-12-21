@@ -54,3 +54,6 @@ export function los(ax, ay, aAgl, bx, by, bAgl, step = 0.06) {
   }
   return true;
 }
+
+// For a worker thread: it gets the analysis grid instead of fetching the full map.
+export function setGrid(gh) { GH = gh; }

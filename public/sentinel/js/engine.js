@@ -4,9 +4,12 @@
 // re-runs the whole night in a few milliseconds, so the timeline can be
 // scrubbed and every decision has real consequences downstream.
 
-import { Fusion, triangulate } from './fusion.js';
+import { Fusion } from './fusion.js';
+import { firstHeatPass } from './sat.js';
+import { evacRun } from './evac.js';
+import { arrivals, solve as tdoaSolve, hyperbola } from './tdoa.js';
 import { DEVICES, DRONES, TEAMS, FENCE, place, SUSPECT_PLATE, GRID } from './world.js';
-import { hAt, los } from './terrain.js';
+import { hAt, los, isWater } from './terrain.js';
 import { route, commsPath, snap } from './net.js';
 import { arrivalMap, arrivalAt, arrivalAlong, arrivalNear, perimeter, IGNITE_T, IGNITION, WIND, NONE } from './fire.js';
 import { dist, hash, noise, bearing, polyLength, alongPoly, SCALE, minutes, compass, fmtMin } from './util.js';
@@ -15,6 +18,8 @@ export const END = 240, DT = 0.25;
 const VEH = [-3.73, -2.3];
 const PINE = place('pine').p, SSR = [1.6, -1.2], GATE2 = [-3.95, -1.62];
 export const TWR3_DOWN = 110;
+// The fire is only seen when a heat-sensing satellite is actually overhead.
+export const SATPASS = firstHeatPass(IGNITE_T);
 
 // ---------- ground truth ----------
 const HOSTILE = (() => {
@@ -30,6 +35,18 @@ const HOSTILE = (() => {
     return { p: [s[0] + (VEH[0] - s[0]) * k, s[1] + (VEH[1] - s[1]) * k], alt: Math.max(0, 75 * (1 - Math.max(0, (t - 46) / 2.5))) };
   };
 })();
+// Two decoys launched with it. They cross its path (to confuse a tracker),
+// circle the port side and the north fence, then fly back out to sea.
+const path = wps => t => {
+  if (t < wps[0][0] || t > wps[wps.length - 1][0]) return null;
+  let k = 0; while (k < wps.length - 2 && t > wps[k + 1][0]) k++;
+  const [ta, xa, ya, aa] = wps[k], [tb, xb, yb, ab] = wps[k + 1], u = (t - ta) / (tb - ta);
+  return { p: [xa + (xb - xa) * u, ya + (yb - ya) * u], alt: aa + (ab - aa) * u };
+};
+const DECOY_B = path([[9, -9.2, -2.6, 70], [18, -6.55, -0.86, 80], [24, -5.25, 0.15, 85], [30, -5.0, -0.95, 85], [36, -6.6, -0.2, 80], [47, -9.9, -0.9, 70]]);
+const DECOY_C = path([[10, -8.9, 0.6, 95], [19, -6.45, -1.12, 100], [25, -5.15, -2.35, 95], [31, -5.7, -2.9, 90], [44, -9.8, -2.2, 80]]);
+export const SWARM = [{ id: 'A', at: null }, { id: 'B', at: DECOY_B }, { id: 'C', at: DECOY_C }];
+export const RX = DEVICES.filter(d => d.kind === 'rf');
 const CTRL_ON = [8, 48.5];
 const ARRIVE = [[-3.55, -4.2], 3]; // the SUV drives up from the south and parks
 const DEPART = 58;
@@ -57,7 +74,7 @@ export const PROPOSALS = {
   P4: { case: 'SEN-1043', title: 'Launch drone D-3 to map the fire edge', why: 'The satellite pixel is 375 m wide. A drone gives the real fire edge so the spread model starts from the truth.', icon: 'drone' },
   P5: { case: 'SEN-1043', title: 'Close tie switch TS-4 so Valley East keeps power', why: 'If the utility cuts Line 1 ahead of the fire, Ridge Substation goes dark with 4,380 customers and Calder Valley Hospital. Closing TS-4 feeds it from the north.', icon: 'grid' },
   P6: { case: 'SEN-1043', title: 'Reroute Engine 41 by Skyline Road', why: 'Pine Hollow Road will be cut by the fire minutes after Engine 41 would pass. Skyline stays clear for more than an hour.', icon: 'route' },
-  P7: { case: 'SEN-1043', title: 'Evacuation order for Pine Hollow · 1,860 residents', why: 'The model puts the fire at the first homes in under an hour with this wind. Leaving now takes about 35 minutes.', icon: 'evac' },
+  P7: { case: 'SEN-1043', title: 'Evacuation order for Pine Hollow · 1,860 residents, both roads out', why: `The forecast, run 100 times, has the fire at the first homes in 28 to 77 minutes. Simulating every car, using both roads out clears everyone in ${Math.round(evacRun('split').clearMin)} minutes; one road would take ${Math.round(evacRun('west').clearMin)}.`, icon: 'evac' },
   P8: { case: 'both', title: 'Close both cases and seal the evidence packs', why: 'Both incidents are over. Sealing locks every clip, track, decision and approval with a hash chain, ready for the Sheriff and the insurer.', icon: 'seal' },
 };
 
@@ -106,7 +123,7 @@ export function run(actions = [], opts = {}) {
   let lastComms = {}, e41Arrive = null, e17Arrive = null, e41Blocked = null, gridSwitched = null;
   const seen = new Set();
   const once = (k, fn) => { if (!seen.has(k)) { seen.add(k); fn(); } };
-  let bearings = {};
+  let tdoa = null, leadId = null, decoysGone = 0;
 
   const fireMin = t => {
     if (t < IGNITE_T) return -1;
@@ -157,6 +174,7 @@ export function run(actions = [], opts = {}) {
 
     // ----- truth -----
     const h = HOSTILE(t);
+    const swarm = [h && { id: 'A', ...h }, (() => { const q = DECOY_B(t); return q && { id: 'B', ...q }; })(), (() => { const q = DECOY_C(t); return q && { id: 'C', ...q }; })()].filter(Boolean);
     const ctrl = t >= CTRL_ON[0] && t <= CTRL_ON[1];
     // vehicle
     let vp = VEH, vmoving = false, vh = 0;
@@ -172,8 +190,11 @@ export function run(actions = [], opts = {}) {
     if (even) {
       for (const s of DEVICES) {
         if (s.kind === 'radar') {
-          if (h && h.alt > 5 && dist(s.p, h.p) <= s.range && hash(t, 1, s.id.length) < 0.92 && los(s.p[0], s.p[1], s.agl, h.p[0], h.p[1], h.alt))
-            reports.push({ sensor: s.id, kind: 'radar', domain: 'air', p: [h.p[0] + noise(t, 2) * 0.04, h.p[1] + noise(t, 3) * 0.04], alt: h.alt + noise(t, 4) * 15 });
+          for (const q of swarm) {
+            const sd = q.id.charCodeAt(0);
+            if (q.alt > 5 && dist(s.p, q.p) <= s.range && hash(t, 1 + sd, s.id.length) < 0.92 && los(s.p[0], s.p[1], s.agl, q.p[0], q.p[1], q.alt))
+              reports.push({ sensor: s.id, kind: 'radar', domain: 'air', p: [q.p[0] + noise(t, 2, sd) * 0.04, q.p[1] + noise(t, 3, sd) * 0.04], alt: q.alt + noise(t, 4, sd) * 15, truth: q.id });
+          }
           if (s.id === 'RDR-1' && hash(t, 9) < 0.07) {
             // Gulls over the surf: single returns that never form a track.
             const a = 3.6 + hash(t, 10) * 1.4, r = 1 + hash(t, 11) * 2.8;
@@ -184,17 +205,12 @@ export function run(actions = [], opts = {}) {
             if (dist(s.p, bp) <= s.range) reports.push({ sensor: s.id, kind: 'radar', domain: 'surface', p: [bp[0] + noise(t, b.id.length, 5) * 0.03, bp[1] + noise(t, 6) * 0.03], alt: 0 });
           }
         }
-        if (s.kind === 'rf' && ctrl && dist(s.p, VEH) <= s.range) {
-          const b = bearing(s.p, VEH) + noise(t, s.id.length, 7) * 2.2;
-          bearings[s.id] = { t, b, from: s.p };
-          if (h && h.alt > 5) reports.push({ sensor: s.id, kind: 'rf', sig: '7F:2C:91', domain: 'air' });
-        }
-        if (s.kind === 'cam' && h && h.alt > 5 && dist(s.p, h.p) <= s.range && (s.id !== 'C-3' || fusion.tracks.some(tr => tr.domain === 'air' && tr.status === 'confirmed'))) {
-          if (s.id === 'C-3' || s.id === 'C-1') {
-            if (los(s.p[0], s.p[1], s.agl, h.p[0], h.p[1], h.alt)) {
-              reports.push({ sensor: s.id, kind: 'cam', domain: 'air', p: [h.p[0] + noise(t, 12) * 0.03, h.p[1] + noise(t, 13) * 0.03], alt: h.alt, cls: 'Quadcopter', err: 0.05 });
-              once('cam-cue', () => ev(t, 'info', 'sensor', `${s.id} turned to the radar track and classified it as a quadcopter.`, { case: 'SEN-1042', cam: s.id }));
-            }
+        if (s.kind === 'rf' && ctrl && dist(s.p, VEH) <= s.range && h && h.alt > 5) reports.push({ sensor: s.id, kind: 'rf', sig: '7F:2C:91', domain: 'air' });
+        if (s.kind === 'cam' && (s.id === 'C-3' || s.id === 'C-1') && (s.id !== 'C-3' || fusion.tracks.some(tr => tr.domain === 'air' && tr.status === 'confirmed'))) for (const q of swarm) {
+          const sd = q.id.charCodeAt(0);
+          if (q.alt > 5 && dist(s.p, q.p) <= s.range && los(s.p[0], s.p[1], s.agl, q.p[0], q.p[1], q.alt)) {
+            reports.push({ sensor: s.id, kind: 'cam', domain: 'air', p: [q.p[0] + noise(t, 12, sd) * 0.03, q.p[1] + noise(t, 13, sd) * 0.03], alt: q.alt, cls: 'Quadcopter', err: 0.05, truth: q.id });
+            once('cam-cue', () => ev(t, 'info', 'sensor', `Camera ${s.id} turned toward the radar contact. Its AI says: a quadcopter drone.`, { case: 'SEN-1042', cam: s.id }));
           }
         }
         if (s.alpr && vehVisible && dist(s.p, vp) <= (s.id === 'C-7' ? 0.8 : 0.28) && (s.id === 'C-7' ? t < DEPART + 2 && t > 2 : vmoving && t > DEPART)) {
@@ -217,41 +233,53 @@ export function run(actions = [], opts = {}) {
     fusion.step(t, reports, DT);
     const tracks = fusion.snapshot(t);
     for (const tr of fusion.lost || []) {
-      if (tr.domain === 'air') { landedAt = t; ev(t, 'info', 'track', `${tr.id} lost at ${tr.p[0].toFixed(2)}, ${tr.p[1].toFixed(2)}. It landed next to the parked SUV.`, { case: 'SEN-1042', track: tr.id }); }
+      if (tr.domain === 'air' && isWater(tr.x[0], tr.x[1])) { decoysGone++; ev(t, 'info', 'track', `${tr.id} flew back out over the sea and left radar range. ${decoysGone === 2 ? 'Both decoys are gone. Only one drone is left.' : ''}`, { case: 'SEN-1042', track: tr.id }); }
+      else if (tr.domain === 'air') { landedAt = t; ev(t, 'info', 'track', `${tr.id} disappeared from radar next to the parked SUV: it landed there.`, { case: 'SEN-1042', track: tr.id }); }
       if (tr.domain === 'ground' && !vStopped && !vGone) lostVehAt = t;
     }
 
-    // Pilot location from two bearings
-    if (bearings['RF-1'] && bearings['RF-2'] && t - bearings['RF-1'].t < 1 && t - bearings['RF-2'].t < 1 && t >= CTRL_ON[0] + 7) {
-      const x = triangulate(bearings['RF-1'].from, bearings['RF-1'].b, bearings['RF-2'].from, bearings['RF-2'].b);
-      if (x) {
-        pilot = { p: pilot ? [pilot.p[0] * 0.7 + x.p[0] * 0.3, pilot.p[1] * 0.7 + x.p[1] * 0.3] : x.p, err: Math.max(0.06, x.err * 0.9), t };
-        once('pilot', () => ev(t, 'warn', 'pilot', `Pilot located by RF direction finding: road shoulder ${Math.round(dist(pilot.p, GATE2) * 1000 / 10) * 10} m south of Gate 2.`, { case: 'SEN-1042', at: pilot.p }));
+    // Pilot location: time the controller's radio bursts at three receivers.
+    tdoa = null;
+    if (ctrl && even && t >= CTRL_ON[0] + 6) {
+      const rx = RX.filter(r => dist(r.p, VEH) <= r.range);
+      if (rx.length >= 3) {
+        const a = arrivals(rx, VEH, t);
+        const x = tdoaSolve(a, pilot && pilot.p);
+        const n = (pilot ? pilot.n : 0) + 1;
+        // Average bursts over time: the error shrinks with every burst heard.
+        const p = pilot ? [pilot.p[0] + (x.p[0] - pilot.p[0]) / Math.min(n, 12), pilot.p[1] + (x.p[1] - pilot.p[1]) / Math.min(n, 12)] : x.p;
+        const sh = 1 / Math.sqrt(Math.min(n, 12));
+        pilot = { p, err: Math.max(0.012, x.err * sh), ell: [x.ell[0] * sh, x.ell[1] * sh, x.ell[2]], t, n, iters: x.iters, resid: x.resid, diffs: x.diffs };
+        tdoa = { rx: a.map(q => ({ id: q.id, p: q.p, us: +q.us.toFixed(4) })), hyp: a.slice(1).map(q => hyperbola(q.p, a[0].p, (q.us - a[0].us) * 0.299792458)), fix: x.p };
+        once('pilot', () => ev(t, 'warn', 'pilot', `Pilot found. The remote control's signal reached three receivers a few millionths of a second apart (radio covers 300 m in a millionth of a second). Timing those gaps puts the pilot on the road shoulder ${Math.round(dist(p, GATE2) * 1000 / 10) * 10} m south of Gate 2, give or take ${Math.round(pilot.err * 1000)} m.`, { case: 'SEN-1042', at: p }));
       }
     }
 
     // Air track events
-    const air = tracks.find(tr => tr.domain === 'air');
+    const airs = tracks.filter(tr => tr.domain === 'air');
+    if (airs.length >= 3) once('swarm', () => ev(t, 'warn', 'track', `It is not one drone, it is three (${airs.map(a => a.id).join(', ')}), flying in together. Their paths cross on purpose to confuse trackers. The system keeps each one's identity separate.`, { case: 'SEN-1042', track: airs[0].id }));
+    if (!leadId) { const inF = airs.find(tr => inside(tr.p)); if (inF) leadId = inF.id; }
+    const air = airs.find(tr => tr.id === leadId) || (!leadId && airs[0]) || null;
     if (air) {
       once('air-first', () => {
-        ev(t, 'warn', 'track', `Radar contact ${air.id} over the water, ${(dist(air.p, place('plant').p)).toFixed(1)} km west of the plant, flying low toward it.`, { case: 'SEN-1042', track: air.id });
+        ev(t, 'warn', 'track', `Radar picked up an unknown flying object (${air.id}) over the sea, ${(dist(air.p, place('plant').p)).toFixed(1)} km west of the power plant, coming in low.`, { case: 'SEN-1042', track: air.id });
         evid(t, 'SEN-1042', 'track', `Track ${air.id} · radar`, 'RDR-1');
       });
       if (air.kinds.rf != null && air.kinds.rf < 1) once('air-rf', () => {
-        ev(t, 'warn', 'sensor', `RF-1 hears a 2.4 GHz drone control link. Fused with ${air.id}: confidence ${Math.round(air.conf * 100)}%.`, { case: 'SEN-1042', track: air.id });
+        ev(t, 'warn', 'sensor', `Radio receivers hear a drone remote control (2.4 GHz). Radar plus radio: ${Math.round(air.conf * 100)}% sure these are drones.`, { case: 'SEN-1042', track: air.id });
         evid(t, 'SEN-1042', 'rf', 'RF capture · control link 7F:2C:91', 'RF-1');
       });
       if (inside(air.p) && !fenceAt) {
         fenceAt = t;
         cased['SEN-1042'] = t;
-        ev(t, 'crit', 'fence', `${air.id} crossed the plant fence. Restricted airspace. Case SEN-1042 opened.`, { case: 'SEN-1042', track: air.id });
+        ev(t, 'crit', 'fence', `${air.id} flew over the plant fence into no-fly airspace. The other two stayed outside: they were decoys. Case SEN-1042 opened.`, { case: 'SEN-1042', track: air.id });
         evid(t, 'SEN-1042', 'clip', 'Thermal clip · C-3 · fence crossing', 'C-3');
       }
       if (fenceAt && air.conf > 0.9) { offer('P1', t); offer('P2', t); }
     }
     if (pilot && !linkedAt && t > 26 && dist(pilot.p, VEH) < 0.25 && seen.has('alpr-C-7')) {
       linkedAt = t;
-      ev(t, 'ai', 'link', `Linked: the pilot location is within ${Math.round(dist(pilot.p, VEH) * 1000)} m of SUV ${SUSPECT_PLATE}, and the same controller was heard near the port on Dec 18.`, { case: 'SEN-1042' });
+      ev(t, 'ai', 'link', `Connected: the pilot is ${Math.max(5, Math.round(dist(pilot.p, VEH) * 1000))} m from SUV ${SUSPECT_PLATE}, and the same remote control was heard near the port 3 nights ago.`, { case: 'SEN-1042' });
       evid(t, 'SEN-1042', 'link', 'Analyst link · drone ↔ vehicle ↔ Dec 18 sighting', 'Analyst');
     }
     if (linkedAt && t >= linkedAt + 1.5) offer('P3', t);
@@ -259,7 +287,7 @@ export function run(actions = [], opts = {}) {
     // ----- our drones -----
     for (const d of drones) {
       const userCmd = actions.filter(a => a.drone === d.id && a.t <= t).pop();
-      if (d.id === 'D-2' && approved('P1', t) && d.mode === 'docked' && !d.done) { d.mode = 'escort'; once('d2-up', () => ev(t, 'info', 'drone', 'D-2 launched to follow the intruding drone.', { case: 'SEN-1042', drone: 'D-2' })); }
+      if (d.id === 'D-2' && approved('P1', t) && d.mode === 'docked' && !d.done) { d.mode = 'escort'; once('d2-up', () => ev(t, 'info', 'drone', 'Our drone D-2 took off to follow the intruder from a safe distance.', { case: 'SEN-1042', drone: 'D-2' })); }
       if (d.id === 'D-3' && approved('P4', t) && d.mode === 'docked' && !d.done) { d.mode = 'map'; once('d3-up', () => ev(t, 'info', 'drone', 'D-3 launched from Station 41 to map the fire edge.', { case: 'SEN-1043', drone: 'D-3' })); }
       if (userCmd && userCmd.t > (d.cmdT ?? -1)) {
         d.cmdT = userCmd.t;
@@ -286,7 +314,7 @@ export function run(actions = [], opts = {}) {
             d.k = ((d.k ?? 0) + 3) % per.length;
             flyTo(d, per[d.k | 0], 150);
             d.task = 'Mapping the fire edge';
-            once('d3-map', () => { ev(t, 'info', 'drone', 'D-3 is over the fire. Mapped edge replaces the satellite estimate.', { case: 'SEN-1043', drone: 'D-3' }); evid(t, 'SEN-1043', 'map', 'Fire edge map · D-3 multispectral', 'D-3'); });
+            once('d3-map', () => { ev(t, 'info', 'drone', 'Drone D-3 is over the fire, mapping its real edge. The forecast now starts from what D-3 sees instead of the blurry satellite pixel.', { case: 'SEN-1043', drone: 'D-3' }); evid(t, 'SEN-1043', 'map', 'Fire edge map · D-3 multispectral', 'D-3'); });
           }
         } else flyTo(d, IGNITION, 150);
         if (contained && t > contained + 15) { d.mode = 'return'; d.done = true; }
@@ -324,13 +352,13 @@ export function run(actions = [], opts = {}) {
     }
 
     // Fire timeline
-    if (t >= 80) once('sat', () => {
+    if (t >= SATPASS.t) once('sat', () => {
       cased['SEN-1043'] = t;
-      ev(t, 'warn', 'sat', 'Satellite pass flagged a heat anomaly on the ridge east of Pine Hollow (375 m pixel, 62% confidence). Case SEN-1043 opened.', { case: 'SEN-1043', at: IGNITION });
+      ev(t, 'warn', 'sat', `Satellite ${SATPASS.sat.name} passed 830 km overhead and saw a hot spot on the ridge east of Pine Hollow. It could be a fire. Its pixels are ${SATPASS.sat.pixel} m wide, so it can't say exactly where. Case SEN-1043 opened.`, { case: 'SEN-1043', at: IGNITION });
       evid(t, 'SEN-1043', 'sat', 'Satellite thermal detection · pass NOAA-class 21', 'SAT');
     });
     if (t >= 90) once('smoke', () => {
-      ev(t, 'crit', 'smoke', 'C-12 confirms smoke and open flame on the ridge. Fire model started with live wind from WX-2.', { case: 'SEN-1043', cam: 'C-12' });
+      ev(t, 'crit', 'smoke', 'The ridge camera (C-12) confirms smoke and flames. The fire forecast starts, using the live wind from the ridge weather mast.', { case: 'SEN-1043', cam: 'C-12' });
       evid(t, 'SEN-1043', 'clip', 'Thermal + visible clip · C-12 · first flame', 'C-12');
     });
     if (t >= 93) offer('P4', 93);
@@ -338,7 +366,7 @@ export function run(actions = [], opts = {}) {
     if (t >= 92 && e41.mode === 'idle') { setRoute(e41, PINE, t); e41.mode = 'moving'; e41.task = 'County dispatch: to Pine Hollow'; ev(t, 'info', 'team', 'County dispatch sent Engine 41 to Pine Hollow by Pine Hollow Road.', { case: 'SEN-1043', team: 'E41' }); }
     if (t >= 100 && e17.mode === 'idle') { setRoute(e17, SSR, t); e17.mode = 'moving'; e17.task = 'County dispatch: to Ridge Substation'; ev(t, 'info', 'team', 'Engine 17 sent to protect Ridge Substation.', { case: 'SEN-1043', team: 'E17' }); }
     if (t >= 100) offer('P5', 100);
-    if (approved('P5', t) && !gridSwitched) { gridSwitched = t; ev(t, 'ok', 'grid', 'TS-4 closed. Ridge Substation now fed from both sides.', { case: 'SEN-1043', grid: 'ts4' }); evid(t, 'SEN-1043', 'grid', 'Switching order · TS-4 closed', 'Grid'); }
+    if (approved('P5', t) && !gridSwitched) { gridSwitched = t; ev(t, 'ok', 'grid', 'Switch TS-4 closed. The hospital\'s substation now gets power from two directions, so losing one line won\'t black it out.', { case: 'SEN-1043', grid: 'ts4' }); evid(t, 'SEN-1043', 'grid', 'Switching order · TS-4 closed', 'Grid'); }
     if (t >= 104 && e41.mode === 'moving' && !e41.rerouted) {
       // Is the route still safe? Check fire arrival against our own ETA on every remaining segment.
       const rest = [e41.p, ...e41.route.filter((_, k) => k > 0 && polyLength(e41.route.slice(0, k + 1)) > e41.s)];
@@ -359,18 +387,18 @@ export function run(actions = [], opts = {}) {
     if (r41 === 'arrived') { e41Arrive = t; e41.task = 'Structure protection at Pine Hollow'; ev(t, 'ok', 'team', 'Engine 41 on scene at Pine Hollow.', { case: 'SEN-1043', team: 'E41' }); msgs.push({ t, from: 'E41', text: 'On scene at Pine Hollow. Starting structure protection on the east side.' }); }
     if (r41 === 'blocked') { e41Blocked = t; ev(t, 'crit', 'team', 'Engine 41 stopped on Pine Hollow Road: fire and smoke across the road ahead.', { case: 'SEN-1043', team: 'E41' }); msgs.push({ t, from: 'E41', text: 'Road ahead is burning. Holding position, need another way in.' }); }
     if (moveTeam(e17, t) === 'arrived') { e17Arrive = t; e17.task = 'Holding a line south of Ridge Substation'; ev(t, 'ok', 'team', 'Engine 17 at Ridge Substation.', { case: 'SEN-1043', team: 'E17' }); msgs.push({ t, from: 'E17', text: 'At Ridge Substation, laying hose on the south side.' }); }
-    if (t >= TWR3_DOWN) once('twr3', () => ev(t, 'crit', 'device', 'Cell site TWR-3 on the ridge went offline (power cut). Crews near the fire switch to mesh radio.', { device: 'TWR-3' }));
+    if (t >= TWR3_DOWN) once('twr3', () => ev(t, 'crit', 'device', 'The ridge cell tower (TWR-3) lost power. Crews near the fire switch to radio relays on the hills.', { device: 'TWR-3' }));
     if (t >= 118 && fm >= 0) offer('P7', 118);
-    if (approved('P7', t)) once('evac', () => { ev(t, 'crit', 'evac', 'Evacuation order sent to 1,860 Pine Hollow residents by phone alert, text and door-to-door.', { case: 'SEN-1043' }); evid(t, 'SEN-1043', 'evac', 'Evacuation order · zone PH-1 · approved', 'Ops'); });
+    if (approved('P7', t)) once('evac', () => { ev(t, 'crit', 'evac', 'Evacuation order sent to 1,860 Pine Hollow residents by phone alert, text and door-to-door: west by Pine Hollow Road, north by Skyline Road.', { case: 'SEN-1043' }); evid(t, 'SEN-1043', 'evac', 'Evacuation order · zone PH-1 · approved', 'Ops'); });
     if (t >= 160) once('l1', () => ev(t, 'warn', 'grid', gridSwitched && gridSwitched < 160 ? 'Utility cut Line 1 ahead of the fire. Ridge Substation stayed on through TS-4: hospital never lost power.' : 'Utility cut Line 1 ahead of the fire. Ridge Substation is dark: 6,240 customers and Calder Valley Hospital on backup power.', { case: 'SEN-1043', grid: 'L1' }));
     if (!contained && e41Arrive && e17Arrive && t >= Math.max(e41Arrive, e17Arrive) + 12 && t >= 170) {
       contained = t;
-      ev(t, 'ok', 'contain', 'Forward spread stopped at Skyline Road. Fire contained.', { case: 'SEN-1043' });
+      ev(t, 'ok', 'contain', 'The fire stopped at Skyline Road, short of the homes. Contained.', { case: 'SEN-1043' });
       msgs.push({ t, from: 'E41', text: 'Forward spread stopped at Skyline. Mopping up the flanks.' });
       evid(t, 'SEN-1043', 'map', 'Final fire perimeter · D-3 + model', 'D-3');
     }
     if (contained && (vStopped || vGone) && t >= contained + 6) offer('P8', t);
-    if (approved('P8', t)) once('close', () => ev(t, 'ok', 'close', 'Cases SEN-1042 and SEN-1043 closed. Evidence packs sealed.', { case: 'both' }));
+    if (approved('P8', t)) once('close', () => ev(t, 'ok', 'close', 'Both cases closed. All evidence sealed so it can\'t be changed.', { case: 'both' }));
 
     // ----- comms (every 2 s) -----
     if (i % 8 === 0) {
@@ -381,15 +409,15 @@ export function run(actions = [], opts = {}) {
     // ----- frame -----
     frames.push({
       t, fm,
-      hostile: h && h.alt > 0 ? { p: h.p, alt: h.alt } : null,
+      hostile: h && h.alt > 0 ? { p: h.p, alt: h.alt } : null, lead: leadId,
       vehicle: vehVisible ? { p: vp, moving: vmoving, hdg: vh, stopped: !!vStopped } : null,
       boats: BOATS.map(b => ({ id: b.id, name: b.name, cls: b.cls, p: boatAt(b, t) })),
       tracks, tentative: fusion.tentatives(), raws: reports.filter(r => r.p).map(r => ({ k: r.kind, s: r.sensor, p: r.p, clutter: r.clutter })),
-      bearings: Object.fromEntries(Object.entries(bearings).filter(([, b]) => t - b.t < 0.6)),
+      tdoa, swarm: swarm.map(q => ({ id: q.id, p: q.p, alt: q.alt })),
       pilot: pilot && t - pilot.t < 3 ? pilot : null,
       drones: drones.map(d => ({ id: d.id, p: d.p.slice(), alt: Math.round(d.alt), bat: d.bat, mode: d.mode, task: d.task, hdg: d.hdg, route: d.mode === 'route' ? d.route : null })),
       teams: teams.map(x => ({ id: x.id, p: x.p.slice(), mode: x.mode, task: x.task, route: x.route && x.mode === 'moving' ? x.route.slice() : null, s: x.s, comms: lastComms[x.id] })),
-      stats: { raw: fusion.raw, assoc: fusion.assoc, rejected: fusion.rejected },
+      stats: { raw: fusion.raw, assoc: fusion.assoc, rejected: fusion.rejected, solves: fusion.solves, ambiguous: fusion.ambiguous },
     });
   }
 

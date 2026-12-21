@@ -8,10 +8,17 @@ import { $, $$, esc, clock, minutes, clamp, compass, fmtKm } from './util.js';
 import { PANELS, ICONS } from './panels.js';
 import { initAnalyst, openAnalyst } from './analyst.js';
 import { renderHood } from './hood.js';
+import { runEnsemble } from './ensemble.js';
+import { evacRun, carsAt } from './evac.js';
+import { SATS, look, toLocal } from './sat.js';
+import { SATPASS } from './engine.js';
+import { restoreTech, trackName } from './panels2.js';
+import { CHAPTERS, chapterAt, textOf, readTime } from './story.js';
 
 export const S = {
   t: 0, playing: false, speed: 1, actions: [], role: 'officer', panel: 'overview', sel: null,
-  layers: { roads: true, sensors: true, tracks: true, fire: true, wind: true, grid: false, comms: false, coverage: false, airspace: false, contours: true },
+  layers: { roads: true, sensors: true, tracks: true, fire: true, odds: false, wind: true, grid: false, comms: false, coverage: false, airspace: false, contours: true },
+  ens: null, ensProg: null, evacPlan: 'split', guided: true, chap: -1, hold: null,
   whatif: null, cov: null, covBusy: false, unmasked: false, audit: [], drawing: null, feed: 'C-3', story: true, intro: true, seen: 0,
 };
 export const can = what => ROLES.find(r => r.id === S.role).can.includes(what);
@@ -56,8 +63,10 @@ let dirty = true;
   initAnalyst();
   $('#loading').classList.add('gone');
   M.onPick(onPick);
-  $('#go').onclick = () => { closeIntro(); S.story = true; $('#story').checked = true; S.playing = true; setPlayIcon(); };
-  $('#explore').onclick = () => { closeIntro(); seek(96); M.flyTo(0.2, -1.8, 9, 0.85); };
+  $('#go').onclick = () => { closeIntro(); S.story = true; S.guided = true; $('#story').checked = true; S.playing = true; S.chap = -1; setPlayIcon(); };
+  $('#explore').onclick = () => { closeIntro(); S.guided = false; seek(96); M.flyTo(0.2, -1.8, 9, 0.85); };
+  $('#guideb').onclick = () => { S.guided = !S.guided; S.chap = -1; S.hold = null; S.userMoved = false; dirty = true; };
+  bindChapter();
   $('#hoodb').onclick = () => toggleHood();
   $('#askb').onclick = () => openAnalyst();
   addEventListener('keydown', e => {
@@ -119,8 +128,17 @@ export function computeCoverage() {
   return S.covPromise;
 }
 
+export function startEnsemble() {
+  if (S.ensProg != null || S.ens) return;
+  S.ensProg = 0;
+  runEnsemble((k, n) => { S.ensProg = k; dirty = true; }).then(e => {
+    S.ens = e; M.setProb(e.prob); dirty = true;
+    audit(`Fire forecast ran ${e.n} times on the ${e.how} in ${(e.ms / 1000).toFixed(1)} s`, 'model');
+  });
+}
+
 // ---------------- layers ----------------
-const LAYERS = [['tracks', 'Tracks'], ['sensors', 'Sensors'], ['fire', 'Fire model'], ['wind', 'Wind'], ['grid', 'Power grid'], ['comms', 'Radio mesh'], ['coverage', 'Coverage'], ['airspace', 'Airspace'], ['roads', 'Roads'], ['contours', 'Contours']];
+const LAYERS = [['tracks', 'Moving things'], ['sensors', 'Sensors'], ['fire', 'Fire forecast'], ['odds', 'Fire odds'], ['wind', 'Wind'], ['grid', 'Power lines'], ['comms', 'Radio relays'], ['coverage', 'Camera coverage'], ['airspace', 'No-fly zones'], ['roads', 'Roads'], ['contours', 'Height lines']];
 function buildLayers() {
   const el = $('#layers');
   el.classList.add('glass');
@@ -128,7 +146,7 @@ function buildLayers() {
     LAYERS.map(([k, n]) => `<button data-l="${k}" class="${S.layers[k] ? 'on' : ''}"><i></i>${n}</button>`).join('');
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.v) { S.userMoved = true; view(b.dataset.v); return; }
+    if (b.dataset.v) { S.userMoved = performance.now(); view(b.dataset.v); return; }
     setLayer(b.dataset.l, !S.layers[b.dataset.l]);
   };
 }
@@ -137,6 +155,7 @@ export function setLayer(k, on) {
   const b = $(`#layers [data-l="${k}"]`); if (b) b.classList.toggle('on', on);
   M.showLayer(k, on);
   if (k === 'coverage' && on) computeCoverage();
+  if (k === 'odds' && on) startEnsemble();
   dirty = true;
 }
 
@@ -153,13 +172,13 @@ function buildRoles() {
 
 // ---------------- rail + panels ----------------
 const RAIL = [
-  ['overview', 'Situation'], ['tracks', 'Tracks and fusion'], ['cams', 'Cameras'], ['drones', 'Drones'], ['teams', 'Teams and radio'], '-',
-  ['fire', 'Fire and weather'], ['grid', 'Power grid'], ['devices', 'Devices'], '-',
-  ['entities', 'Entities'], ['cases', 'Cases and evidence'], ['access', 'Access and audit'],
+  ['overview', 'Overview'], ['tracks', "What's moving"], ['cams', 'Cameras'], ['drones', 'Our drones'], ['teams', 'Crews and radio'], '-',
+  ['sats', 'Satellites'], ['fire', 'Fire forecast'], ['evac', 'Evacuation'], ['grid', 'Power'], ['devices', 'Equipment'], '-',
+  ['entities', 'Connections'], ['cases', 'Cases and evidence'], ['access', 'Who did what'],
 ];
 export function renderRail() {
   const f = frame();
-  const hot = { overview: Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t)), cams: f.hostile || (S.t > 88 && S.t < 120), fire: S.t >= 80 && !(SIM.contained && S.t > SIM.contained) };
+  const hot = { overview: Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t)), cams: f.hostile || (S.t > 88 && S.t < 120), fire: S.t >= 80 && !(SIM.contained && S.t > SIM.contained), evac: SIM.approved('P7', S.t) && S.t < SIM.props.P7.dt + 170, tracks: f.tracks.some(t => t.domain === 'air') };
   $('#rail').classList.add('glass');
   $('#rail').innerHTML = RAIL.map(r => r === '-' ? '<hr>' : `<button data-p="${r[0]}" class="${S.panel === r[0] ? 'on' : ''}" aria-label="${r[1]}">${ICONS[r[0]]}${hot[r[0]] ? '<span class="dot"></span>' : ''}<span class="tipr">${r[1]}</span></button>`).join('');
   $('#rail').onclick = e => { const b = e.target.closest('button'); if (b) setPanel(b.dataset.p); };
@@ -173,13 +192,14 @@ export function mountPanel() {
   if (!P) { mounted = null; return; }
   el.classList.toggle('wide', !!P.wide);
   el.innerHTML = `<div class="ph"><div><h2>${P.title}</h2>${P.sub ? `<p>${P.sub}</p>` : ''}</div><span class="sp"></span><button class="x" aria-label="Close panel">×</button></div><div class="pb" id="pb"></div>`;
+  if (P.plain) $('#pb').insertAdjacentHTML('beforebegin', `<div class="plain ptop"><span class="pl">In plain words</span><p>${P.plain}</p></div>`);
   el.querySelector('.x').onclick = () => setPanel(null);
   mounted = P; lastHtml = '';
   if (P.mount) P.mount($('#pb'));
   updatePanel(true);
 }
 let busy = false;
-document.addEventListener('pointerdown', e => { if (e.target.closest('#panel input,#panel select')) busy = true; });
+document.addEventListener('pointerdown', e => { if (e.target.closest('#panel input,#panel select,#panel summary,#panel button')) busy = true; });
 document.addEventListener('pointerup', () => { busy = false; });
 function updatePanel(force) {
   if (!mounted || (busy && !force)) return;
@@ -191,6 +211,7 @@ function updatePanel(force) {
       const st = pb.scrollTop;
       if (mounted.mount) { const live = pb.querySelector('[data-live]'); if (live) live.innerHTML = h; }
       else pb.innerHTML = h;
+      restoreTech(pb);
       pb.scrollTop = st; lastHtml = h;
     }
   }
@@ -256,9 +277,9 @@ export function renderInspector() {
     if (!tr) { h = `<h3>${s.id}<span class="sp"></span><button class="x">×</button></h3><p class="t2">Track no longer active. It stays in the case and the event log.</p>`; }
     else {
       const sp = Math.hypot(tr.v[0], tr.v[1]) * 1000 / 15 * 2.237;
-      h = `<h3>${tr.id}<span class="pill ${tr.domain === 'air' ? 'red' : tr.domain === 'ground' ? 'amber' : 'blue'}">${tr.domain}</span><span class="sp"></span><button class="x">×</button></h3>
+      h = `<h3>${esc(trackName(tr, f))}<span class="pill ${tr.domain === 'air' ? 'red' : tr.domain === 'ground' ? 'amber' : 'blue'}">${tr.id}</span><span class="sp"></span><button class="x">×</button></h3>
       <p class="t2" style="margin-top:4px">${esc(tr.cls || 'Unclassified')}${tr.tag ? ' · ' + esc(tr.tag) : ''}</p>
-      ${kv({ Confidence: Math.round(tr.conf * 100) + '%', Sensors: tr.sensors.join(', '), Speed: Math.round(sp) + ' mph', Altitude: tr.domain === 'air' ? tr.alt + ' m' : '—', Position: tr.p.map(v => v.toFixed(3)).join(', ') })}
+      ${kv({ 'How sure': Math.round(tr.conf * 100) + '%', 'Seen by': tr.sensors.join(', '), Speed: Math.round(sp) + ' mph', Height: tr.domain === 'air' ? tr.alt + ' m up' : '—', 'Position ±': Math.round(tr.ell[0] * 1000) + ' m (95%)' })}
       <div class="row" style="margin-top:10px;gap:6px">${tr.domain !== 'surface' ? `<button class="btn sm" data-send="${tr.p.join(',')}">Send D-1 here</button>` : ''}<button class="btn sm" data-go="panel:tracks">Fusion details</button></div>`;
     }
   } else if (s.type === 'drone') {
@@ -283,8 +304,8 @@ export function renderInspector() {
     ${v ? kv({ State: v.stopped ? 'Stopped by Sheriff' : v.moving ? 'Moving' : 'Parked', Position: v.p.map(x => x.toFixed(3)).join(', ') }) : ''}
     <div class="row" style="margin-top:10px;gap:6px"><button class="btn sm" data-go="panel:entities">Link chart</button><button class="btn sm" data-go="cam:C-7">Gate camera</button></div>`;
   } else if (s.type === 'pilot') {
-    h = `<h3>Pilot location<span class="sp"></span><button class="x">×</button></h3><p class="t2">Where two RF direction finders' bearings cross. The dashed circle is the uncertainty.</p>
-    ${f.pilot ? kv({ Uncertainty: '± ' + Math.round(f.pilot.err * 1000) + ' m', From: 'RF-1 + RF-2 bearings' }) : ''}`;
+    h = `<h3>Pilot location<span class="sp"></span><button class="x">×</button></h3><p class="t2">Found by timing the remote control's radio at three receivers. Each pink curve is one time gap; the pilot is where they cross.</p>
+    ${f.pilot ? kv({ 'Accurate to': '± ' + Math.round(f.pilot.err * 1000) + ' m', 'Radio bursts': f.pilot.n, Receivers: 'RF-1, RF-2, RF-3' }) : ''}`;
   } else if (s.type === 'place') {
     const p = PLACES.find(x => x.id === s.id);
     h = `<h3>${esc(p.name)}<span class="sp"></span><button class="x">×</button></h3>${p.pop ? `<p class="t2">${p.pop.toLocaleString()} residents</p>` : ''}`;
@@ -341,7 +362,7 @@ function bindTimeline() {
   $('#play').onclick = togglePlay;
   $('#spd').onclick = () => { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 4 : S.speed === 4 ? 0.5 : 1; $('#spd').textContent = S.speed + '×'; };
   $('#story').onchange = e => { S.story = e.target.checked; act({ type: 'mode', story: S.story }); audit(`Auto-approve ${S.story ? 'on' : 'off'}`, 'access'); };
-  $('#reset').onclick = () => { S.actions = []; S.audit = []; S.t = 0; S.unmasked = false; S.story = true; $('#story').checked = true; S.whatif = null; rerun(); writeOverlay(); S.playing = true; setPlayIcon(); S.seen = 0; select(null); view('all'); };
+  $('#reset').onclick = () => { S.actions = []; S.audit = []; S.t = 0; S.unmasked = false; S.story = true; $('#story').checked = true; S.whatif = null; rerun(); writeOverlay(); S.playing = true; setPlayIcon(); S.seen = 0; select(null); view('all'); S.chap = -1; S.hold = null; S.userMoved = false; };
   new ResizeObserver(drawTicks).observe(tr);
 }
 export function togglePlay() { if (S.t >= END) S.t = 0; S.playing = !S.playing; setPlayIcon(); if (S.intro) closeIntro(); }
@@ -369,54 +390,72 @@ function drawTicks() {
   for (let m = 0; m <= 60; m += W < 600 ? 20 : 10) { const t = m * 4; g.fillText(clock(t, false), Math.min(W - 30, t / END * W + 2), 33); }
 }
 
-// ---------------- story captions ----------------
-const STORY = [
-  [0, 'A quiet night. Radar, cameras, RF scanners, weather masts and three drones on their docks, all on one map of real terrain.'],
-  [3, 'The Gate 2 camera reads a plate: an SUV pulls onto the shoulder. It is not on the visitor list, so the system notes it and keeps watching.'],
-  [9, 'Radar picks up something small and low over the water. One sensor alone is not enough to raise an alarm.'],
-  [11, 'RF scanners hear a drone control link at the same moment. Radar plus RF: fusion makes them one track, TRK-0107.'],
-  [15, 'Two RF direction finders cross bearings. The drone came in from the sea, but its pilot is on land, right next to that SUV.'],
-  [17, 'The north fence camera turns to the track on its own and confirms a quadcopter. Three kinds of sensor agree: 97%.'],
-  [26, 'It crosses the fence. A case opens and the analyst suggests two moves. A person approves each one.'],
-  [31, 'Our drone D-2 follows it from a distance. Guards hold Gate 2. The Sheriff gets the plate, the photos and a live position.'],
-  [50, 'The intruder lands next to the SUV. D-2 keeps watching from 120 m up, and the pilot starts packing.'],
-  [58, 'The SUV drives off with D-2 overhead, and the Sheriff closes in using its live position.'],
-  [66, 'Stopped on the Coast Highway. Drone and controller in the back seat. The case is handed off with its evidence.'],
-  [80, 'A satellite passes over and flags a heat spot on the ridge. Low confidence, so the ridge camera is pointed at it automatically.'],
-  [90, 'Confirmed: smoke and flame. The fire model runs on the real terrain with live wind, and draws where the fire will be every 15 minutes.'],
-  [97, 'D-3 maps the real fire edge. The grid model spots a risk: if Line 1 is cut, the hospital substation goes dark.'],
-  [104, 'Switching approved: the hospital gets a second feed. Engine 41 would drive into the fire\'s path, so it is rerouted by Skyline.'],
-  [110, 'The ridge cell tower goes down. Crews keep talking over mesh radio, hop by hop across the hills, with satellite as the last resort.'],
-  [120, 'The evacuation zone is drawn from the model\'s 75-minute line. Approved: 1,860 residents get the order.'],
-  [160, 'The utility cuts Line 1 ahead of the fire. Ridge Substation stays on through the switch approved earlier. The hospital never notices.'],
-  [190, 'Engine 41 reaches Pine Hollow. With both crews in place, the fire stops at Skyline Road.'],
-  [212, 'Both cases close. Every clip, track, decision and approval is sealed into an evidence pack with a hash chain.'],
-  [226, 'That\'s the night. Scrub back, turn off auto-approve and decide differently. The rest of the night changes with you.'],
-];
-function renderCaption() {
-  const el = $('#caption');
-  const on = S.playing && S.story && SIM.storyAt(S.t) && !S.actions.some(a => a.type === 'decide');
-  if (!on) { el.hidden = true; return; }
-  let k = -1;
-  for (let i = 0; i < STORY.length; i++) if (STORY[i][0] <= S.t) k = i;
-  if (k < 0) { el.hidden = true; return; }
-  el.hidden = false;
-  if (el.dataset.k !== String(k)) { el.dataset.k = k; $('#capstep').textContent = clock(STORY[k][0], false); $('#captext').textContent = STORY[k][1]; el.style.animation = 'none'; el.offsetHeight; el.style.animation = ''; }
-}
-const CAMERA_SHOTS = [[0, 'all'], [8, [-5.6, -1.0, 6.5, 0.95, -1.1]], [24, [-4.3, -1.8, 3.6, 0.92, -0.7]], [56, [-4.2, -0.6, 6, 0.9, -0.6]], [72, 'all'], [86, [3.4, -3.4, 7.5, 0.9, -0.3]], [118, [2.2, -2.4, 6.5, 0.85, -0.15]], [150, [1.2, -1.6, 9, 0.8, -0.45]], [208, 'all']];
-let shot = -1;
-function directCamera() {
-  if (!S.playing || !S.story || S.userMoved) return;
-  let k = -1;
-  for (let i = 0; i < CAMERA_SHOTS.length; i++) if (CAMERA_SHOTS[i][0] <= S.t) k = i;
-  if (k !== shot && k >= 0) {
-    shot = k;
-    const v = CAMERA_SHOTS[k][1];
-    if (typeof v === 'string') view(v); else M.flyTo(...v);
+// ---------------- guided story ----------------
+// Chapters in plain words. Entering one moves the camera, opens the panel
+// that explains it, rings the thing to look at, and slows the clock while
+// you read. Back / Next jump between chapters.
+function enterChapter(k, manual) {
+  const c = CHAPTERS[k];
+  S.chap = k;
+  S.hold = { k, until: performance.now() + readTime(c) * 1000 / Math.max(1, S.speed), len: readTime(c) * 1000 / Math.max(1, S.speed) };
+  if (manual || !S.userMoved || performance.now() - S.userMoved > 6000) {
+    S.userMoved = 0;
+    if (c.shot === 'all') view('all');
+    else if (c.shot) { const [x, y, d, tilt, az] = c.shot, k = (innerWidth < 820 ? 0.26 : 0.16) * d * Math.sin(tilt); M.flyTo(x + Math.sin(az) * k, y - Math.cos(az) * k, d, tilt, az); }
   }
+  if (c.panel && innerWidth >= 820 && S.panel !== c.panel) { S.panel = null; setPanel(c.panel); }
+  if (c.layers) for (const [k2, on] of Object.entries(c.layers)) if (S.layers[k2] !== on) setLayer(k2, on);
+  renderChapter(true);
 }
-$('#map').addEventListener('wheel', () => { S.userMoved = true; }, { passive: true });
-$('#map').addEventListener('pointerdown', () => { if (S.playing) S.userMoved = true; });
+function guideOn() { return S.guided && !S.intro; }
+function renderChapter(force) {
+  const el = $('#caption');
+  if (!guideOn() || S.chap < 0 || (innerWidth < 820 && S.panel)) { el.hidden = true; $('#guideb').classList.toggle('on', S.guided); return; }
+  $('#guideb').classList.add('on');
+  const c = CHAPTERS[S.chap];
+  el.hidden = false;
+  const left = S.hold ? Math.max(0, (S.hold.until - performance.now()) / S.hold.len) : 0;
+  if (force || el.dataset.k !== String(S.chap) || el.dataset.p !== String(S.playing)) {
+    el.dataset.k = S.chap; el.dataset.p = S.playing;
+    el.innerHTML = `<div class="ch-top"><span class="ch-n">${S.chap + 1} / ${CHAPTERS.length}</span><span class="ch-t">${clock(c.t, false)}</span><span class="sp"></span>
+      <button data-ch="prev" aria-label="Previous chapter" ${S.chap ? '' : 'disabled'}>‹</button><button data-ch="play" aria-label="${S.playing ? 'Pause' : 'Play'}">${S.playing ? '❚❚' : '▶'}</button><button data-ch="next" aria-label="Next chapter" ${S.chap < CHAPTERS.length - 1 ? '' : 'disabled'}>›</button><button data-ch="x" aria-label="Close guide">×</button></div>
+      <h3>${esc(c.title)}</h3><p>${esc(textOf(c))}</p>${c.look ? `<div class="ch-look"><i></i>Look at: ${esc(c.look)}</div>` : ''}<div class="ch-bar"><i></i></div>`;
+    el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
+  }
+  const bar = el.querySelector('.ch-bar i');
+  if (bar) bar.style.width = ((1 - left) * 100).toFixed(1) + '%';
+}
+function bindChapter() {
+  $('#caption').addEventListener('click', e => {
+    const b = e.target.closest('[data-ch]'); if (!b) return;
+    const v = b.dataset.ch;
+    if (v === 'x') { S.guided = false; renderChapter(); return; }
+    if (v === 'play') { togglePlay(); renderChapter(true); return; }
+    const k = v === 'next' ? Math.min(CHAPTERS.length - 1, S.chap + 1) : Math.max(0, S.chap - 1);
+    S.t = CHAPTERS[k].t; lastEvT = S.t; dirty = true;
+    enterChapter(k, true);
+    if (!S.playing) { S.playing = true; setPlayIcon(); }
+  });
+}
+function stepChapter() {
+  if (!guideOn()) return;
+  const k = chapterAt(S.t);
+  if (k !== S.chap && S.playing) enterChapter(k);
+  else if (k !== S.chap && !S.playing) { S.chap = k; renderChapter(true); }
+  if (S.hold && performance.now() > S.hold.until) S.hold = null;
+  renderChapter();
+}
+// Rings the thing the chapter is about.
+function spotlight(f) {
+  if (!guideOn() || S.chap < 0) return;
+  const c = CHAPTERS[S.chap];
+  const p = typeof c.spot === 'function' ? c.spot(f) : c.spot;
+  if (!p) return;
+  M.mark('spot', '<span class="ring"></span>', 'spot');
+  M.placeMark('spot', p[0], p[1], 30);
+}
+$('#map').addEventListener('wheel', () => { S.userMoved = performance.now(); }, { passive: true });
+$('#map').addEventListener('pointerdown', () => { if (S.playing) S.userMoved = performance.now(); });
 
 // ---------------- hood ----------------
 function toggleHood() {
@@ -430,7 +469,8 @@ function toggleHood() {
 function mapUpdate(f) {
   const L = S.layers;
   const u = M.uniforms();
-  u.uFire.value = L.fire ? f.fm : -1;
+  const known = S.t >= SATPASS.t; // nobody knows about the fire before the satellite sees it
+  u.uFire.value = L.fire && known ? f.fm : -1;
   u.uPred.value = L.fire ? 1 : 0;
   u.uCov.value = L.coverage && S.cov ? 1 : 0;
   u.uWhat.value = S.whatif && L.fire ? 1 : 0;
@@ -438,6 +478,7 @@ function mapUpdate(f) {
   u.uEvac.value = p7 && p7.at <= S.t && p7.status !== 'declined' ? 1 : 0;
   u.uEvacOk.value = SIM.approved('P7', S.t) ? 1 : 0;
   u.uContours.value = L.contours ? 1 : 0;
+  u.uEns.value = L.odds && S.ens && f.fm >= 0 && S.t >= 90 ? 1 : 0;
   M.windField(L.wind, WIND.from, WIND.mph);
   M.showLayer('roads', L.roads); M.showLayer('sensors', L.sensors); M.showLayer('grid', L.grid); M.showLayer('airspace', L.airspace);
 
@@ -460,20 +501,27 @@ function mapUpdate(f) {
   if (L.tracks && L.sensors) {
     f.raws.forEach((r, i) => { if (r.k === 'ais' || r.k === 'alpr') return; M.mark('rw-' + i, '<span class="g"></span>', 'raw ' + r.k); M.placeMark('rw-' + i, r.p[0], r.p[1], 60); });
     f.tentative.forEach((p, i) => { M.mark('tn-' + i, '<span class="g"></span>', 'tent'); M.placeMark('tn-' + i, p[0], p[1], 60); });
-    for (const [id, b] of Object.entries(f.bearings)) {
-      const r = b.b * Math.PI / 180, L2 = 4;
-      M.dline('brg-' + id, M.drape([b.from, [b.from[0] + Math.sin(r) * L2, b.from[1] + Math.cos(r) * L2]], 40, 0.1), 0xff8fa0, 0.5, true, id + b.b.toFixed(1));
+    // Pilot finding: one hyperbola per time difference, drawn while the remote control is transmitting.
+    if (f.tdoa) {
+      f.tdoa.hyp.forEach((h, i) => { if (h.length > 1) M.dline('hyp-' + i, M.drape(h, 25, 0.06), 0xff7ad9, 0.75, false, 'h' + i + h[24][0].toFixed(3) + h[24][1].toFixed(3)); });
+      for (const r of f.tdoa.rx) M.dline('rx-' + r.id, M.drape(M.circle(r.p, 0.08 + 0.04 * Math.sin(S.t * 6), 24), 12, 0.03), 0xff7ad9, 0.8, false, r.id + (S.t * 6 | 0));
     }
   }
   // tracks
   if (L.tracks) {
     for (const tr of f.tracks) {
       const cls = tr.domain === 'air' ? 'hostile pulse' : tr.domain;
-      const label = tr.domain === 'air' ? `${tr.id} · ${tr.cls || 'Unknown'}<small>${Math.round(tr.conf * 100)}% · ${Object.keys(tr.kinds).filter(k => tr.kinds[k] < 3).join(' + ')} · ${tr.alt} m</small>`
-        : tr.domain === 'ground' ? `${tr.tag || tr.id}<small>${Math.round(tr.conf * 100)}% · ${esc(tr.cls)}</small>` : `${esc(tr.tag)}<small>${esc(tr.cls.split(' · ')[0])} · AIS</small>`;
+      const label = tr.domain === 'air' ? `${trackName(tr, f)} · ${Math.round(tr.conf * 100)}% sure<small>${tr.id} · ${tr.alt} m up · ${Object.keys(tr.kinds).filter(k => tr.kinds[k] < 3).map(k => ({ radar: 'radar', rf: 'radio', cam: 'camera', drone: 'our drone' })[k] || k).join(' + ')}</small>`
+        : tr.domain === 'ground' ? `${tr.tag ? 'SUV ' + tr.tag : 'Vehicle'}<small>${Math.round(tr.conf * 100)}% sure · ${esc(tr.cls)}</small>` : `${esc(tr.tag)}<small>${esc(tr.cls.split(' · ')[0])}</small>`;
       M.mark('tr-' + tr.id, `<span class="g"></span><span class="l">${label}</span>`, cls + (sel.id === tr.id ? ' sel' : ''));
       M.placeMark('tr-' + tr.id, tr.p[0], tr.p[1], tr.domain === 'air' ? tr.alt : 4);
       if (tr.hist.length > 1) M.dline('trail-' + tr.id, tr.hist.map(p => M.v3(p[0], p[1], tr.domain === 'air' ? tr.alt : 8)), tr.domain === 'air' ? 0xff5a4e : tr.domain === 'ground' ? 0xffb547 : 0x7cc4ff, 0.75, false, tr.id + tr.hist.length + tr.hist[tr.hist.length - 1][0].toFixed(3));
+      if (tr.domain === 'air' && tr.ell) {
+        // 95 % position ellipse from the Kalman covariance.
+        const [ea, eb, th] = tr.ell, pts = [];
+        for (let i = 0; i <= 36; i++) { const w = i / 36 * Math.PI * 2, x = Math.cos(w) * Math.max(ea, 0.02), y = Math.sin(w) * Math.max(eb, 0.02); pts.push(M.v3(tr.p[0] + x * Math.cos(th) - y * Math.sin(th), tr.p[1] + x * Math.sin(th) + y * Math.cos(th), tr.alt)); }
+        M.dline('ell-' + tr.id, pts, 0xff5a4e, 0.9, false, tr.id + tr.p[0].toFixed(3) + tr.p[1].toFixed(3) + ea.toFixed(3));
+      }
       if (tr.domain === 'air') {
         const k = 3; // predicted path: next 45 s of scenario time
         const pr = [tr.p, [tr.p[0] + tr.v[0] * k, tr.p[1] + tr.v[1] * k]];
@@ -485,7 +533,7 @@ function mapUpdate(f) {
       M.placeMark('veh', f.vehicle.p[0], f.vehicle.p[1], 4);
     }
     if (f.pilot) {
-      M.mark('pilot', `<span class="g"></span><span class="l">Pilot location<small>± ${Math.round(f.pilot.err * 1000)} m</small></span>`, 'pilot' + (sel.type === 'pilot' ? ' sel' : ''));
+      M.mark('pilot', `<span class="g"></span><span class="l">Drone pilot is here<small>found by radio timing · ± ${Math.round(f.pilot.err * 1000)} m</small></span>`, 'pilot' + (sel.type === 'pilot' ? ' sel' : ''));
       M.placeMark('pilot', f.pilot.p[0], f.pilot.p[1], 2);
       M.dline('pilot-err', M.drape(M.circle(f.pilot.p, f.pilot.err, 40), 8, 0.05), 0xff5a4e, 0.7, true, f.pilot.p[0].toFixed(3) + f.pilot.err.toFixed(3));
     }
@@ -507,21 +555,34 @@ function mapUpdate(f) {
     if (L.comms && tm.comms && tm.comms.via === 'mesh' && tm.mode !== 'idle') M.dline('hop-' + tm.id, tm.comms.hops.flatMap((p, i, a) => i ? M.drape([a[i - 1], p], 50, 0.3) : []), 0x73e2ff, 0.8, false, tm.id + tm.comms.ids.join());
   }
   // fire label
-  if (L.fire && f.fm > 0) {
+  if (L.fire && f.fm > 0 && known) {
     const st = burnStats(SIM.arr, f.fm);
     M.mark('fire', `<span class="g"></span><span class="l">Fire · ${st.km2.toFixed(2)} km²<small>${SIM.contained && S.t >= SIM.contained ? 'contained' : 'spreading ' + compass(WIND.from + 180)}</small></span>`, 'fire');
     M.placeMark('fire', IGNITION[0], IGNITION[1], 40);
-  } else if (L.fire && S.t >= 80) {
-    M.mark('fire', `<span class="g"></span><span class="l">Heat anomaly<small>satellite · 62%</small></span>`, 'fire');
+  } else if (L.fire && known && S.t < 90) {
+    M.mark('fire', `<span class="g"></span><span class="l">Hot spot seen from space<small>could be a fire · checking</small></span>`, 'fire');
     M.placeMark('fire', IGNITION[0], IGNITION[1], 40);
   }
-  // satellite pass swath
-  if (S.t >= 74 && S.t <= 86) {
-    const k = (S.t - 74) / 12, y = 12 - k * 24, x = -3 + k * 6;
-    M.dline('sat', M.drape([[x - 6, y + 0.4], [x + 6, y - 0.4]], 300, 0.2), 0xffffff, 0.35, false, y.toFixed(2));
-    M.mark('satl', `<span class="l">Satellite pass<small>thermal · 375 m pixels</small></span>`, 'place');
-    M.placeMark('satl', x + 5, y - 0.2, 600);
+  // Real ground track of the heat-sensing satellite around its pass.
+  if (S.t >= SATPASS.t - 6 && S.t <= SATPASS.t + 14) {
+    const s = SATPASS.sat, pts = [];
+    for (let k = -1.6; k <= 2.4; k += 0.01) { const l = look(s, SATPASS.t + k); pts.push(toLocal(l.lat, l.lon)); }
+    const inMap = pts.filter(p => Math.abs(p[0]) < 11.6 && Math.abs(p[1]) < 11.6);
+    if (inMap.length > 1) {
+      M.dline('sat', M.drape(inMap, 400, 0.3), 0xffd36b, S.t < SATPASS.t ? 0.35 : 0.7, true, 'sat' + (S.t < SATPASS.t));
+      const mid = inMap[Math.floor(inMap.length * 0.25)];
+      const l = look(s, S.t);
+      M.mark('satl', `<span class="l">${s.name}'s path<small>${S.t < SATPASS.t ? 'coming from the north · ' + Math.round(l.el) + '° up' : 'passed ' + clock(SATPASS.t, false) + ' · 830 km up'}</small></span>`, 'place sat');
+      M.placeMark('satl', mid[0], mid[1], 900);
+    }
   }
+  // Evacuation: every simulated car.
+  if (SIM.approved('P7', S.t)) {
+    const r = evacRun(S.evacPlan === 'west' ? 'west' : 'split'), c = carsAt(r, (S.t - SIM.props.P7.dt) * 15);
+    M.setCars(c && c.c.left > c.c.safe - 1 ? c.pos : null);
+    if (c && c.c.left - c.c.safe > 0) { M.mark('evl', `<span class="l">${c.c.left - c.c.safe} cars leaving<small>${Math.round(c.c.safe / r.cars * 100)}% safe so far</small></span>`, 'place evac'); M.placeMark('evl', 0.9, -2.2, 60); }
+  } else M.setCars(null);
+  spotlight(f);
   // waypoint drawing preview
   if (S.drawing && S.drawing.pts.length) {
     const d = f.drones.find(x => x.id === S.drawing.drone);
@@ -553,28 +614,29 @@ let lastT = performance.now(), slow = 0, lastEvT = 0;
 function loop(now) {
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
   if (S.playing) {
-    S.t = Math.min(END, S.t + dt * S.speed);
+    S.t = Math.min(END, S.t + dt * S.speed * (S.hold && guideOn() ? 0.08 : 1));
     if (S.t >= END) { S.playing = false; setPlayIcon(); }
     dirty = true;
   }
   const f = frame();
   mapUpdate(f);
   M.render(now);
-  if (S.playing) directCamera();
+  stepChapter();
+  if (!S.ens && S.ensProg == null && S.t >= 90) startEnsemble();
   // clock + scrubber
   $('#clk').textContent = clock(S.t);
-  $('#tplus').textContent = S.playing ? `Replay ${S.speed}×` : 'Paused';
+  $('#tplus').textContent = !S.playing ? 'Paused' : S.hold && guideOn() ? 'Slowed while you read' : `Replay ${S.speed}×`;
   $('#fill').style.width = (S.t / END * 100) + '%';
   $('#knob').style.left = (S.t / END * 100) + '%';
   // toasts for events crossed while playing
   if (S.playing) {
-    for (const e of SIM.events) if (e.t > lastEvT && e.t <= S.t && e.sev !== 'info') toast(e.text, e.sev);
+    if (!guideOn()) for (const e of SIM.events) if (e.t > lastEvT && e.t <= S.t && e.sev !== 'info') toast(e.text, e.sev);
   }
   lastEvT = S.t;
   slow += dt;
   if (slow > 0.2 || dirty) {
     slow = 0; dirty = false;
-    renderProps(); renderCaption(); updatePanel(); renderInspector();
+    renderProps(); updatePanel(); renderInspector();
     if (!$('#hood').hidden) renderHood($('#hood'));
     renderRailDots();
   }
@@ -589,3 +651,4 @@ function renderRailDots() {
 }
 
 export { SIM, END, PROPOSALS, gridState, TWR3_DOWN, inside, minutes, fmtKm };
+if (new URLSearchParams(location.search).has('debug')) window.__sentinel = { S, seek, setPanel, setLayer, view, M, get SIM() { return SIM; } };

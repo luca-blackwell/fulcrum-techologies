@@ -6,6 +6,8 @@ import { drawFeed, FEED_IDS } from './feeds.js';
 import { hAt } from './terrain.js';
 import { esc, clock, minutes, fmtMin, fmtKm, compass, sha256, dist, polyLength, hash } from './util.js';
 import { drawGraph } from './graph.js';
+import { tracks as tracks2, sats, evacPanel, ensembleSection, plain } from './panels2.js';
+import { evacRun, carsAt } from './evac.js';
 
 const ic = d => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const ICONS = {
@@ -20,6 +22,8 @@ export const ICONS = {
   entities: ic('<circle cx="5" cy="6" r="2.2"/><circle cx="15" cy="5" r="2.2"/><circle cx="10" cy="15" r="2.2"/><path d="M7 7l2 6M13 7l-2 6M7.2 5.7l5.6-.5"/>'),
   cases: ic('<path d="M2.5 6.5a2 2 0 012-2h3.2l1.6 1.8h6.2a2 2 0 012 2v6.2a2 2 0 01-2 2H4.5a2 2 0 01-2-2z"/>'),
   access: ic('<path d="M10 2.5l6 2.3v4.6c0 3.7-2.6 6.6-6 8.1-3.4-1.5-6-4.4-6-8.1V4.8z"/><path d="M7.5 10l1.8 1.8 3.4-3.6"/>'),
+  sats: ic('<path d="M7.5 7.5l5 5"/><rect x="2.5" y="5" width="5" height="3.2" rx=".8" transform="rotate(-45 5 6.6)"/><rect x="12.5" y="11.8" width="5" height="3.2" rx=".8" transform="rotate(-45 15 13.4)"/><circle cx="10" cy="10" r="2.2"/><path d="M14.5 2.5a3 3 0 013 3"/>'),
+  evac: ic('<path d="M3 13.5h11.5l2-3.5H5z"/><circle cx="6" cy="15" r="1.4"/><circle cx="13" cy="15" r="1.4"/><path d="M10 3v4M7.5 5.5L10 3l2.5 2.5"/>'),
   ai: ic('<path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6z"/>'),
 };
 
@@ -40,13 +44,15 @@ function evRow(e) {
 
 // ---------------- Situation ----------------
 const overview = {
-  title: 'Situation', sub: 'Calder County · night shift',
+  title: 'Overview', sub: 'What is happening right now',
+  plain: 'One screen for the whole county. Sensors report in, the system connects the dots and suggests what to do, and a person approves every action.',
   html() {
     const f = frame(), gs = gridState(S.t);
     const cases = ['SEN-1042', 'SEN-1043'].map(id => [id, SIM.caseState(id, S.t)]).filter(c => c[1]);
     const open = cases.filter(c => c[1] !== 'Closed').length;
     const crews = f.teams.filter(t => t.mode !== 'idle').length + f.drones.filter(d => d.mode !== 'docked').length;
-    const evac = SIM.approved('P7', S.t) ? Math.min(1860, Math.round((S.t - SIM.props.P7.dt) / 50 * 1860)) : 0;
+    let evac = 0;
+    if (SIM.approved('P7', S.t)) { const r = evacRun(S.evacPlan === 'west' ? 'west' : 'split'), c = carsAt(r, (S.t - SIM.props.P7.dt) * 15); evac = c ? Math.round(c.c.safe / r.cars * r.people) : 0; }
     const evs = SIM.events.filter(e => e.t <= S.t).slice(-14).reverse();
     return `
     <div class="kpis">
@@ -55,7 +61,7 @@ const overview = {
       <div class="kpi"><b>${crews}</b><span>units out</span></div>
       <div class="kpi ${f.fm > 0 ? 'amber' : ''}"><b>${f.fm > 0 ? burnStats(SIM.arr, f.fm).km2.toFixed(2) : '0'}</b><span>km² burned</span></div>
       <div class="kpi ${gs.out ? 'amber' : 'green'}"><b>${gs.out.toLocaleString()}</b><span>without power</span></div>
-      <div class="kpi ${evac ? 'amber' : ''}"><b>${evac.toLocaleString()}</b><span>evacuated</span></div>
+      <div class="kpi ${evac ? 'amber' : ''}"><b>${evac.toLocaleString()}</b><span>people evacuated</span></div>
     </div>
     <div class="sec">Cases</div>
     ${cases.length ? cases.map(([id, st]) => `<div class="card click" data-go="case:${id}"><div class="row"><b class="t1">${id}</b><span class="t2">${id === 'SEN-1042' ? 'Drone over the power plant' : 'Wildfire on the ridge'}</span><span class="sp"></span>${pill(st, st === 'Closed' ? 'green' : st === 'Handed off' || st === 'Contained' ? 'blue' : 'red')}</div></div>`).join('') : '<div class="empty">No open cases. Everything quiet.</div>'}
@@ -64,40 +70,10 @@ const overview = {
   },
 };
 
-// ---------------- Tracks and fusion ----------------
-const tracks = {
-  title: 'Tracks and fusion', sub: 'Many sensors, one picture',
-  html() {
-    const f = frame();
-    const st = f.stats;
-    const rows = f.tracks.map(tr => {
-      const kinds = Object.entries(tr.kinds).filter(([, a]) => a < 3);
-      return `<div class="card click ${S.sel && S.sel.id === tr.id ? 'sel' : ''}" data-go="track:${tr.id}">
-        <div class="row"><b class="t1 mono">${tr.id}</b><span class="t2">${esc(tr.tag && tr.domain !== 'air' ? tr.tag : tr.cls || 'Unclassified')}</span><span class="sp"></span><b class="mono" style="color:${tr.conf > 0.9 ? 'var(--red)' : 'var(--amber)'}">${Math.round(tr.conf * 100)}%</b></div>
-        <div class="bar ${tr.domain === 'air' ? 'red' : tr.domain === 'surface' ? 'blue' : 'amber'}" style="margin:7px 0"><i style="width:${tr.conf * 100}%"></i></div>
-        <div>${kinds.map(([k]) => `<span class="chip">${KIND_NAME[k]}</span>`).join('')}</div>
-      </div>`;
-    }).join('');
-    const air = f.tracks.find(t => t.domain === 'air');
-    let math = '';
-    if (air) {
-      const ks = Object.entries(air.kinds).filter(([, a]) => a < 3).map(([k]) => k);
-      math = `<div class="sec">How ${air.id} is scored</div>
-      <div class="card"><p class="t2">Each kind of sensor alone has a chance of being wrong. The system multiplies those chances: the track is only false if every sensor is wrong at once.</p>
-      <p class="mono" style="font-size:11px;margin-top:8px;line-height:1.7">1 − ${ks.map(k => `(1 − ${WEIGHT[k]})`).join(' × ')}<br>= <b>${(1 - ks.reduce((m, k) => m * (1 - WEIGHT[k]), 1)).toFixed(3)}</b> <span class="t3">smoothed over 1 s → ${air.conf.toFixed(3)}</span></p></div>`;
-    }
-    return `<p class="lede">Radar, RF scanners, cameras and our own drones each report separately. Reports close together in space and time are <b>merged into one track</b>, smoothed, and scored by how many independent sensors agree.</p>
-    <div class="kpis"><div class="kpi"><b>${st.raw.toLocaleString()}</b><span>raw reports</span></div><div class="kpi"><b>${st.assoc.toLocaleString()}</b><span>merged into tracks</span></div><div class="kpi"><b>${st.rejected}</b><span>clutter rejected</span></div></div>
-    <div class="sec">Live tracks</div>${rows || '<div class="empty">No tracks.</div>'}
-    ${math}
-    ${f.pilot ? `<div class="sec">Pilot location</div><div class="card click" data-go="at:${f.pilot.p.join(',')}"><p class="t2">RF-1 and RF-2 each measure the direction of the controller signal. Where the two bearings cross is the pilot, ± ${Math.round(f.pilot.err * 1000)} m.</p></div>` : ''}
-    <p class="t2" style="margin-top:12px">Single radar returns from gulls over the surf never get past "tentative" and are dropped. That's the ${st.rejected} rejected.</p>`;
-  },
-};
-
 // ---------------- Cameras ----------------
 const cams = {
-  title: 'Cameras', sub: 'AI boxes from the same detections the map uses', wide: true,
+  title: 'Cameras', sub: 'Live video, with what the AI recognises boxed', wide: true,
+  plain: 'Live video from the cameras. Boxes show what the AI recognises: drones, people, cars, heat. Faces stay blurred unless they belong to staff who agreed to badge matching.',
   mount(el) {
     const allowed = can('cams');
     const list = FEED_IDS.filter(id => S.role !== 'field' || ['C-1', 'C-3', 'C-4', 'C-7'].includes(id));
@@ -142,7 +118,8 @@ const cams = {
 
 // ---------------- Drones ----------------
 const drones = {
-  title: 'Drones', sub: 'Our fleet · draw a route or send to a point',
+  title: 'Our drones', sub: 'Send one anywhere, or draw it a route',
+  plain: 'Our three drones live on docks. They follow an intruder from a safe distance, map a fire, or fly any route you draw. They never touch another aircraft.',
   html() {
     const f = frame();
     const dr = S.drawing;
@@ -177,7 +154,7 @@ const drones = {
       <div class="row" style="gap:6px"><button class="btn sm" data-go="drone:${d.id}">Find</button><button class="btn sm" data-go="cam:${d.id}">Video</button><button class="btn sm" data-draw="${d.id}">Draw a route</button>${d.mode !== 'docked' ? `<button class="btn sm" data-recall="${d.id}">Recall</button>` : ''}</div></div>`;
     }).join('')}
     <div class="sec">Hostile drones</div>
-    <p class="t2">Unknown drones are tracked by fusion, and their pilot is found by RF direction finding. Our drones follow and record from a safe distance. They never touch the other aircraft.</p>`;
+    <p class="t2">Unknown drones are tracked by radar, radio and cameras together, and their pilot is found by timing the remote control's radio signal. Our drones follow and record from a safe distance. They never touch the other aircraft.</p>`;
   },
 };
 document.addEventListener('click', e => {
@@ -198,11 +175,12 @@ document.addEventListener('click', e => {
 
 // ---------------- Teams and radio ----------------
 const teams = {
-  title: 'Teams and radio', sub: 'GPS, routes and how each message gets through',
+  title: 'Crews and radio', sub: 'Where every crew is and how their messages get through',
+  plain: "Each crew's tablet finds a way to get messages through: the cell network if a tower is up, otherwise radio relays hopping over the hills, and satellite as a last resort.",
   html() {
     const f = frame();
     const msgs = SIM.msgs.filter(m => m.t <= S.t).slice(-8).reverse();
-    return `<p class="lede">Each crew's tablet picks the best path home: <b>cell</b> if a tower is up, otherwise <b>mesh radio</b> hopping between relays that can see each other over the real hills, and <b>satellite</b> only if nothing else reaches. ${S.t >= TWR3_DOWN ? '<b style="color:var(--red)">TWR-3 is down.</b>' : ''}</p>
+    return `${S.t >= TWR3_DOWN ? '<p class="lede"><b style="color:var(--red)">The ridge cell tower (TWR-3) is down.</b> Crews near the fire are on radio relays.</p>' : ''}
     ${f.teams.map(tm => {
       const T = TEAMS.find(x => x.id === tm.id), c = tm.comms;
       const color = c ? { cell: 'green', mesh: 'blue', sat: 'amber' }[c.via] : '';
@@ -222,7 +200,7 @@ const teams = {
 
 // ---------------- Fire and weather ----------------
 const fire = {
-  title: 'Fire and weather', sub: 'Spread model on the real terrain',
+  title: 'Fire forecast', sub: 'Where the fire will go, and when',
   mount(el) {
     el.innerHTML = `<div data-live></div>
     <div class="sec">What if the wind changes?</div>
@@ -258,9 +236,10 @@ const fire = {
     const rows = live ? targets().map(([n, fn]) => { const a = fn(SIM.arr); return `<tr><td>${n}</td><td class="mono" style="color:${a - m < 45 ? 'var(--red)' : a - m < 90 ? 'var(--amber)' : 'var(--ink2)'}">${a === NONE ? '—' : a <= m ? 'reached' : 'in ' + fmtMin(a - m)}</td></tr>`; }).join('') : '';
     const contained = SIM.contained && S.t >= SIM.contained;
     return `${live ? `<div class="kpis"><div class="kpi amber"><b>${st.km2.toFixed(2)}</b><span>km² burned</span></div><div class="kpi"><b>${st.perimKm.toFixed(1)}</b><span>km of edge</span></div><div class="kpi ${contained ? 'green' : 'red'}"><b>${contained ? 'Held' : compass(WIND.from + 180)}</b><span>${contained ? 'contained' : 'spreading to'}</span></div></div>
-    <div class="sec">When it gets there (at this wind)</div><table class="tb">${rows}</table>
-    <p class="t2" style="margin-top:8px">Orange lines on the map are where the fire will be every 15 minutes. The model weighs slope (fire runs uphill), fuel and wind for each of 65,536 cells.</p>`
+    ${plain('The model works out, for every patch of ground, when the fire would get there. Fire runs faster uphill, with the wind, and through dry brush. <b>Orange lines</b> on the map show where the fire will be every 15 minutes.')}
+    <div class="sec">When it gets there (best guess)</div><table class="tb">${rows}</table>`
     : `<p class="lede">${S.t >= 72 ? 'Something is starting on the ridge, but no sensor has seen it yet.' : 'No fire. The model is ready and runs the moment one is detected.'}</p>`}
+    ${live ? ensembleSection() : ''}
     <div class="sec">Weather masts</div>
     <table class="tb"><tr><th>Mast</th><th>Wind</th><th>Gust</th><th>Humidity</th></tr>${wx.map(([id, n, mph, from], i) => `<tr class="click" data-go="dev:${id}"><td>${id} · ${n}</td><td class="mono">${compass(from)} ${Math.round(mph + Math.sin(S.t / 7 + i) * 2)} mph</td><td class="mono">${Math.round(mph * 1.6)}</td><td class="mono">${Math.round(14 + i * 4 + Math.sin(S.t / 11) * 2)}%</td></tr>`).join('')}</table>`;
   },
@@ -278,7 +257,8 @@ function targets() {
 
 // ---------------- Power grid ----------------
 const grid = {
-  title: 'Power grid', sub: 'Digital twin of the lines around the fire',
+  title: 'Power', sub: 'A live model of the power lines near the fire',
+  plain: 'A live model of the power lines. When the fire threatens a line, the system works out who would lose power, and which switch would keep them on.',
   mount(el) { el.innerHTML = '<div data-live></div>'; setLayer('grid', true); },
   html() {
     const gs = gridState(S.t);
@@ -303,7 +283,8 @@ const grid = {
 
 // ---------------- Devices ----------------
 const devices = {
-  title: 'Devices', sub: 'Every camera, mast, tower, relay and drone',
+  title: 'Equipment', sub: 'Every camera, sensor, tower and relay',
+  plain: 'Every piece of equipment, whether it is working, and its software version. Out-of-date software is flagged and can be updated from here.',
   html() {
     const rows = [...DEVICES, ...DRONES.map(d => ({ id: d.id, kind: 'drone', name: d.name + ' drone', fw: '5.4.2', link: 'mesh', site: d.id === 'D-3' ? 'valley' : 'plant' }))];
     const ok = rows.filter(d => !(d.id === 'TWR-3' && S.t >= TWR3_DOWN)).length;
@@ -327,7 +308,8 @@ document.addEventListener('click', e => {
 
 // ---------------- Entities ----------------
 const entities = {
-  title: 'Entities', sub: 'How the analyst connected the drone to the SUV',
+  title: 'Connections', sub: 'How the drone was tied to the SUV',
+  plain: 'How the system tied the drone to the SUV: the same place, the same time, and the same remote control heard three nights earlier. It never identifies anyone by their face.',
   mount(el) {
     if (S.role === 'field') { el.innerHTML = locked('Link analysis is for the watch officer and analysts.'); return; }
     el.innerHTML = `<canvas class="graph" id="gcv"></canvas><div class="legend"><span><i style="background:#ff5a4e"></i>Drone</span><span><i style="background:#ffb547"></i>Vehicle</span><span><i style="background:#ff8fa0"></i>Signal</span><span><i style="background:#a99bff"></i>Analyst link</span><span><i style="background:#7cc4ff"></i>Our side</span><span><i style="background:#8a929b"></i>History</span></div><div data-live></div>`;
@@ -336,7 +318,7 @@ const entities = {
   html() {
     if (S.role === 'field') return '';
     return SIM.linkedAt && S.t >= SIM.linkedAt ? `<div class="sec">Why they are linked</div>
-    <div class="card"><p class="t2"><b>1. Place.</b> The RF bearings cross ${Math.round(dist([-3.73, -2.3], [-3.74, -2.29]) * 1000 + 60)} m from where SUV ${SUSPECT_PLATE} is parked.<br><b>2. Time.</b> It parked 1 minute before the control link appeared and left 10 minutes after the drone landed beside it.<br><b>3. History.</b> On Dec 18 at 02:31 the same plate was read by C-9, and 9 minutes later RF-2 heard controller 7F:2C:91 near the port for 6 minutes.</p></div>
+    <div class="card"><p class="t2"><b>1. Place.</b> The radio fix on the remote control is within ${Math.max(5, Math.round((frame().pilot ? dist(frame().pilot.p, [-3.73, -2.3]) : 0.02) * 1000))} m of where SUV ${SUSPECT_PLATE} is parked.<br><b>2. Time.</b> It parked 1 minute before the control link appeared and left 10 minutes after the drone landed beside it.<br><b>3. History.</b> On Dec 18 at 02:31 the same plate was read by C-9, and 9 minutes later RF-2 heard controller 7F:2C:91 near the port for 6 minutes.</p></div>
     <p class="t3" style="margin-top:8px">No face was used. The driver is never identified by the system. That is for the Sheriff.</p>` : '<div class="empty">Nothing linked yet. The graph grows as the night goes on.</div>';
   },
 };
@@ -346,6 +328,7 @@ const hashes = new Map();
 async function hashOf(s) { if (!hashes.has(s)) hashes.set(s, await sha256(s)); return hashes.get(s); }
 const cases = {
   title: 'Cases and evidence', sub: 'From alert to sealed evidence pack',
+  plain: 'Every incident becomes a case. Everything that happened (video, tracks, decisions, approvals) is kept in order and sealed, so nobody can change it later.',
   html() {
     const sel = S.caseSel || 'SEN-1042';
     const items = SIM.evidence.filter(e => e.t <= S.t && (e.case === sel));
@@ -400,7 +383,8 @@ document.addEventListener('click', async e => {
 
 // ---------------- Access and audit ----------------
 const access = {
-  title: 'Access and audit', sub: 'Who can do what, and a record of everything',
+  title: 'Who did what', sub: 'Who is allowed to do what, and a record of every action',
+  plain: 'Each person sees only what their job needs. Every action, by anyone, is written down here.',
   html() {
     const role = ROLES.find(r => r.id === S.role);
     const perms = [['approve', 'Approve actions'], ['unmask', 'Unmask faces for a case'], ['cams', 'Watch live video'], ['drones', 'Fly drones'], ['export', 'Export evidence'], ['audit', 'Read the audit log']];
@@ -419,4 +403,4 @@ function permTable(perms) {
   <p class="t3" style="margin-top:6px">Plant security lead sees plant cameras only.</p>`;
 }
 
-export const PANELS = { overview, tracks, cams, drones, teams, fire, grid, devices, entities, cases, access };
+export const PANELS = { overview, tracks: tracks2, cams, drones, teams, sats, fire, evac: evacPanel, grid, devices, entities, cases, access };

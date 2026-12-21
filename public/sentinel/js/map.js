@@ -10,7 +10,7 @@ export const EX = 2.2; // vertical exaggeration
 const Y = (x, y, agl = 0) => (Math.max(hAt(x, y), 0) + agl) / 1000 * EX;
 export const v3 = (x, y, agl = 0) => new THREE.Vector3(x, Y(x, y, agl), -y);
 
-let renderer, scene, camera, controls, mat, ovTex, ovData, marksEl, wrap;
+let renderer, scene, camera, controls, mat, ovTex, ovData, prTex, prData, marksEl, wrap, cars = null;
 const dyn = new Map(); // dynamic lines by key
 const statics = {};    // static line groups by layer
 let fly = null, pickCb = null;
@@ -83,10 +83,15 @@ function buildTerrain() {
   ovTex = new THREE.DataTexture(ovData, G, G, THREE.RGBAFormat);
   ovTex.magFilter = ovTex.minFilter = THREE.LinearFilter;
   ovTex.needsUpdate = true;
+  // Second overlay: fire ensemble probability (R) = share of the 100 runs that burn each cell.
+  prData = new Uint8Array(G * G * 4);
+  prTex = new THREE.DataTexture(prData, G, G, THREE.RGBAFormat);
+  prTex.magFilter = prTex.minFilter = THREE.LinearFilter;
+  prTex.needsUpdate = true;
 
   mat = new THREE.ShaderMaterial({
     uniforms: {
-      uOv: { value: ovTex }, uSize: { value: SIZE }, uFire: { value: -1 }, uTime: { value: 0 },
+      uOv: { value: ovTex }, uPr: { value: prTex }, uEns: { value: 0 }, uSize: { value: SIZE }, uFire: { value: -1 }, uTime: { value: 0 },
       uCov: { value: 0 }, uWhat: { value: 0 }, uEvac: { value: 0 }, uEvacOk: { value: 0 }, uContours: { value: 1 }, uPred: { value: 1 },
     },
     vertexShader: `
@@ -94,7 +99,7 @@ function buildTerrain() {
       varying float vH; varying vec3 vN; varying vec3 vP;
       void main(){ vH = aH; vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `
-      uniform sampler2D uOv; uniform float uSize, uFire, uTime, uCov, uWhat, uEvac, uEvacOk, uContours, uPred;
+      uniform sampler2D uOv, uPr; uniform float uEns; uniform float uSize, uFire, uTime, uCov, uWhat, uEvac, uEvacOk, uContours, uPred;
       varying float vH; varying vec3 vN; varying vec3 vP;
       float iso(float v, float step){ float f = v/step; return 1.0 - min(abs(fract(f-0.5)-0.5)/max(fwidth(f), 1e-4), 1.0); }
       float hsh(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
@@ -151,6 +156,19 @@ function buildTerrain() {
             col = mix(col, vec3(1.0,0.5,0.15), 0.05 * fade);
           }
         }
+        // Fire odds from the 100-run ensemble: yellow (a few runs) to deep red (nearly all), with 10/50/90 % lines.
+        if (uEns > 0.5) {
+          float pr = texture2D(uPr, uv).r;
+          if (pr > 0.01 && !(uFire >= 0.0 && arr <= uFire)) {
+            vec3 pc = mix(vec3(1.0,0.86,0.3), vec3(0.95,0.12,0.18), smoothstep(0.1, 0.9, pr));
+            col = mix(col, pc, 0.10 + 0.32 * pr);
+            float fw = max(fwidth(pr), 1e-4), l = 0.0;
+            l = max(l, 1.0 - min(abs(pr - 0.1)/fw/1.2, 1.0));
+            l = max(l, 1.0 - min(abs(pr - 0.5)/fw/1.2, 1.0));
+            l = max(l, 1.0 - min(abs(pr - 0.9)/fw/1.2, 1.0));
+            col = mix(col, vec3(1.0,0.9,0.75), l * 0.7);
+          }
+        }
         float wa = ov.g * 255.0;
         if (uWhat > 0.5 && wa < 254.0 && wa < max(uFire,0.0) + 120.0) {
           float dash = step(0.45, fract((vP.x*0.7 + vP.z*0.7) * 9.0));
@@ -187,6 +205,31 @@ export function setOverlay(fn) {
   ovTex.needsUpdate = true;
 }
 export const uniforms = () => mat.uniforms;
+export function setProb(prob) {
+  for (let i = 0; i < prob.length; i++) prData[i * 4] = prob[i];
+  prTex.needsUpdate = true;
+}
+
+// Evacuating cars as one point cloud (about 900 points, updated every frame).
+export function setCars(pos) {
+  if (!cars) {
+    const n = 1200, geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    cars = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffd36b, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0.95, depthTest: false }));
+    cars.renderOrder = 5; cars.frustumCulled = false;
+    scene.add(cars);
+  }
+  if (!pos) { cars.visible = false; return; }
+  cars.visible = true;
+  const a = cars.geometry.attributes.position.array;
+  let n = 0;
+  for (let i = 0; i < pos.length; i += 2) {
+    if (pos[i] !== pos[i]) continue;
+    a[n * 3] = pos[i]; a[n * 3 + 1] = Y(pos[i], pos[i + 1], 6); a[n * 3 + 2] = -pos[i + 1]; n++;
+  }
+  cars.geometry.setDrawRange(0, n);
+  cars.geometry.attributes.position.needsUpdate = true;
+}
 export const _ov = () => ovData;
 
 export function line(pts, color, opacity = 1, dashed = false) {
