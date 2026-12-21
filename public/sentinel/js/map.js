@@ -5,12 +5,16 @@
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { SIZE, N, G, H, hAt } from './terrain.js';
+import { WIND } from './fire.js';
+import { DEVICES, PLACES } from './world.js';
 
 export const EX = 2.2; // vertical exaggeration
 const Y = (x, y, agl = 0) => (Math.max(hAt(x, y), 0) + agl) / 1000 * EX;
 export const v3 = (x, y, agl = 0) => new THREE.Vector3(x, Y(x, y, agl), -y);
 
 let renderer, scene, camera, controls, mat, ovTex, ovData, prTex, prData, marksEl, wrap, cars = null;
+let Q = { tier: 2, dpr: 1, dprMax: 1 }, sky = null, embers = null, beacons = null, bmat = null, busy = true, lastDraw = 0, moving = false;
+const perf = { acc: 0, n: 0, since: 0, good: 0, fps: 60 };
 const dyn = new Map(); // dynamic lines by key
 const statics = {};    // static line groups by layer
 let fly = null, pickCb = null;
@@ -18,8 +22,10 @@ const marks = new Map();
 
 export function init(el) {
   wrap = el;
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  Q = tierGuess();
+  renderer = new THREE.WebGLRenderer({ antialias: Q.tier > 1, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+  refineTier();
+  renderer.setPixelRatio(Q.dpr);
   renderer.setClearColor(0x05070a);
   el.appendChild(renderer.domElement);
   marksEl = document.createElement('div');
@@ -27,7 +33,7 @@ export function init(el) {
   el.appendChild(marksEl);
 
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x05070a, 22, 55);
+  scene.fog = new THREE.Fog(0x070b12, 20, 60);
   camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
   camera.position.set(-6.5, 9.5, 11);
   controls = new OrbitControls(camera, renderer.domElement);
@@ -40,7 +46,10 @@ export function init(el) {
   controls.screenSpacePanning = false;
   controls.zoomToCursor = true;
 
+  buildSky();
   buildTerrain();
+  buildEmbers();
+  buildBeacons();
   addEventListener('resize', resize);
   new ResizeObserver(resize).observe(el);
   resize();
@@ -64,7 +73,8 @@ function resize() {
 }
 
 function buildTerrain() {
-  const seg = innerWidth < 700 ? 255 : N - 1;
+  const seg = Q.tier >= 2 && innerWidth >= 700 ? N - 1 : 255;
+  const ao = aoField();
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -76,6 +86,9 @@ function buildTerrain() {
     pos.setY(i, Math.max(h, -2) / 1000 * EX);
   }
   geo.setAttribute('aH', new THREE.BufferAttribute(hgt, 1));
+  const aoA = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) aoA[i] = ao(pos.getX(i), -pos.getZ(i));
+  geo.setAttribute('aAO', new THREE.BufferAttribute(aoA, 1));
   geo.computeVertexNormals();
 
   ovData = new Uint8Array(G * G * 4);
@@ -93,39 +106,87 @@ function buildTerrain() {
     uniforms: {
       uOv: { value: ovTex }, uPr: { value: prTex }, uEns: { value: 0 }, uSize: { value: SIZE }, uFire: { value: -1 }, uTime: { value: 0 },
       uCov: { value: 0 }, uWhat: { value: 0 }, uEvac: { value: 0 }, uEvacOk: { value: 0 }, uContours: { value: 1 }, uPred: { value: 1 },
+      uTowns: { value: towns() }, uFogCol: { value: new THREE.Color(0x070b12) }, uHi: { value: Q.tier >= 2 ? 1 : 0 },
     },
     vertexShader: `
-      attribute float aH;
-      varying float vH; varying vec3 vN; varying vec3 vP;
-      void main(){ vH = aH; vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      attribute float aH; attribute float aAO;
+      varying float vH; varying vec3 vN; varying vec3 vP; varying float vAO;
+      void main(){ vH = aH; vN = normal; vP = position; vAO = aAO; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `
-      uniform sampler2D uOv, uPr; uniform float uEns; uniform float uSize, uFire, uTime, uCov, uWhat, uEvac, uEvacOk, uContours, uPred;
-      varying float vH; varying vec3 vN; varying vec3 vP;
+      uniform sampler2D uOv, uPr; uniform float uEns; uniform float uSize, uFire, uTime, uCov, uWhat, uEvac, uEvacOk, uContours, uPred, uHi;
+      uniform vec3 uTowns[6]; uniform vec3 uFogCol;
+      varying float vH; varying vec3 vN; varying vec3 vP; varying float vAO;
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        float a = fract(sin(dot(i, vec2(127.1,311.7)))*43758.5), b = fract(sin(dot(i+vec2(1,0), vec2(127.1,311.7)))*43758.5);
+        float c = fract(sin(dot(i+vec2(0,1), vec2(127.1,311.7)))*43758.5), d = fract(sin(dot(i+vec2(1,1), vec2(127.1,311.7)))*43758.5);
+        return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }
       float iso(float v, float step){ float f = v/step; return 1.0 - min(abs(fract(f-0.5)-0.5)/max(fwidth(f), 1e-4), 1.0); }
       float hsh(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
       void main(){
         vec3 n = normalize(vN);
         vec2 uv = vec2(vP.x/uSize+0.5, vP.z/uSize+0.5);
         vec4 ov = texture2D(uOv, uv);
-        float sh = clamp(dot(n, normalize(vec3(-0.55,0.75,-0.35))), 0.0, 1.0);
+        vec3 V = normalize(cameraPosition - vP);
+        float dist = length(cameraPosition - vP);
+        vec3 Lk = normalize(vec3(-0.55,0.75,-0.35));   // moon, key light
+        vec3 Lf = normalize(vec3(0.6,0.35,0.5));        // cool fill from the sea
+        float sh = clamp(dot(n, Lk), 0.0, 1.0);
+        float fill = clamp(dot(n, Lf), 0.0, 1.0);
         vec3 col;
         if (vH < 1.0) {
           float depth = clamp(-vH/60.0, 0.0, 1.0);
-          col = mix(vec3(0.030,0.050,0.072), vec3(0.012,0.022,0.036), depth);
+          vec3 deep = mix(vec3(0.026,0.046,0.068), vec3(0.010,0.020,0.034), depth);
+          // Small animated waves bend the normal for the moon glint and the sky reflection.
+          vec2 w = vP.xz * 3.0;
+          float t = uTime * 0.35;
+          vec3 wn = normalize(vec3((vn(w + vec2(t, t*0.7)) - 0.5) * 0.35 + (vn(w*3.1 - vec2(t*1.3, 0.0)) - 0.5) * 0.18, 1.0,
+                                   (vn(w.yx + vec2(-t*0.8, t)) - 0.5) * 0.35 + (vn(w*2.7 + vec2(0.0, t*1.1)) - 0.5) * 0.18));
+          float fres = pow(1.0 - max(dot(wn, V), 0.0), 4.0);
+          vec3 skyRef = mix(vec3(0.035,0.055,0.085), vec3(0.09,0.13,0.18), fres);
+          col = mix(deep, skyRef, 0.35 + 0.5 * fres);
+          float half_ = clamp(dot(wn, normalize(Lk + V)), 0.0, 1.0);
+          col += vec3(0.05,0.08,0.11) * pow(half_, 6.0) * 0.9;
+          col *= 0.9 + 0.2 * vn(vP.xz * 9.0 + vec2(uTime * 0.05, 0.0));
+          float spec = pow(max(dot(reflect(-Lk, wn), V), 0.0), 90.0);
+          col += vec3(0.75,0.82,1.0) * spec * 0.55 * uHi;
           float g = max(iso(vP.x, 1.0), iso(vP.z, 1.0));
-          col += vec3(0.05,0.08,0.11) * g * 0.35;
-          float shore = 1.0 - smoothstep(0.0, 1.0, -vH);
-          col += vec3(0.10,0.16,0.20) * shore * 0.5;
+          col += vec3(0.05,0.08,0.11) * g * 0.25;
+          float shore = 1.0 - smoothstep(0.0, 1.4, -vH);
+          float foam = shore * (0.55 + 0.45 * sin(uTime * 1.4 - (-vH) * 2.2 + vn(vP.xz * 40.0) * 4.0));
+          col += vec3(0.16,0.22,0.26) * shore * 0.45 + vec3(0.35,0.42,0.46) * foam * shore * 0.35;
         } else {
           float e = clamp(vH/650.0, 0.0, 1.0);
-          vec3 base = mix(vec3(0.085,0.095,0.100), vec3(0.20,0.21,0.215), e);
-          col = base * (0.28 + 1.05*sh);
+          float slope = 1.0 - n.y;
+          // Low ground dark olive-grey, high ground cool slate, steep faces lighter rock.
+          vec3 low = vec3(0.090,0.102,0.096), high = vec3(0.205,0.215,0.225), rock = vec3(0.235,0.240,0.250);
+          vec3 base = mix(low, high, smoothstep(0.0, 1.0, e));
+          base = mix(base, rock, smoothstep(0.18, 0.55, slope) * 0.6);
+          float det = (vn(vP.xz * 38.0) - 0.5) * 0.10 + (vn(vP.xz * 170.0) - 0.5) * 0.06 * uHi;
+          base *= 1.0 + det;
+          float ao = clamp(vAO, 0.0, 1.0);
+          col = base * (0.20 + 1.05 * sh + 0.22 * fill) * mix(0.55, 1.18, ao);
+          float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0);
+          col += vec3(0.08,0.11,0.16) * rim * 0.55;
           if (uContours > 0.5) {
-            col += vec3(0.55,0.60,0.65) * iso(vH, 25.0) * 0.045;
-            col += vec3(0.55,0.60,0.65) * iso(vH, 100.0) * 0.11;
+            col += vec3(0.55,0.60,0.65) * iso(vH, 25.0) * 0.040;
+            col += vec3(0.60,0.66,0.72) * iso(vH, 100.0) * 0.10;
           }
           float g = max(iso(vP.x, 1.0), iso(vP.z, 1.0));
-          col += vec3(0.4,0.5,0.6) * g * 0.05;
+          col += vec3(0.4,0.5,0.6) * g * 0.045;
+          // Town lights: warm points scattered around each town, gently flickering.
+          for (int k = 0; k < 6; k++) {
+            vec3 T = uTowns[k];
+            if (T.z <= 0.0) continue;
+            float r = length(vP.xz - T.xy);
+            if (r > T.z) continue;
+            vec2 cell = floor(vP.xz / 0.028), lp = fract(vP.xz / 0.028) - 0.5;
+            float hsv = hsh(cell + float(k));
+            float on = step(0.74 + 0.2 * (r / T.z), hsv);
+            float d = length(lp + (vec2(hsh(cell + 3.1), hsh(cell + 7.7)) - 0.5) * 0.5);
+            float tw = 0.75 + 0.25 * sin(uTime * (1.0 + hsv * 3.0) + hsv * 40.0);
+            col += vec3(1.0,0.72,0.38) * on * smoothstep(0.24, 0.0, d) * tw * (1.0 - 0.7 * r / T.z) * 2.0;
+            col += vec3(1.0,0.6,0.3) * 0.035 * (1.0 - r / T.z);
+          }
         }
         // Coverage (blue) and blind spots (inside watched areas, red hatch)
         if (uCov > 0.5) {
@@ -174,6 +235,10 @@ function buildTerrain() {
           float dash = step(0.45, fract((vP.x*0.7 + vP.z*0.7) * 9.0));
           col = mix(col, vec3(0.45,0.85,1.0), iso(wa, 15.0) * 0.8 * dash);
         }
+        // Atmosphere: distance haze plus mist that settles in low valleys.
+        float fogF = 1.0 - exp(-pow(dist * 0.032, 2.0));
+        float mist = exp(-max(vH, 0.0) / 90.0) * smoothstep(2.0, 14.0, dist) * 0.22;
+        col = mix(col, uFogCol + vec3(0.02,0.03,0.045) * (1.0 - V.y), clamp(fogF + mist, 0.0, 0.85));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -182,7 +247,7 @@ function buildTerrain() {
 
   // Plant buildings, extruded with lit edges
   const BL = [[-4.3, -1.55, 0.06, 0.04, 28], [-4.22, -1.6, 0.014, 0.014, 70], [-4.18, -1.6, 0.014, 0.014, 70], [-4.5, -1.7, 0.08, 0.04, 18], [-4.62, -1.52, 0.03, 0.05, 24], [-4.35, -1.78, 0.1, 0.03, 12], [-4.12, -1.45, 0.022, 0.03, 16], [-4.7, -1.82, 0.05, 0.026, 9], [-8.45, 3.55, 0.12, 0.05, 14], [-8.7, 3.6, 0.08, 0.04, 10]];
-  const bm = new THREE.MeshBasicMaterial({ color: 0x15191e }), em = new THREE.LineBasicMaterial({ color: 0x9fb4c8, transparent: true, opacity: 0.55 });
+  const bm = buildingMaterial(), em = new THREE.LineBasicMaterial({ color: 0xa9bed2, transparent: true, opacity: 0.6 });
   for (const [x, y, w, d, h] of BL) {
     const hh = h / 1000 * EX * 1.6;
     const g = new THREE.BoxGeometry(w, hh, d);
@@ -192,6 +257,187 @@ function buildTerrain() {
   // Map frame
   const edge = [[-SIZE / 2, -SIZE / 2], [SIZE / 2, -SIZE / 2], [SIZE / 2, SIZE / 2], [-SIZE / 2, SIZE / 2], [-SIZE / 2, -SIZE / 2]];
   scene.add(line(edge.map(([x, y]) => new THREE.Vector3(x, 0, -y)), 0x3a4048, 0.8));
+}
+
+// ---------- quality: a first guess from the device, then adapt to real frame times ----------
+function tierGuess() {
+  const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+  const forced = +new URLSearchParams(location.search).get('q'); // ?q=1..3 forces a tier (testing)
+  const tier = forced >= 1 && forced <= 3 ? forced : mobile ? 1 : cores >= 8 && mem >= 8 ? 3 : 2;
+  const dprMax = Math.min(devicePixelRatio || 1, tier === 3 ? 2 : tier === 2 ? 1.5 : 1.5);
+  return { tier, dprMax, dpr: dprMax, gpu: '', forced: forced >= 1 };
+}
+function refineTier() {
+  try {
+    const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+    Q.gpu = gpu;
+    if (Q.forced) return;
+    if (/swiftshader|llvmpipe|software|basic render|mali-4|adreno \(tm\) [34]/i.test(gpu)) { Q.tier = 1; Q.dprMax = Math.min(Q.dprMax, 1); Q.dpr = Q.dprMax; }
+    else if (/intel.*(hd|uhd) graphics [0-9]{3}\b/i.test(gpu) && Q.tier > 2) { Q.tier = 2; Q.dprMax = Math.min(Q.dprMax, 1.5); Q.dpr = Q.dprMax; }
+  } catch { /* keep the guess */ }
+}
+function adapt(dt) {
+  perf.acc += dt; perf.n++; perf.since += dt;
+  if (perf.since < 2) return;
+  const avg = perf.acc / perf.n; perf.fps = 1 / avg;
+  perf.acc = 0; perf.n = 0; perf.since = 0;
+  let next = Q.dpr;
+  if (avg > 1 / 38 && Q.dpr > 0.75) { next = Math.max(0.75, Q.dpr - 0.25); perf.good = 0; }
+  else if (avg < 1 / 56) { if (++perf.good >= 3 && Q.dpr < Q.dprMax) { next = Math.min(Q.dprMax, Q.dpr + 0.25); perf.good = 0; } }
+  else perf.good = 0;
+  if (next !== Q.dpr) { Q.dpr = next; renderer.setPixelRatio(next); resize(); }
+}
+export const quality = () => ({ tier: Q.tier, dpr: Q.dpr, dprMax: Q.dprMax, fps: Math.round(perf.fps), gpu: Q.gpu });
+// While nothing moves, the map redraws at about 20 fps instead of 60.
+export function setBusy(b) { busy = b; }
+
+// Ambient occlusion from the height field: ground lower than its surroundings
+// (valleys, creek beds) gets darker, ridges lighter. Two scales, summed-area table.
+function aoField() {
+  const S = new Float64Array((N + 1) * (N + 1));
+  for (let j = 0; j < N; j++) { let row = 0; for (let i = 0; i < N; i++) { row += Math.max(0, H[j * N + i]); S[(j + 1) * (N + 1) + i + 1] = S[j * (N + 1) + i + 1] + row; } }
+  const mean = (i, j, r) => {
+    const a = Math.max(0, i - r), b = Math.max(0, j - r), c = Math.min(N, i + r + 1), d = Math.min(N, j + r + 1);
+    return (S[d * (N + 1) + c] - S[b * (N + 1) + c] - S[d * (N + 1) + a] + S[b * (N + 1) + a]) / ((c - a) * (d - b));
+  };
+  return (x, y) => {
+    const i = Math.max(0, Math.min(N - 1, Math.round((x / SIZE + 0.5) * (N - 1)))), j = Math.max(0, Math.min(N - 1, Math.round((0.5 - y / SIZE) * (N - 1))));
+    const h = Math.max(0, H[j * N + i]);
+    const v = 0.55 + (h - mean(i, j, 3)) / 28 + (h - mean(i, j, 14)) / 110;
+    return Math.max(0, Math.min(1, v));
+  };
+}
+function towns() {
+  const R = { town: 0.75, hospital: 0.3, plant: 0.45, port: 0.5 };
+  const list = PLACES.filter(p => R[p.kind] && p.kind !== 'plant').slice(0, 6).map(p => new THREE.Vector3(p.p[0], -p.p[1], R[p.kind] * (p.pop ? Math.min(1.4, 0.6 + p.pop / 9000) : 1)));
+  while (list.length < 6) list.push(new THREE.Vector3(0, 0, 0));
+  return list;
+}
+
+// Night sky: a gradient dome with stars and a soft moon glow.
+function buildSky() {
+  const geo = new THREE.SphereGeometry(120, 32, 16);
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; }',
+    fragmentShader: `varying vec3 vD; uniform float uTime;
+      float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
+      void main(){
+        float y = max(vD.y, 0.0);
+        vec3 col = mix(vec3(0.045,0.070,0.105), vec3(0.008,0.011,0.020), pow(y, 0.45));
+        vec3 L = normalize(vec3(-0.55,0.75,-0.35));
+        col += vec3(0.25,0.30,0.40) * pow(max(dot(vD, L), 0.0), 40.0) * 0.5 + vec3(0.6,0.65,0.75) * pow(max(dot(vD, L), 0.0), 900.0);
+        vec3 q = floor(vD * 420.0); float s = h(q);
+        float star = step(0.9965, s) * smoothstep(0.02, 0.25, y) * (0.6 + 0.4 * sin(uTime * (1.0 + s * 4.0) + s * 60.0));
+        col += vec3(0.85,0.9,1.0) * star * 0.8;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  sky = new THREE.Mesh(geo, m);
+  sky.renderOrder = -10;
+  scene.add(sky);
+}
+
+// Buildings: dark glass and concrete, faint window light that fades with height.
+function buildingMaterial() {
+  bmat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: 'varying vec3 vP; varying vec3 vN; void main(){ vP = (modelMatrix * vec4(position,1.0)).xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(vP,1.0); }',
+    fragmentShader: `varying vec3 vP; varying vec3 vN; uniform float uTime;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+      void main(){
+        vec3 L = normalize(vec3(-0.55,0.75,-0.35));
+        float d = 0.35 + 0.65 * max(dot(vN, L), 0.0);
+        vec3 col = vec3(0.075,0.088,0.105) * d;
+        if (abs(vN.y) < 0.5) {
+          vec2 g = vec2((vP.x + vP.z) * 900.0, vP.y * 1400.0);
+          vec2 c = floor(g), f = fract(g);
+          float win = step(0.25, f.x) * step(f.x, 0.75) * step(0.3, f.y) * step(f.y, 0.7) * step(0.55, h(c));
+          col += vec3(1.0,0.78,0.45) * win * 0.55 * (0.85 + 0.15 * sin(uTime + h(c) * 30.0));
+        } else col += vec3(0.04,0.05,0.06);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  return bmat;
+}
+
+// Soft glowing points (a cheap bloom): red aviation beacons on towers, relays
+// and the plant stacks, blinking out of phase.
+const spriteVS = 'attribute float aS; attribute float aPh; attribute vec3 aC; varying float vPh; varying vec3 vC; uniform float uPx; void main(){ vPh = aPh; vC = aC; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = aS * uPx / -mv.z; gl_Position = projectionMatrix * mv; }';
+function buildBeacons() {
+  const pts = [];
+  for (const d of DEVICES) if (d.kind === 'tower' || d.kind === 'relay' || d.kind === 'radar') pts.push([d.p[0], d.p[1], (d.agl || 20) + 8, d.kind === 'tower' ? 1 : 0.6]);
+  pts.push([-4.22, -1.6, 70 * 1.6 + 6, 1], [-4.18, -1.6, 70 * 1.6 + 6, 1]);
+  const n = pts.length, pos = new Float32Array(n * 3), aS = new Float32Array(n), aPh = new Float32Array(n), aC = new Float32Array(n * 3);
+  pts.forEach(([x, y, agl, s], i) => { pos.set([x, Y(x, y, agl), -y], i * 3); aS[i] = 90 * s; aPh[i] = (i * 0.37) % 1; aC.set([1, 0.16, 0.12], i * 3); });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
+  geo.setAttribute('aPh', new THREE.BufferAttribute(aPh, 1)); geo.setAttribute('aC', new THREE.BufferAttribute(aC, 3));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uPx: { value: 1 } },
+    vertexShader: spriteVS,
+    fragmentShader: 'varying float vPh; varying vec3 vC; uniform float uTime; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float on = 0.25 + 0.75 * step(0.55, fract(uTime * 0.7 + vPh)); float a = (exp(-r * r * 9.0) * 0.9 + exp(-r * 2.6) * 0.25) * on; gl_FragColor = vec4(vC * a, a); }',
+  });
+  beacons = new THREE.Points(geo, m); beacons.frustumCulled = false; beacons.renderOrder = 6;
+  scene.add(beacons);
+}
+
+// Embers and heat glow over the live fire front, sampled from the arrival map.
+const EMB = 360;
+let front = [], frontAt = -99, emb = [];
+function buildEmbers() {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(EMB * 3), 3));
+  geo.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(EMB), 1));
+  geo.setAttribute('aPh', new THREE.BufferAttribute(new Float32Array(EMB), 1));
+  geo.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(EMB * 3), 3));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uPx: { value: 1 } },
+    vertexShader: spriteVS,
+    fragmentShader: 'varying float vPh; varying vec3 vC; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = exp(-r * r * 5.0) * vPh; gl_FragColor = vec4(vC * a, a); }',
+  });
+  embers = new THREE.Points(geo, m); embers.frustumCulled = false; embers.renderOrder = 7; embers.visible = false;
+  scene.add(embers);
+  for (let i = 0; i < EMB; i++) emb.push({ life: 0, max: 1, x: 0, y: 0, h: 0, glow: i < 40 });
+}
+function stepEmbers(dt) {
+  const fm = mat.uniforms.uFire.value;
+  if (!embers) return;
+  if (fm < 0) { embers.visible = false; return; }
+  embers.visible = true;
+  if (Math.abs(fm - frontAt) > 0.5) {
+    frontAt = fm; front = [];
+    const step = Q.tier >= 2 ? 1 : 2;
+    for (let j = 1; j < G - 1; j += step) for (let i = 1; i < G - 1; i += step) {
+      const a = ovData[(j * G + i) * 4];
+      if (a < 255 && a <= fm && a > fm - 4) front.push(i, j);
+    }
+  }
+  const g = embers.geometry, P = g.attributes.position.array, S = g.attributes.aS.array, A = g.attributes.aPh.array, C = g.attributes.aC.array;
+  const to = (WIND.from + 180) * Math.PI / 180, wx = Math.sin(to) * 0.05, wy = Math.cos(to) * 0.05;
+  const cell = SIZE / G, nF = front.length / 2;
+  for (let k = 0; k < EMB; k++) {
+    const e = emb[k];
+    e.life += dt;
+    if (e.life >= e.max) {
+      if (!nF) { A[k] = 0; continue; }
+      const q = Math.floor(Math.random() * nF);
+      e.x = (front[q * 2] + Math.random()) * cell - SIZE / 2; e.y = SIZE / 2 - (front[q * 2 + 1] + Math.random()) * cell;
+      e.life = 0; e.max = e.glow ? 0.9 + Math.random() * 0.8 : 1.2 + Math.random() * 2.2; e.h = 0;
+    }
+    const u = e.life / e.max;
+    if (!e.glow) { e.h += dt * (45 + 25 * Math.sin(k)); e.x += wx * dt; e.y += wy * dt; }
+    P[k * 3] = e.x; P[k * 3 + 1] = Y(e.x, e.y, e.glow ? 25 : e.h); P[k * 3 + 2] = -e.y;
+    S[k] = e.glow ? 520 : 26 + 20 * (1 - u);
+    A[k] = e.glow ? Math.sin(u * Math.PI) * 0.22 : Math.sin(u * Math.PI) * 0.9;
+    if (e.glow) C.set([1, 0.38, 0.08], k * 3); else C.set([1, 0.55 + 0.35 * (1 - u), 0.18 * (1 - u)], k * 3);
+  }
+  g.attributes.position.needsUpdate = true; g.attributes.aS.needsUpdate = true; g.attributes.aPh.needsUpdate = true; g.attributes.aC.needsUpdate = true;
 }
 
 export function setOverlay(fn) {
@@ -386,10 +632,20 @@ export function render(time) {
     controls.target.lerpVectors(fly.a.t, fly.b.t, k);
     if (fly.t >= 1) fly = null;
   }
-  controls.update();
-  mat.uniforms.uTime.value = time / 1000;
+  moving = controls.update() || !!fly;
+  // Idle: nothing playing, camera still. Redraw at ~20 fps to save battery.
+  if (!busy && !moving && time - lastDraw < 50) return;
+  const ddt = Math.min(0.25, (time - lastDraw) / 1000); lastDraw = time;
+  adapt(ddt);
+  const ts = time / 1000;
+  mat.uniforms.uTime.value = ts;
+  if (sky) { sky.material.uniforms.uTime.value = ts; sky.position.copy(camera.position); }
+  if (bmat) bmat.uniforms.uTime.value = ts;
+  const px = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)) / 1000;
+  if (beacons) { beacons.material.uniforms.uTime.value = ts; beacons.material.uniforms.uPx.value = px; }
+  if (embers) { embers.material.uniforms.uPx.value = px; stepEmbers(ddt); }
   if (wind) wind.camd = camera.position.distanceTo(controls.target);
-  stepWind(dt);
+  stepWind(ddt);
   renderer.render(scene, camera);
   layoutMarks();
 }

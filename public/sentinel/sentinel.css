@@ -402,3 +402,45 @@ details.tech b{color:var(--ink)}
   .layers{right:8px;left:8px}
   .props{left:8px;right:8px;width:auto;transform:none;top:60px;bottom:auto}
 }
+
+/* v4: bigger, calmer guide text */
+.guide{width:360px}
+.guide .gh b{font-size:15px}
+.guide .gh span{font-size:12.5px}
+.guide .gl{font-size:11px;margin-bottom:8px}
+.guide .gintro p{font-size:15px;line-height:1.5;color:var(--ink)}
+.guide .chap h3{font-size:19px;letter-spacing:-.015em;margin:4px 0 6px}
+.guide .chap p{font-size:16px;line-height:1.5}
+.guide .chap .ch-look{font-size:13.5px;margin-top:10px}
+.guide .chap .ch-n,.guide .chap .ch-t{font-size:12px}
+.guide .ghint{font-size:14.5px}
+#gclick h4{font-size:17px}
+#gclick h4 small{font-size:12px}
+#gclick>p{font-size:15.5px;line-height:1.5}
+#gclick p.gq{margin-top:8px;font-size:14px;line-height:1.5;color:var(--ink2)}
+.layers{right:384px}
+@media (max-width:820px){
+  .guide .chap h3{font-size:16px}.guide .chap p{font-size:14.5px}.guide .gintro{display:none}
+  #gclick>p{font-size:14px}
+}
+/* v4: intro strongly recommends the guided night */
+.intro .ctas{flex-direction:column;align-items:stretch;gap:10px}
+.intro #go{position:relative;padding:16px 20px;font-size:16.5px;font-weight:600;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 12px 40px -10px rgba(120,160,255,.55);animation:gopulse 2.4s ease-in-out infinite}
+.intro #go .rec{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;padding:3px 8px;border-radius:20px;background:rgba(0,0,0,.12)}
+.intro #go small{display:block;font-weight:400;font-size:12px;opacity:.7;color:inherit}
+.intro #explore{background:none;border:0;color:var(--mute);font-size:12.5px;padding:4px;text-decoration:underline;text-underline-offset:3px}
+.intro #explore:hover{color:var(--ink)}
+@keyframes gopulse{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.25),0 12px 40px -10px rgba(120,160,255,.45)}50%{box-shadow:0 0 0 4px rgba(255,255,255,.12),0 12px 50px -8px rgba(120,160,255,.75)}}
+@media (prefers-reduced-motion:reduce){.intro #go{animation:none}}
+.intro li a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line2)}
+a.ghost{text-decoration:none;display:inline-flex;align-items:center}
+@media (max-width:820px){a.hib{display:none}}
+
+/* v4: markers with a little life */
+.mk.hostile>.g::before{content:"";position:absolute;inset:-7px;border:1.5px solid rgba(255,90,78,.7);animation:mkp 1.8s ease-out infinite}
+.mk.friend>.g{box-shadow:0 0 12px rgba(124,196,255,.45)}
+.mk.friend.team.fire>.g{box-shadow:0 0 12px rgba(255,156,91,.5)}
+.mk.pilot>.g{animation:mkspin 6s linear infinite}
+@keyframes mkp{0%{opacity:.9;transform:scale(.7)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes mkspin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mk.hostile>.g::before,.mk.pilot>.g{animation:none}}

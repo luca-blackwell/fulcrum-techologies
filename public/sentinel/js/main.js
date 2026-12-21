@@ -642,6 +642,7 @@ function loop(now) {
   }
   const f = frame();
   mapUpdate(f);
+  M.setBusy(S.playing || dirty || !!S.hold);
   M.render(now);
   stepChapter();
   if (!S.ens && S.ensProg == null && S.t >= 90) startEnsemble();

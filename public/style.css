@@ -150,8 +150,8 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 /* contact box */
 .cgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(28px,5vw,64px);align-items:start;text-align:left}
 .cgrid h2{font-size:clamp(32px,4vw,50px)}
-.next{list-style:none;counter-reset:n;margin:28px 0 0;padding:0;display:grid;gap:16px}
-.next li{counter-increment:n;position:relative;padding-left:44px;font-size:15.5px;color:#444;line-height:1.5}
+.next{list-style:none;counter-reset:n;margin:24px 0 0;padding:0;display:grid;gap:12px}
+.next li{counter-increment:n;position:relative;padding-left:44px;font-size:15.5px;color:#444;line-height:28px}
 .next li::before{content:counter(n);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:#000;color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
 .next b{display:block;color:var(--ink);font-weight:600}
 .alt{margin-top:26px;font-size:14px;color:var(--mute)}
