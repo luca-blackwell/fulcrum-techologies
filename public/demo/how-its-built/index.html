@@ -8,9 +8,8 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="canonical" href="https://www.fulcrum.contact/demo/how-its-built/">
 <meta name="theme-color" content="#f3f3f3">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/style.css">
 <style>
   .doc{padding:150px 0 90px}
@@ -144,6 +143,14 @@
     </section>
 
     <section>
+      <span class="kicker">Security</span>
+      <h2>Safe enough to hand to strangers.</h2>
+      <p>Anyone on the internet can open this demo and type anything into it, so it's built the way a client system would be. Every change, whether it comes from your own screen, another tab or someone else's phone, goes through the same set of rules before it's stored or shown. A change has to be small, plain data from a known kind of user. Anything that tries to sneak in a script, a link to somewhere else or a way to rewrite the app's internals is turned away. The server runs the exact same rules, so skipping the app and talking to the server directly doesn't help.</p>
+      <p>The page itself only runs code from this site. The browser is told so by a strict security policy, there are no trackers, no third-party scripts and no cookies, and fonts are served from here too. Each change is sealed with a fingerprint of everything before it, so history can't be quietly edited. Live sessions use long random links, only accept connections from this site, limit how fast any one visitor can send, cap how much a session can hold and delete themselves after a day. The contact form's keys live in Cloudflare, never in the code.</p>
+      <p>You don't have to take that on trust. Open Under the hood in the demo, go to Security, and try to break it.</p>
+    </section>
+
+    <section>
       <span class="kicker">One platform</span>
       <h2>Same code, different business.</h2>
       <p>The switch at the top left of the demo turns the company into a facilities maintenance firm, a freight company or a home services business. Services, checklists, wording, customers and the story all change. The code that runs the platform doesn't. Everything that differs lives in one settings file.</p>
@@ -161,6 +168,7 @@
           <li>Offline queue and conflict handling</li>
           <li>Invoice PDFs and CSV exports, made on your device</li>
           <li>Roles, audit log and undo</li>
+          <li>Security rules, rate limits and the tamper check</li>
           <li>Quotes, signatures, stock, timesheets and job costing</li>
         </ul></div>
         <div class="fact"><b>Simulated, and labelled</b><ul>

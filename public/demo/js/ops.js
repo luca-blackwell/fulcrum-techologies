@@ -3,6 +3,7 @@
 // live map. They share the office shell from office.js through `X`.
 
 import { db, TODAY, DAY, IND, SERVICES, CATALOG, LABOR_RATE, quoteLines, linesTotal, svcByName, createRec, updateRec, nextId, createJob, logSync, fmtMoney, fmtDate, fmtTime, ago, esc, customer, person, site, rec } from './data.js';
+import { safeImg } from './guard.js';
 import { jobCost, marginBy, timesheet, techs, weekStart, weekKey, cashForecast, OPENING_CASH, part, spot, whereIs, YARD, BURDEN } from './biz.js';
 import { ic, avatar, toast, openOverlay, closeOverlay } from './ui.js';
 import { downloadBlob } from './pdf.js';
@@ -63,7 +64,7 @@ export function openQuote(id) {
     <table class="qt"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody id="ql">${lines.map((l, i) => `<tr><td>${edit ? `<input data-i="${i}" data-k="d" value="${esc(l.d)}">` : esc(l.d)}</td><td>${edit ? `<input data-i="${i}" data-k="q" type="number" step="0.5" min="0" value="${l.q}">` : l.q}</td><td>${edit ? `<input data-i="${i}" data-k="p" type="number" min="0" value="${l.p}">` : fmtMoney(l.p)}</td><td class="num">${fmtMoney(l.q * l.p)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="3">Total${edit ? ` <button type="button" class="lnk" id="al">+ Add line</button>` : ''}</td><td class="num" id="qtot">${fmtMoney(linesTotal(lines))}</td></tr></tfoot></table>
     ${edit ? `<p class="muted" style="margin:0;font-size:12px">Prefilled from the price list: labor at ${fmtMoney(LABOR_RATE)}/h and parts at cost plus 60%. Change anything.</p>` : ''}
-    ${q.status === 'accepted' ? `<div class="note">${ic('check')} Signed by ${esc(q.signedBy || c.contact)}${q.acceptedAt ? ' ' + ago(q.acceptedAt) : ''}${q.signature ? `<br><img src="${q.signature}" alt="Signature" style="max-height:44px">` : ''}${q.jobId ? `<br>Became job <a href="#" id="qj">${q.jobId}</a>` : ''}</div>` : ''}
+    ${q.status === 'accepted' ? `<div class="note">${ic('check')} Signed by ${esc(q.signedBy || c.contact)}${q.acceptedAt ? ' ' + ago(q.acceptedAt) : ''}${q.signature ? `<br><img src="${safeImg(q.signature)}" alt="Signature" style="max-height:44px">` : ''}${q.jobId ? `<br>Became job <a href="#" id="qj">${q.jobId}</a>` : ''}</div>` : ''}
     ${q.status === 'sent' ? `<p class="muted" style="margin:0">Sent ${ago(q.sentAt)}. ${esc(c.contact.split(' ')[0])} can read and sign it in the client portal.</p>` : ''}
     <div class="acts"><button type="button" class="btn" id="cx">Close</button>${edit ? `<button type="button" class="btn" id="qs">Save draft</button><button class="btn pri">Send to ${esc(c.contact.split(' ')[0])}</button>` : ''}</div></form>`);
   const f = o.querySelector('#qf');

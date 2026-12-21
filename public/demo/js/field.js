@@ -1,4 +1,5 @@
 import { db, TODAY, DAY, IND, CATALOG, defaultParts, STATUS_LABEL, updateJob, on, fmtTime, esc, customer, site, sameDay, person } from './data.js';
+import { safeImg } from './guard.js';
 import { ic, toast } from './ui.js';
 import { trace } from './trace.js';
 import * as live from './live.js';
@@ -104,12 +105,12 @@ function detail(j) {
       <div class="mcard"><h4>Checklist</h4>${d.checks.map((c, i) => `<label class="chk"><input type="checkbox" data-c="${i}" ${c.done ? 'checked' : ''}>${esc(c.t)}</label>`).join('')}</div>
       <div class="mcard"><h4>${IND.key === 'logistics' ? 'Supplies used' : 'Parts used'}</h4>${d.parts.map((p, i) => { const c = CATALOG.find((x) => x.sku === p.sku); return `<div class="prt"><span>${esc(c.name)}<small>${db.stock[p.sku] ?? 0} in stock</small></span><button class="step" data-pm="${i}" aria-label="One less">−</button><b>${p.qty}</b><button class="step" data-pp="${i}" aria-label="One more">+</button></div>`; }).join('') || '<p>None yet.</p>'}
         <select class="addp" id="addp"><option value="">+ Add a part from the van</option>${CATALOG.filter((c) => !d.parts.some((p) => p.sku === c.sku)).map((c) => `<option value="${c.sku}">${esc(c.name)}</option>`).join('')}</select></div>
-      <div class="mcard"><div class="r"><h4>Photos</h4><span class="sp"></span><button class="btn sm" id="ph">${ic('cam')}Take photo</button><input type="file" accept="image/*" capture="environment" id="file" hidden></div>${d.photos.length ? `<div class="photos">${d.photos.map((p) => `<img src="${p}" alt="Site photo">`).join('')}</div>` : '<p>At least one photo is needed.</p>'}</div>
+      <div class="mcard"><div class="r"><h4>Photos</h4><span class="sp"></span><button class="btn sm" id="ph">${ic('cam')}Take photo</button><input type="file" accept="image/*" capture="environment" id="file" hidden></div>${d.photos.length ? `<div class="photos">${d.photos.map((p) => `<img src="${safeImg(p)}" alt="Site photo">`).join('')}</div>` : '<p>At least one photo is needed.</p>'}</div>
       <div class="mcard"><h4>Note for the office</h4><textarea class="note" id="nt" rows="2" placeholder="Anything the office should know…">${esc(d.note)}</textarea></div>
       <div class="mcard"><div class="r"><h4>Customer signature</h4><span class="sp"></span><button class="btn sm" id="clr">Clear</button></div><canvas class="pad" id="pad" width="560" height="240"></canvas></div>
       <button class="mbtn" id="done" ${ready ? '' : 'disabled'}>Complete job</button>
       ${ready ? '' : '<p class="muted" style="font-size:11.5px;text-align:center">Tick every step, add a photo and get a signature to finish</p>'}` : ''}
-    ${finished ? `<div class="mcard"><h4>${ic('check')} Job completed</h4>${j.photos.length ? `<div class="photos">${j.photos.map((p) => `<img src="${p}" alt="">`).join('')}</div>` : ''}${j.signature ? `<img src="${j.signature}" alt="Signature" style="max-height:50px">` : ''}</div>` : ''}
+    ${finished ? `<div class="mcard"><h4>${ic('check')} Job completed</h4>${j.photos.length ? `<div class="photos">${j.photos.map((p) => `<img src="${safeImg(p)}" alt="">`).join('')}</div>` : ''}${j.signature ? `<img src="${safeImg(j.signature)}" alt="Signature" style="max-height:50px">` : ''}</div>` : ''}
   </div>`;
 }
 

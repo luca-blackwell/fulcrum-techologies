@@ -5,6 +5,7 @@
 
 import { INDUSTRIES } from './industries.js';
 import { trace } from './trace.js';
+import { check } from './guard.js';
 import * as live from './live.js';
 
 // Set by boot.js before this module loads: which business to show, the moment
@@ -187,7 +188,10 @@ export const rec = (coll, id) => db[coll].find((x) => x.id === id);
 
 function index() { db.byId = new Map(db.jobs.map((j) => [j.id, j])); db.staffById = new Map(db.staff.map((s) => [s.id, s])); db.custById = new Map(db.customers.map((c) => [c.id, c])); }
 
+export const refused = [];
 function applyEvent(e) {
+  const why = check(e);
+  if (why) { refused.push({ why, type: e?.type, at: new Date() }); trace('security', `Refused a change (${why}). It was not stored or shown.`); return false; }
   if (e.id) { if (db.ids.has(e.id)) return false; db.ids.add(e.id); }
   if (e.type === 'job.create') { if (db.byId.has(e.job.id)) return false; db.jobs.push({ ...e.job }); db.byId.set(e.job.id, db.jobs[db.jobs.length - 1]); }
   else if (e.type === 'job.update') {
@@ -211,6 +215,7 @@ function applyEvent(e) {
 }
 
 export function load() {
+  const tBoot = performance.now();
   const seed = buildSeed();
   Object.assign(db, seed, { events: [], sync: [], log: [], ids: new Set() });
   db.stock = { ...seed.stock };
@@ -222,7 +227,7 @@ export function load() {
   let fromServer = 0;
   live.initialEvents().forEach((e) => { if (applyEvent(e)) fromServer++; });
   if (fromServer) persist();
-  trace('boot', `Built ${IND.company} from the seed: ${db.jobs.length.toLocaleString('en-US')} jobs, ${db.customers.length} ${IND.customersLabel.toLowerCase()}, ${db.staff.length} people. Replayed ${db.log.length} change${db.log.length === 1 ? '' : 's'} on top${live.room() ? `, ${fromServer} of them from the live session` : ''}.`);
+  trace('boot', `Built ${IND.company} from the seed: ${db.jobs.length.toLocaleString('en-US')} jobs, ${db.customers.length} ${IND.customersLabel.toLowerCase()}, ${db.staff.length} people. Replayed ${db.log.length} change${db.log.length === 1 ? '' : 's'} on top${live.room() ? `, ${fromServer} of them from the live session` : ''}.`, { ms: performance.now() - tBoot, boot: true });
   live.setReceiver(receive);
 }
 
@@ -234,6 +239,9 @@ function seedSyncLog() {
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(db.log)); } catch { /* storage full: keep in memory */ }
 }
+// Runs a change through the same door as one arriving from another device.
+// "Try an attack" uses it to show that forged changes are turned away.
+export const tryChange = (e) => applyEvent(e);
 export const ownEvents = () => db.log.slice();
 
 let seq = 0;

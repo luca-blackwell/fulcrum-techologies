@@ -5,12 +5,12 @@
 // reconnect, so a dropped connection never loses work.
 import { trace } from './trace.js';
 
-const L = { room: null, ws: null, state: 'off', devices: { phone: 0, desktop: 0 }, latency: null, meta: null, initial: [], pending: [], receiver: null, retry: 0, timer: null, closing: false, kind: 'desktop' };
+const L = { head: null, acked: 0, refused: 0, room: null, ws: null, state: 'off', devices: { phone: 0, desktop: 0 }, latency: null, meta: null, initial: [], pending: [], receiver: null, retry: 0, timer: null, closing: false, kind: 'desktop' };
 const subs = new Set();
 const PKEY = () => 'corva-pending-' + L.room;
 
 export const room = () => L.room;
-export const status = () => ({ state: L.state, devices: { ...L.devices }, latency: L.latency, room: L.room, pending: L.pending.length });
+export const status = () => ({ head: L.head, acked: L.acked, refused: L.refused, state: L.state, devices: { ...L.devices }, latency: L.latency, room: L.room, pending: L.pending.length });
 export const onStatus = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 export const initialEvents = () => L.initial;
 export const meta = () => L.meta;
@@ -18,7 +18,14 @@ export function setReceiver(fn) { L.receiver = fn; }
 const notify = () => subs.forEach((fn) => fn(status()));
 const setState = (s) => { if (L.state !== s) { L.state = s; notify(); } };
 
-export const newRoomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+// 12 characters from a 31-letter alphabet: about 59 bits, picked without bias
+// (bytes that would favour some letters are thrown away and drawn again).
+const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
+export function newRoomId() {
+  let id = '';
+  while (id.length < 12) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 248 && id.length < 12) id += ALPHA[b % 31];
+  return id;
+}
 const url = (id) => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room/${id}`;
 
 // Join (or create, with init) a session. Resolves once the server has sent the
@@ -46,7 +53,7 @@ function open(init, first) {
   ws.onmessage = (m) => {
     let msg; try { msg = JSON.parse(m.data); } catch { return; }
     if (msg.type === 'welcome') {
-      L.meta = msg.meta; L.devices = msg.devices || L.devices; L.retry = 0;
+      L.meta = msg.meta; L.head = msg.head || null; L.devices = msg.devices || L.devices; L.retry = 0;
       if (!L.receiver) L.initial = msg.events || [];
       else (msg.events || []).forEach((e) => L.receiver(e, 'net'));
       trace('net', `Session has ${(msg.events || []).length} change${msg.events?.length === 1 ? '' : 's'}. ${L.pending.length ? `Re-sending ${L.pending.length} that the server hasn't confirmed yet.` : 'Nothing waiting to send.'}`);
@@ -58,7 +65,8 @@ function open(init, first) {
       L.receiver?.(msg.e, 'net');
     } else if (msg.type === 'ack') {
       L.pending = L.pending.filter((e) => e.id !== msg.id); savePending();
-      trace('ack', `Server confirmed ${msg.id} as change #${msg.seq} in the session`);
+      if (msg.h) L.head = msg.h; L.acked++;
+      trace('ack', `Server checked and stored ${msg.id} as change #${msg.seq}${msg.h ? ` · chain hash ${msg.h.slice(0, 12)}…` : ''}`, { h: msg.h, seq: msg.seq });
       notify();
     } else if (msg.type === 'presence') {
       const before = L.devices.phone;
@@ -74,6 +82,8 @@ function open(init, first) {
       L.closing = true; ws.close();
       setState('ended');
     } else if (msg.type === 'error') {
+      if (msg.code === 'bad-event' && msg.id) { L.pending = L.pending.filter((e) => e.id !== msg.id); savePending(); L.refused++; trace('security', `Server refused ${msg.id}: ${msg.message}`); notify(); return; }
+      if (msg.code === 'rate') { trace('security', `Server rate limit: ${msg.message} It will be sent again on the next reconnect.`); return; }
       trace('net', `Server said: ${msg.message}`);
       if (msg.code === 'no-room') { L.closing = true; ws.close(); setState('ended'); first?.(false, new Error('no-room')); first = null; }
     }
@@ -108,6 +118,10 @@ export function send(e) {
   } else trace('outbox', `No connection: ${e.id} kept on this device and will be sent on reconnect`);
   notify();
 }
+
+// Sends a message the way an attacker would, straight down the socket with no
+// app in between, to show the server refuse it. Used by "Try an attack".
+export function sendRaw(obj) { if (L.ws?.readyState === 1 && L.state === 'live') { L.ws.send(JSON.stringify(obj)); return true; } return false; }
 
 export function resetRoom() { if (L.ws?.readyState === 1) L.ws.send(JSON.stringify({ type: 'reset' })); else location.reload(); }
 export function leave({ end = false } = {}) {

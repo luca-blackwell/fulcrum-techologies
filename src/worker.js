@@ -2,26 +2,48 @@
 //
 // /api/room/:id is a WebSocket. Each id is a Durable Object that holds one live
 // session: the company's settings and the ordered list of changes made in it.
-// Devices send changes, the session stores them in order, confirms them to the
-// sender and passes them on to every other device. Sessions delete themselves
-// after 24 hours.
+// Devices send changes, the session checks them, stores them in order, confirms
+// them to the sender and passes them on to every other device. Sessions delete
+// themselves after 24 hours.
+//
+// Security, in short:
+// - Every change is checked against the same rules the browser uses (guard.js)
+//   before it is stored. Anything that isn't plain, small data is refused.
+// - Each stored change carries a SHA-256 hash of itself and the change before
+//   it, so the order and content of a session can't be quietly rewritten.
+// - Rate limits per visitor (Limiter) and per connection, plus a size cap per
+//   session, so one visitor can't flood the server or fill its storage.
+// - Only pages on fulcrum.contact can open a session. Nothing here uses
+//   cookies or accounts, so there is no login to steal.
+// - The contact form's API key lives in Cloudflare, never in this repository.
 import { DurableObject } from 'cloudflare:workers';
+import { check } from '../public/demo/js/guard.js';
 
 const ROOM = /^\/api\/room\/([a-z0-9]{8,24})$/;
-const ALLOWED_ORIGINS = /^https:\/\/(www\.)?fulcrum\.contact$|^https:\/\/[a-z0-9-]+\.lucablackwell\.workers\.dev$|^https:\/\/[a-z0-9-]+-fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const PROD_ORIGINS = /^https:\/\/(www\.)?fulcrum\.contact$|^https:\/\/[a-z0-9-]+-fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$|^https:\/\/fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$/;
+const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const isLocal = (url) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+const originOk = (req, url) => {
+  const o = req.headers.get('Origin') || '';
+  return PROD_ORIGINS.test(o) || (isLocal(url) && LOCAL.test(o));
+};
+const API_HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
+const text = (body, status) => new Response(body, { status, headers: API_HEADERS });
+const ip = (req) => req.headers.get('CF-Connecting-IP') || 'local';
+const limit = (env, req, bucket, max, windowSec) => env.LIMITER.get(env.LIMITER.idFromName(ip(req))).hit(bucket, max, windowSec);
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const m = url.pathname.match(ROOM);
     if (m) {
-      if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
-      const origin = req.headers.get('Origin') || '';
-      if (origin && !ALLOWED_ORIGINS.test(origin)) return new Response('Forbidden', { status: 403 });
+      if (req.headers.get('Upgrade') !== 'websocket') return text('Expected a WebSocket', 426);
+      if (!originOk(req, url)) return text('Forbidden', 403);
+      if (!(await limit(env, req, 'connect', 60, 600))) return text('Too many connections, try again in a few minutes', 429);
       return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
     }
     if (url.pathname === '/api/contact') return contact(req, env);
-    if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
+    if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },
 };
@@ -30,15 +52,18 @@ export default {
 // and the destination address are Worker secrets (RESEND_API_KEY, CONTACT_TO),
 // so neither is in this public repository.
 async function contact(req, env) {
-  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...API_HEADERS, 'content-type': 'application/json' } });
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
-  const origin = req.headers.get('Origin') || '';
-  if (origin && !ALLOWED_ORIGINS.test(origin)) return json({ ok: false, error: 'origin' }, 403);
+  if (!originOk(req, new URL(req.url))) return json({ ok: false, error: 'origin' }, 403);
+  if (!(req.headers.get('content-type') || '').startsWith('application/json')) return json({ ok: false, error: 'bad' }, 415);
+  const raw = await req.text();
+  if (raw.length > 20000) return json({ ok: false, error: 'too-big' }, 413);
   if (!env.RESEND_API_KEY || !env.CONTACT_TO) return json({ ok: false, error: 'not-configured' }, 503);
-  let d; try { d = await req.json(); } catch { return json({ ok: false, error: 'bad' }, 400); }
+  let d; try { d = JSON.parse(raw); } catch { return json({ ok: false, error: 'bad' }, 400); }
   const f = (k, n) => String(d?.[k] ?? '').trim().slice(0, n);
   const name = f('name', 120), company = f('company', 160), email = f('email', 200), problem = f('problem', 5000), tools = f('tools', 500);
   if (f('website', 200)) return json({ ok: true }); // honeypot: bots fill it, people never see it
+  if (!(await limit(env, req, 'contact', 5, 3600))) return json({ ok: false, error: 'rate' }, 429);
   if (!name || !company || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || problem.length < 10) return json({ ok: false, error: 'invalid' }, 400);
   const esc = (x) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const text = `${name} from ${company} (${email})\n\nWhat's not working today:\n${problem}\n\n${tools ? 'What they use now: ' + tools + '\n\n' : ''}Reply to this email to answer them directly.`;
@@ -46,23 +71,31 @@ async function contact(req, env) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.CONTACT_FROM || 'Fulcrum website <onboarding@resend.dev>', to: [env.CONTACT_TO], reply_to: email, subject: `${company}: ${problem.split(/[.\n]/)[0].slice(0, 70)}`, text, html }),
+    body: JSON.stringify({ from: env.CONTACT_FROM || 'Fulcrum website <onboarding@resend.dev>', to: [env.CONTACT_TO], reply_to: email, subject: `${company}: ${problem.split(/[.\n]/)[0].slice(0, 70)}`.replace(/[\r\n\t]+/g, ' '), text, html }),
   });
   if (!r.ok) { console.log('resend failed', r.status, await r.text()); return json({ ok: false, error: 'send' }, 502); }
   return json({ ok: true });
 }
 
 const MAX_EVENTS = 3000;
-const MAX_MSG = 600 * 1024;
+const MAX_MSG = 1000 * 1024;      // one message (a new session sends its history in one go)
+const MAX_ROOM_BYTES = 8 * 1024 * 1024;
+const BURST = { n: 40, ms: 10000 }; // changes per connection
 const TTL = 24 * 3600 * 1000;
-const TYPES = new Set(['job.update', 'job.create', 'sync.log', 'rec.create', 'rec.update']);
 const INDUSTRIES = new Set(['facilities', 'logistics', 'home']);
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const GENESIS = '0'.repeat(64);
 
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS ev (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, body TEXT NOT NULL)');
+    const cols = [...this.sql.exec('PRAGMA table_info(ev)')].map((c) => c.name);
+    if (!cols.includes('h')) this.sql.exec("ALTER TABLE ev ADD COLUMN h TEXT NOT NULL DEFAULT ''");
+    this.q = Promise.resolve();
+    this.rate = new Map();
   }
 
   async fetch(req) {
@@ -72,12 +105,16 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
-  async webSocketMessage(ws, raw) {
+  // One message at a time, so the hash chain is built in a single order.
+  webSocketMessage(ws, raw) { return (this.q = this.q.then(() => this.handle(ws, raw)).catch(() => {})); }
+
+  async handle(ws, raw) {
     if (typeof raw !== 'string' || raw.length > MAX_MSG) return this.err(ws, 'too-big', 'Message too large');
     let msg; try { msg = JSON.parse(raw); } catch { return this.err(ws, 'bad', 'Not JSON'); }
+    if (!msg || typeof msg !== 'object') return this.err(ws, 'bad', 'Not a message');
     const att = ws.deserializeAttachment() || {};
 
-    if (msg.type === 'ping') return ws.send(JSON.stringify({ type: 'pong', t: msg.t }));
+    if (msg.type === 'ping') return ws.send(JSON.stringify({ type: 'pong', t: Number(msg.t) || 0 }));
 
     if (msg.type === 'hello') {
       let meta = await this.ctx.storage.get('meta');
@@ -86,37 +123,48 @@ export class Room extends DurableObject {
         meta = { industry: INDUSTRIES.has(im.industry) ? im.industry : 'facilities', now: Number(im.now) || Date.now(), created: Date.now() };
         await this.ctx.storage.put('meta', meta);
         await this.ctx.storage.setAlarm(Date.now() + TTL);
-        for (const e of (msg.init.events || []).slice(0, MAX_EVENTS)) this.store(e);
+        const init = Array.isArray(msg.init.events) ? msg.init.events.slice(0, MAX_EVENTS) : [];
+        for (const e of init) await this.store(e);
       }
       if (!meta) return this.err(ws, 'no-room', 'This session does not exist or has ended');
       ws.serializeAttachment({ kind: msg.kind === 'phone' ? 'phone' : 'desktop', hello: true });
-      const events = [...this.sql.exec('SELECT body FROM ev ORDER BY seq')].map((r) => JSON.parse(r.body));
-      ws.send(JSON.stringify({ type: 'welcome', meta, events, devices: this.devices() }));
+      const rows = [...this.sql.exec('SELECT body, h FROM ev ORDER BY seq')];
+      ws.send(JSON.stringify({ type: 'welcome', meta, events: rows.map((r) => JSON.parse(r.body)), head: rows.at(-1)?.h || GENESIS, devices: this.devices() }));
       return this.presence();
     }
 
     if (!att.hello) return this.err(ws, 'hello', 'Say hello first');
 
     if (msg.type === 'event') {
-      const seq = this.store(msg.e);
-      if (seq === null) return this.err(ws, 'bad-event', 'Event rejected');
-      ws.send(JSON.stringify({ type: 'ack', id: msg.e.id, seq }));
-      if (seq > 0) this.broadcast({ type: 'event', e: msg.e }, ws);
+      const now = Date.now();
+      const r = (this.rate.get(ws) || []).filter((t) => now - t < BURST.ms);
+      if (r.length >= BURST.n) return this.err(ws, 'rate', 'Too many changes at once. Slow down a little.', msg.e?.id);
+      r.push(now); this.rate.set(ws, r);
+      const res = await this.store(msg.e);
+      if (res.error) return this.err(ws, 'bad-event', `Change refused: ${res.error}`, msg.e?.id);
+      ws.send(JSON.stringify({ type: 'ack', id: msg.e.id, seq: res.seq, h: res.h }));
+      if (!res.dup) this.broadcast({ type: 'event', e: msg.e }, ws);
       return;
     }
     if (msg.type === 'reset') { this.sql.exec('DELETE FROM ev'); return this.broadcast({ type: 'reset' }); }
     if (msg.type === 'end') { this.broadcast({ type: 'ended' }); await this.ctx.storage.deleteAll(); return; }
+    return this.err(ws, 'bad', 'Unknown message');
   }
 
-  // Returns the event's position, 0 if it was already stored, null if invalid.
-  store(e) {
-    if (!e || typeof e.id !== 'string' || e.id.length > 40 || !TYPES.has(e.type)) return null;
-    const count = this.sql.exec('SELECT COUNT(*) AS n FROM ev').one().n;
-    if (count >= MAX_EVENTS) return null;
-    const have = [...this.sql.exec('SELECT seq FROM ev WHERE id = ?', e.id)];
-    if (have.length) return 0;
-    this.sql.exec('INSERT INTO ev (id, body) VALUES (?, ?)', e.id, JSON.stringify(e));
-    return this.sql.exec('SELECT last_insert_rowid() AS s').one().s;
+  // Checks a change and appends it to the chain. Returns { seq, h } or { error }.
+  async store(e) {
+    const why = check(e);
+    if (why) return { error: why };
+    const have = [...this.sql.exec('SELECT seq, h FROM ev WHERE id = ?', e.id)];
+    if (have.length) return { seq: have[0].seq, h: have[0].h, dup: true };
+    const { n, bytes } = this.sql.exec('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(body)), 0) AS bytes FROM ev').one();
+    if (n >= MAX_EVENTS) return { error: 'session is full' };
+    const body = JSON.stringify(e);
+    if (bytes + body.length > MAX_ROOM_BYTES) return { error: 'session is full' };
+    const prev = [...this.sql.exec('SELECT h FROM ev ORDER BY seq DESC LIMIT 1')][0]?.h || GENESIS;
+    const h = await sha256(prev + body);
+    this.sql.exec('INSERT INTO ev (id, body, h) VALUES (?, ?, ?)', e.id, body, h);
+    return { seq: this.sql.exec('SELECT last_insert_rowid() AS s').one().s, h };
   }
 
   devices() {
@@ -129,9 +177,26 @@ export class Room extends DurableObject {
     const s = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) if (ws !== except) { try { ws.send(s); } catch { /* gone */ } }
   }
-  err(ws, code, message) { ws.send(JSON.stringify({ type: 'error', code, message })); }
+  err(ws, code, message, id) { try { ws.send(JSON.stringify({ type: 'error', code, message, id })); } catch { /* gone */ } }
 
-  async webSocketClose(ws) { try { ws.close(); } catch { /* already closed */ } this.presence(); }
-  async webSocketError() { this.presence(); }
+  async webSocketClose(ws) { this.rate.delete(ws); try { ws.close(); } catch { /* already closed */ } this.presence(); }
+  async webSocketError(ws) { this.rate.delete(ws); this.presence(); }
   async alarm() { this.broadcast({ type: 'ended' }); await this.ctx.storage.deleteAll(); }
+}
+
+// Per-visitor rate limits. One small object per IP address keeps a count per
+// bucket for a fixed window. It stores no message content, only counters, and
+// clears itself after the longest window.
+export class Limiter extends DurableObject {
+  async hit(bucket, max, windowSec) {
+    const now = Date.now();
+    const k = 'b:' + bucket;
+    let w = (await this.ctx.storage.get(k)) || { start: now, n: 0 };
+    if (now - w.start > windowSec * 1000) w = { start: now, n: 0 };
+    w.n++;
+    await this.ctx.storage.put(k, w);
+    await this.ctx.storage.setAlarm(now + 2 * 3600 * 1000);
+    return w.n <= max;
+  }
+  async alarm() { await this.ctx.storage.deleteAll(); }
 }

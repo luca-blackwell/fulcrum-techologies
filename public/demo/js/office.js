@@ -1,4 +1,5 @@
 import { db, TODAY, DAY, IND, STATUSES, STATUS_LABEL, SERVICES, updateJob, createJob, undo, logSync, on, fmtMoney, fmtDate, fmtTime, ago, esc, customer, person, site, sameDay } from './data.js';
+import { safeImg } from './guard.js';
 import { ic, avatar, toast, palette, openOverlay, closeOverlay } from './ui.js';
 import { invoicePdf, downloadBlob } from './pdf.js';
 import { trace } from './trace.js';
@@ -285,8 +286,8 @@ function drawer(id) {
     ${j.enRoute && !j.checkin ? `<div><div class="lbl">On the way</div><div class="note">${ic('car')} Left at ${fmtTime(j.enRoute.t)}, arriving around ${fmtTime(j.enRoute.eta)}. ${esc(c.contact)} got a text.</div></div>` : ''}
     ${j.checkin ? `<div><div class="lbl">Check-in</div><div class="note">${ic('pin')} ${j.checkin.lat.toFixed(5)}, ${j.checkin.lng.toFixed(5)} · ${fmtTime(j.checkin.t)} · ${j.checkin.real ? `real GPS from the phone, accurate to ${j.checkin.acc} m` : `within ${j.checkin.acc} m of the site`}</div></div>` : ''}
     ${j.checklist ? `<div><div class="lbl">Checklist</div><div class="note">${j.checklist.map((c) => `${c.done ? '✓' : '○'} ${esc(c.t)}`).join('<br>')}</div></div>` : ''}
-    ${j.photos.length ? `<div><div class="lbl">Photos from site</div><div class="photos">${j.photos.map((p) => `<img src="${p}" alt="Site photo">`).join('')}</div></div>` : ''}
-    ${j.signature ? `<div><div class="lbl">Customer signature</div><div class="sig"><img src="${j.signature}" alt="Signature"></div></div>` : ''}
+    ${j.photos.length ? `<div><div class="lbl">Photos from site</div><div class="photos">${j.photos.map((p) => `<img src="${safeImg(p)}" alt="Site photo">`).join('')}</div></div>` : ''}
+    ${j.signature ? `<div><div class="lbl">Customer signature</div><div class="sig"><img src="${safeImg(j.signature)}" alt="Signature"></div></div>` : ''}
     <div><div class="lbl">History</div><div class="tl">${hist.map((e) => `<div class="tli"><i></i><div><b>${esc(actorName(e.actor))}</b> ${esc(e.label)}<small>${ago(e.t)}${e.offline ? ' · made offline, synced later' : ''}</small></div></div>`).join('')}<div class="tli"><i></i><div><b>Jake Turner</b> created this job<small>${fmtDate(new Date(new Date(j.start) - 3 * DAY).toISOString())}</small></div></div></div></div>
   </div>
   <div class="da">${actions(j)}</div>`;

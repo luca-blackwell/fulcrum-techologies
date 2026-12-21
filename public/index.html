@@ -22,9 +22,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://www.fulcrum.contact/img/og.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.fulcrum.contact/#org","name":"Fulcrum Technologies","url":"https://www.fulcrum.contact/","logo":"https://www.fulcrum.contact/img/icons/icon-512.png","email":"luca@fulcrum.contact","slogan":"Custom software for ambitious companies.","description":"Fulcrum builds custom software for businesses, end to end.","founder":{"@id":"https://www.fulcrum.contact/#luca"}},{"@type":"Person","@id":"https://www.fulcrum.contact/#luca","name":"Luca Blackwell","jobTitle":"Founder","image":"https://www.fulcrum.contact/img/luca-2.jpg","worksFor":{"@id":"https://www.fulcrum.contact/#org"},"alumniOf":[{"@type":"Organization","name":"Glovo"},{"@type":"Organization","name":"Factorial"}],"sameAs":["https://www.linkedin.com/in/lucablackwell"]},{"@type":"WebSite","@id":"https://www.fulcrum.contact/#website","name":"Fulcrum Technologies","url":"https://www.fulcrum.contact/","publisher":{"@id":"https://www.fulcrum.contact/#org"}}]}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -216,32 +215,6 @@
   </div>
 </footer>
 
-<script>
-(function(){
-  var f=document.getElementById('cform'), done=document.getElementById('cdone'), err=document.getElementById('cerr'), btn=f.querySelector('button[type=submit]'), body='';
-  f.addEventListener('submit',async function(e){
-    e.preventDefault();
-    var d=Object.fromEntries(new FormData(f)), miss=[];
-    if(!d.name.trim())miss.push('your name');
-    if(!d.company.trim())miss.push('your company');
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim()))miss.push('a valid email');
-    if(d.problem.trim().length<10)miss.push('a few words about the problem');
-    if(miss.length){err.textContent='Please add '+miss.join(', ')+'.';err.hidden=false;return;}
-    err.hidden=true; btn.disabled=true; btn.textContent='Sending…';
-    body='What is not working today:\n'+d.problem.trim()+'\n\n'+(d.tools.trim()?'What we use now: '+d.tools.trim()+'\n\n':'')+d.name.trim()+'\n'+d.company.trim()+'\n'+d.email.trim();
-    var ok=false;
-    try{var c=new AbortController(),t=setTimeout(function(){c.abort()},12000);var r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),signal:c.signal});clearTimeout(t);ok=r.ok&&(await r.json()).ok===true;}catch(x){}
-    if(!ok){location.href='mailto:luca@fulcrum.contact?subject='+encodeURIComponent(d.company.trim()+': '+d.problem.trim().split(/[.\n]/)[0].slice(0,60))+'&body='+encodeURIComponent(body);}
-    document.getElementById(ok?'cmail':'csent').hidden=true;
-    f.hidden=true;done.hidden=false;
-  });
-  document.getElementById('ccopy').addEventListener('click',function(){navigator.clipboard&&navigator.clipboard.writeText(body);this.textContent='Copied';});
-})();
-</script>
-<script>
-document.getElementById('y').textContent=new Date().getFullYear();
-const nav=document.getElementById('nav');
-addEventListener('scroll',()=>nav.classList.toggle('scrolled',scrollY>20),{passive:true});
-</script>
+<script src="/js/site.js" defer></script>
 </body>
 </html>
