@@ -23,6 +23,12 @@ const P = {
   bolt: '<path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z"/>',
   chev: '<path d="m6 3.5 4.5 4.5L6 12.5"/>',
   back: '<path d="M10 3.5 5.5 8l4.5 4.5"/>',
+  car: '<path d="M2.5 10.5V8l1.4-3.2a1.5 1.5 0 0 1 1.4-.9h5.4a1.5 1.5 0 0 1 1.4.9L13.5 8v2.5h-11zM2.5 8h11"/><circle cx="5" cy="11.5" r="1.2"/><circle cx="11" cy="11.5" r="1.2"/>',
+  phone: '<rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/>',
+  code: '<path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5l3.5 3.5-3.5 3.5"/>',
+  down: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/>',
+  msg: '<path d="M2.5 3.5h11v7.5H7l-3 2.5v-2.5H2.5z"/>',
+  doc: '<path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3M6 8h4.5M6 10.5h4.5"/>',
 };
 export const ic = (n, cls = '') => `<svg class="${cls}" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
 

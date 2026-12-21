@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the demo is built · Fulcrum Technologies</title>
+<meta name="description" content="How the Fulcrum live demo works: one log of changes, an offline-first field app, conflict handling, live sync between devices and a server on Cloudflare.">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="canonical" href="https://www.fulcrum.contact/demo/how-its-built/">
+<meta name="theme-color" content="#f3f3f3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .doc{padding:150px 0 90px}
+  .doc h1{font-size:clamp(40px,6vw,72px);margin-bottom:22px}
+  .doc .lead{font-size:20px;color:var(--mute);max-width:36em}
+  .doc section{padding:70px 0 0}
+  .doc h2{font-size:clamp(28px,3.4vw,40px);margin-bottom:14px}
+  .doc p{max-width:40em;margin-bottom:14px}
+  .doc .muted{color:var(--mute)}
+  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:34px}
+  .fact{padding:24px;border-radius:22px;background:var(--glass);box-shadow:var(--glass-edge);border:1px solid rgba(255,255,255,.7)}
+  .fact b{display:block;font-size:17px;letter-spacing:-.01em;margin-bottom:6px}
+  .fact p{font-size:15px;color:#444;margin:0}
+  .diagram{margin-top:30px;border-radius:26px;background:#0b0b0c;padding:clamp(16px,3vw,34px);box-shadow:0 40px 80px -40px rgba(0,0,0,.6)}
+  .diagram svg{width:100%;height:auto;display:block}
+  pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;line-height:1.6;background:#0b0b0c;color:#d7d7dc;border-radius:18px;padding:22px 24px;overflow:auto;margin:18px 0 6px;max-width:44em}
+  pre .k{color:#9fb0ff}pre .s{color:#86efac}pre .c{color:#6b6b70}
+  ol.steps{margin:16px 0 0 0;padding:0;list-style:none;counter-reset:s;max-width:40em}
+  ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 44px}
+  ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;border-radius:50%;background:#0b0b0c;color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px;max-width:900px}
+  .two .fact ul{margin:8px 0 0 18px;font-size:15px;color:#444}
+  .two .fact li{margin-bottom:4px}
+  .back{display:flex;gap:12px;flex-wrap:wrap;margin-top:70px}
+  @media(max-width:720px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav id="nav">
+  <a class="brand" href="/" aria-label="Fulcrum Technologies, home">
+    <img src="/img/fulcrum-icon.png" alt="" width="36" height="36">
+    <span class="wm"><b>Fulcrum</b><small>TECHNOLOGIES</small></span>
+  </a>
+  <div class="links">
+    <a href="/#work">Work</a>
+    <a class="pill" href="/demo/">Open the demo</a>
+  </div>
+</nav>
+
+<main class="doc">
+  <div class="in narrow">
+    <span class="kicker">Under the hood</span>
+    <h1>How the demo is built.</h1>
+    <p class="lead">The demo is a working system, not a video or a clickable mockup. This page explains how it works for anyone who wants to look closer. You can also turn on <b>Under the hood</b> in the demo and watch each part happen as you click.</p>
+
+    <div class="facts">
+      <div class="fact"><b>One log of changes</b><p>Every edit is saved as an event with who made it, what changed and the values before and after. The office platform, the field app and the client portal are three views of that same log.</p></div>
+      <div class="fact"><b>Works with no signal</b><p>The field app keeps its own copy of the day's jobs. Without signal, changes wait on the phone and are replayed in order once it's back.</p></div>
+      <div class="fact"><b>Nothing gets overwritten</b><p>If the office changed the same thing while the phone was offline, the phone shows both versions and asks which to keep.</p></div>
+      <div class="fact"><b>Live across devices</b><p>Your phone and your desktop share one session through a small server on Cloudflare. Each change is stored in order and passed on to the other screen.</p></div>
+      <div class="fact"><b>Fast at any size</b><p>The jobs table only draws the rows you can see, so 50,000 jobs load and scroll as smoothly as fifty.</p></div>
+      <div class="fact"><b>Roles and an audit trail</b><p>Dispatchers don't see prices and finance can't reschedule. Every change can be traced back to a person and undone.</p></div>
+    </div>
+  </div>
+
+  <div class="in">
+    <div class="diagram" role="img" aria-label="Diagram: the office platform, field app and client portal all write to one ordered log of changes, which syncs through a server to every device and out to payments, accounting and texts.">
+      <svg viewBox="0 0 1000 430" fill="none" font-family="Inter,system-ui,sans-serif">
+        <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l10 5-10 5z" fill="#6b6b70"/></marker></defs>
+        <g font-size="15" font-weight="600" fill="#fff">
+          <rect x="30" y="40" width="220" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="52" y="72">Office platform</text><text x="52" y="94" font-size="12" font-weight="400" fill="#8b8b92">Desktop, any browser</text>
+          <rect x="30" y="178" width="220" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="52" y="210">Field app</text><text x="52" y="232" font-size="12" font-weight="400" fill="#8b8b92">Phone, with an offline queue</text>
+          <rect x="30" y="316" width="220" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="52" y="348">Client portal</text><text x="52" y="370" font-size="12" font-weight="400" fill="#8b8b92">The customer's own view</text>
+          <rect x="370" y="140" width="260" height="150" rx="20" fill="#0f1220" stroke="#3b5bfd"/><text x="394" y="176">Log of changes</text>
+          <g font-family="JetBrains Mono,monospace" font-size="11.5" font-weight="400" fill="#9fb0ff"><text x="394" y="204">#41  checked in · J-20481</text><text x="394" y="226">#42  completed · offline</text><text x="394" y="248">#43  invoice created</text><text x="394" y="270" fill="#86efac">#44  paid by card</text></g>
+          <rect x="740" y="40" width="230" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="762" y="72">Live session server</text><text x="762" y="94" font-size="12" font-weight="400" fill="#8b8b92">Cloudflare, one per session</text>
+          <rect x="740" y="178" width="230" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="762" y="210">Payments, accounting</text><text x="762" y="232" font-size="12" font-weight="400" fill="#8b8b92">Stripe, QuickBooks, Xero</text>
+          <rect x="740" y="316" width="230" height="74" rx="16" fill="#18181b" stroke="#2c2c31"/><text x="762" y="348">Texts and PDFs</text><text x="762" y="370" font-size="12" font-weight="400" fill="#8b8b92">Customer updates, invoices</text>
+        </g>
+        <g stroke="#6b6b70" stroke-width="1.6" marker-end="url(#a)">
+          <path d="M250 77C320 77 320 180 366 190"/><path d="M250 215H366"/><path d="M250 353C320 353 320 250 366 240"/>
+          <path d="M630 180C690 180 690 77 736 77"/><path d="M630 215H736"/><path d="M630 250C690 250 690 353 736 353"/>
+        </g>
+        <text x="500" y="320" text-anchor="middle" font-size="12" fill="#8b8b92">Every screen reads from it. Every action adds to it.</text>
+      </svg>
+    </div>
+  </div>
+
+  <div class="in narrow">
+    <section>
+      <span class="kicker">The data</span>
+      <h2>Changes, not overwrites.</h2>
+      <p>Most business software saves the latest version of a record and forgets how it got there. Here, the company is the starting data plus every change made since, in order. That one choice is what makes the audit log, undo, offline work and live updates possible, because each of them is just a way of reading or replaying the same list.</p>
+      <p>This is what one change looks like when Mike checks in on site:</p>
+<pre><span class="c">// one event in the log</span>
+{ <span class="k">"type"</span>: <span class="s">"job.update"</span>,  <span class="k">"jobId"</span>: <span class="s">"J-20481"</span>,
+  <span class="k">"actor"</span>: <span class="s">"t1"</span>,  <span class="k">"label"</span>: <span class="s">"checked in on site"</span>,
+  <span class="k">"patch"</span>: { <span class="k">"status"</span>: <span class="s">"in_progress"</span>,
+             <span class="k">"checkin"</span>: { <span class="k">"lat"</span>: 30.2672, <span class="k">"lng"</span>: -97.7431, <span class="k">"acc"</span>: 6 } },
+  <span class="k">"prev"</span>:  { <span class="k">"status"</span>: <span class="s">"scheduled"</span>, <span class="k">"checkin"</span>: null },
+  <span class="k">"baseV"</span>: 3,  <span class="k">"t"</span>: <span class="s">"2026-12-21T15:02:11Z"</span> }</pre>
+      <p class="muted">Undo is a new event that puts the previous values back, so the history never loses anything.</p>
+    </section>
+
+    <section>
+      <span class="kicker">Offline</span>
+      <h2>Built for basements and loading bays.</h2>
+      <p>People in the field lose signal all the time. An app that stops working or quietly drops their work is worse than paper. The field app is built so losing signal changes nothing for the person holding the phone.</p>
+      <ol class="steps">
+        <li>When signal drops, the phone keeps a copy of its jobs and carries on as normal.</li>
+        <li>Every action, like a check-in, a photo or a signature, is saved on the phone in a queue. It survives the app being closed.</li>
+        <li>When signal is back, the queue is sent in the order things happened.</li>
+        <li>Before each change is sent, the app checks whether someone else changed the same fields in the meantime. If they did, it stops and asks. It never picks a winner silently.</li>
+      </ol>
+      <p>In the demo you can try this two ways: the "Simulate no signal" switch on the phone, or the real thing, with airplane mode on your own phone in a live session.</p>
+    </section>
+
+    <section>
+      <span class="kicker">Live sessions</span>
+      <h2>Your phone and your desktop, in sync.</h2>
+      <p>Scanning the code in the demo opens the field app on your real phone, using its real camera, GPS and touchscreen. Both devices join a session that runs on Cloudflare as a Durable Object: a tiny server with its own storage that exists only for that session.</p>
+      <p>Devices send each change over a WebSocket. The session stores it in order and confirms it back. Until that confirmation arrives, the device keeps the change and sends it again after any reconnect, so a dropped connection can't lose work. Changes that arrive twice are recognised and ignored. Sessions delete themselves after 24 hours.</p>
+      <p>Tabs in the same browser don't need the server at all. They talk to each other directly, which is why opening the demo in two tabs shows changes instantly.</p>
+    </section>
+
+    <section>
+      <span class="kicker">One platform</span>
+      <h2>Same code, different business.</h2>
+      <p>The switch at the top left of the demo turns the company into a facilities maintenance firm, a freight company or a home services business. Services, checklists, wording, customers and the story all change. The code that runs the platform doesn't. Everything that differs lives in one settings file.</p>
+      <p>That's how client work goes too. Most of what a company needs is the same underneath, so the time goes into the parts that are specific to how that business actually runs.</p>
+    </section>
+
+    <section>
+      <span class="kicker">Honest notes</span>
+      <h2>What's real in the demo.</h2>
+      <div class="two">
+        <div class="fact"><b>Real</b><ul>
+          <li>Everything you click, in your browser</li>
+          <li>The live session server and phone sync</li>
+          <li>Your phone's GPS, camera and signature</li>
+          <li>Offline queue and conflict handling</li>
+          <li>Invoice PDFs and CSV exports, made on your device</li>
+          <li>Roles, audit log and undo</li>
+        </ul></div>
+        <div class="fact"><b>Simulated, and labelled</b><ul>
+          <li>Stripe payments run in test mode with the public test card</li>
+          <li>QuickBooks and Xero syncs are shown, not sent</li>
+          <li>Texts appear in the portal instead of going to a phone number</li>
+          <li>There's no login, so everyone can try every role</li>
+        </ul></div>
+      </div>
+      <p style="margin-top:20px">In a client build those become the real thing: live Stripe and accounting connections, texts through an SMS provider, sign-in with the company's existing accounts and permissions checked on the server, a proper database with backups, error monitoring and automated tests. The front end is about 140 KB of plain JavaScript with no framework and no build step, which is part of why it loads fast on a phone with one bar of signal.</p>
+    </section>
+
+    <div class="back">
+      <a class="btn dark" href="/demo/">Open the demo</a>
+      <a class="btn glass" href="/">Back to Fulcrum</a>
+    </div>
+  </div>
+</main>
+</body>
+</html>
