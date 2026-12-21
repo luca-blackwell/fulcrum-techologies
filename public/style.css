@@ -185,8 +185,9 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 @media (max-width:520px){.parts{grid-template-columns:1fr}}
 
 /* Work: screenshot tiles */
-.shot.pic{padding:0;background:#05070a;border-color:rgba(255,255,255,.4)}
+.shot.pic,.project.one .shot.pic{padding:0;background:#05070a;border-color:rgba(255,255,255,.4)}
 .shot.pic::before{display:none}
+.shot.pic.light{background:#ececec;border-color:rgba(255,255,255,.85)}
 .shot.pic img{width:100%;height:100%;object-fit:cover;display:block}
 /* compact first screen: hero + Why + start of Work visible without scrolling */
 .hero{min-height:0;padding:clamp(88px,12.5vh,116px) 0 clamp(26px,4vh,44px)}

@@ -212,31 +212,6 @@ table.tb{width:100%;border-collapse:collapse;font-size:11.5px}
 .auto{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink2);white-space:nowrap}
 .auto input{accent-color:#a99bff;width:15px;height:15px}
 
-/* analyst */
-.analyst{position:absolute;right:12px;top:12px;bottom:calc(var(--tl) + 12px);width:400px;z-index:25;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;background:rgba(14,14,22,.9);border:1px solid rgba(169,155,255,.25);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 30px 80px -20px rgba(0,0,0,.8)}
-.ah{display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.ah b{font-size:14px}
-.ah span{color:var(--mute);font-size:11.5px;flex:1}
-.ah button{color:var(--mute);font-size:18px}
-.alog{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
-.q{align-self:flex-end;background:rgba(255,255,255,.09);padding:8px 11px;border-radius:12px 12px 3px 12px;max-width:85%;font-size:12.5px}
-.a{font-size:12.5px;line-height:1.55;color:var(--ink2)}
-.a b{color:var(--ink);font-weight:600}
-.a ul{margin:6px 0 0 16px}
-.a li{margin:3px 0}
-.a .how{margin-top:8px;border-top:1px dashed var(--line2);padding-top:7px}
-.a .how summary{cursor:pointer;color:var(--mute);font-size:11px}
-.a .how code{display:block;font-family:var(--mono);font-size:10.5px;color:var(--violet);margin-top:4px;white-space:pre-wrap}
-.a .sugg{margin-top:8px;padding:9px 10px;border-radius:10px;border:1px solid rgba(169,155,255,.3);background:rgba(169,155,255,.06)}
-.asugg{display:flex;flex-wrap:wrap;gap:5px;padding:0 16px 10px}
-.asugg button{font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2)}
-.asugg button:hover{border-color:rgba(169,155,255,.6);color:var(--ink)}
-.ain{display:flex;gap:6px;padding:12px;border-top:1px solid var(--line)}
-.ain input{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;padding:8px 10px;outline:none}
-.ain input:focus{border-color:rgba(169,155,255,.6)}
-.typing i{display:inline-block;width:5px;height:5px;margin-right:3px;border-radius:50%;background:var(--violet);animation:blink 1s infinite}
-.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
-@keyframes blink{50%{opacity:.2}}
 
 /* hood */
 .hood{position:absolute;inset:12px 12px calc(var(--tl) + 12px) 70px;z-index:26;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;background:rgba(9,11,14,.94);border:1px solid var(--line2);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
@@ -297,10 +272,9 @@ table.tb{width:100%;border-collapse:collapse;font-size:11.5px}
 }
 @media (max-width:820px){
   :root{--tl:52px}
-  .brand span,.who span,.fl span,#hoodb,.clock small,#askb kbd,.brand,.hm{display:none}
+  .brand span,.who span,.fl span,#hoodb,.clock small,.brand,.hm{display:none}
   .who select{max-width:118px}
   .who{margin-right:0}
-  #askb{padding:7px 8px}
   .top{gap:10px}
   .rail{left:8px;right:8px;top:auto;bottom:calc(var(--tl) + 8px);width:auto;height:48px;flex-direction:row}
   .rail hr{display:none}
@@ -312,7 +286,6 @@ table.tb{width:100%;border-collapse:collapse;font-size:11.5px}
   .props{left:8px;right:8px;width:auto;bottom:calc(var(--tl) + 64px)}
   .caption{left:8px;right:8px;transform:none;max-width:none;min-width:0;top:52px;bottom:auto}
   .insp{left:8px;right:8px;width:auto;top:52px}
-  .analyst{left:8px;right:8px;width:auto;top:8px}
   .hood{inset:8px 8px calc(var(--tl) + 8px) 8px}
   .hood .hb{grid-template-columns:1fr}
   .auto span{display:none}

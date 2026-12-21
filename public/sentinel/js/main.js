@@ -6,7 +6,6 @@ import { IGNITION, IGNITE_T, WIND, NONE, arrivalMap, burnStats } from './fire.js
 import { coverage, evacMask } from './analysis.js';
 import { $, $$, esc, clock, minutes, clamp, compass, fmtKm } from './util.js';
 import { PANELS, ICONS } from './panels.js';
-import { initAnalyst, openAnalyst } from './analyst.js';
 import { renderHood } from './hood.js';
 import { runEnsemble } from './ensemble.js';
 import { evacRun, carsAt } from './evac.js';
@@ -61,7 +60,6 @@ let dirty = true;
   renderRail();
   mountPanel();
   bindTimeline();
-  initAnalyst();
   $('#loading').classList.add('gone');
   initGuide();
   M.onPick(onPick);
@@ -70,12 +68,10 @@ let dirty = true;
   $('#guideb').onclick = () => { S.guided = !S.guided; S.chap = -1; S.hold = null; S.userMoved = false; dirty = true; };
   bindChapter();
   $('#hoodb').onclick = () => toggleHood();
-  $('#askb').onclick = () => openAnalyst();
   addEventListener('keydown', e => {
     if (e.target.closest('input,select,textarea')) return;
     if (e.key === ' ') { e.preventDefault(); togglePlay(); }
-    if (e.key === '/') { e.preventDefault(); openAnalyst(); }
-    if (e.key === 'Escape') { select(null); $('#analyst').hidden = true; $('#hood').hidden = true; S.drawing = null; $('#map').classList.remove('picking'); }
+    if (e.key === 'Escape') { select(null); $('#hood').hidden = true; S.drawing = null; $('#map').classList.remove('picking'); }
     if (e.key === 'ArrowRight') seek(S.t + 5);
     if (e.key === 'ArrowLeft') seek(S.t - 5);
   });
