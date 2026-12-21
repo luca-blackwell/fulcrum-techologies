@@ -16,8 +16,11 @@
 <meta property="og:title" content="Fulcrum Technologies · Custom software for ambitious companies">
 <meta property="og:description" content="Custom software, built end to end around how each company actually works.">
 <meta property="og:url" content="https://www.fulcrum.contact/">
-<meta property="og:image" content="https://www.fulcrum.contact/img/icons/icon-512.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://www.fulcrum.contact/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://www.fulcrum.contact/img/og.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.fulcrum.contact/#org","name":"Fulcrum Technologies","url":"https://www.fulcrum.contact/","logo":"https://www.fulcrum.contact/img/icons/icon-512.png","email":"luca@fulcrum.contact","slogan":"Custom software for ambitious companies.","description":"Fulcrum builds custom software for businesses, end to end.","founder":{"@id":"https://www.fulcrum.contact/#luca"}},{"@type":"Person","@id":"https://www.fulcrum.contact/#luca","name":"Luca Blackwell","jobTitle":"Founder","image":"https://www.fulcrum.contact/img/luca-2.jpg","worksFor":{"@id":"https://www.fulcrum.contact/#org"},"alumniOf":[{"@type":"Organization","name":"Glovo"},{"@type":"Organization","name":"Factorial"}],"sameAs":["https://www.linkedin.com/in/lucablackwell"]},{"@type":"WebSite","@id":"https://www.fulcrum.contact/#website","name":"Fulcrum Technologies","url":"https://www.fulcrum.contact/","publisher":{"@id":"https://www.fulcrum.contact/#org"}}]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -192,15 +195,18 @@
           <label>Work email<input name="email" type="email" autocomplete="email" required></label>
           <label>What's not working today?<textarea name="problem" rows="4" required placeholder="e.g. We schedule 40 technicians from a spreadsheet and invoices go out a week late."></textarea></label>
           <label><span>What do you use for it now? <small>Optional</small></span><input name="tools" placeholder="e.g. Excel, QuickBooks, an old internal tool"></label>
+          <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;height:0;width:0;opacity:0">
           <button class="btn dark" type="submit">Send it to Luca</button>
           <p class="fine">It goes straight to me, not a sales team.</p>
           <p class="err" id="cerr" hidden></p>
         </form>
         <div class="cdone" id="cdone" hidden>
-          <h3>Your email is ready to send.</h3>
+          <div id="csent"><h3>Thanks, it's with me.</h3>
+          <p>I'll read it and reply to your email myself, usually with a few questions about how things work today.</p></div>
+          <div id="cmail"><h3>Your email is ready to send.</h3>
           <p>Your email app should have opened with everything filled in. Hit send there and I'll get back to you myself.</p>
           <p class="fine">Nothing opened? Copy your message and email it to <a href="mailto:luca@fulcrum.contact">luca@fulcrum.contact</a>.</p>
-          <button class="btn glass sm" id="ccopy" type="button">Copy my message</button>
+          <button class="btn glass sm" id="ccopy" type="button">Copy my message</button></div>
         </div>
       </div>
     </div>
@@ -216,8 +222,8 @@
 
 <script>
 (function(){
-  var f=document.getElementById('cform'), done=document.getElementById('cdone'), err=document.getElementById('cerr'), body='';
-  f.addEventListener('submit',function(e){
+  var f=document.getElementById('cform'), done=document.getElementById('cdone'), err=document.getElementById('cerr'), btn=f.querySelector('button[type=submit]'), body='';
+  f.addEventListener('submit',async function(e){
     e.preventDefault();
     var d=Object.fromEntries(new FormData(f)), miss=[];
     if(!d.name.trim())miss.push('your name');
@@ -225,9 +231,12 @@
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim()))miss.push('a valid email');
     if(d.problem.trim().length<10)miss.push('a few words about the problem');
     if(miss.length){err.textContent='Please add '+miss.join(', ')+'.';err.hidden=false;return;}
-    err.hidden=true;
+    err.hidden=true; btn.disabled=true; btn.textContent='Sending…';
     body='What is not working today:\n'+d.problem.trim()+'\n\n'+(d.tools.trim()?'What we use now: '+d.tools.trim()+'\n\n':'')+d.name.trim()+'\n'+d.company.trim()+'\n'+d.email.trim();
-    location.href='mailto:luca@fulcrum.contact?subject='+encodeURIComponent(d.company.trim()+': '+d.problem.trim().split(/[.\n]/)[0].slice(0,60))+'&body='+encodeURIComponent(body);
+    var ok=false;
+    try{var c=new AbortController(),t=setTimeout(function(){c.abort()},12000);var r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),signal:c.signal});clearTimeout(t);ok=r.ok&&(await r.json()).ok===true;}catch(x){}
+    if(!ok){location.href='mailto:luca@fulcrum.contact?subject='+encodeURIComponent(d.company.trim()+': '+d.problem.trim().split(/[.\n]/)[0].slice(0,60))+'&body='+encodeURIComponent(body);}
+    document.getElementById(ok?'cmail':'csent').hidden=true;
     f.hidden=true;done.hidden=false;
   });
   document.getElementById('ccopy').addEventListener('click',function(){navigator.clipboard&&navigator.clipboard.writeText(body);this.textContent='Copied';});

@@ -20,10 +20,37 @@ export default {
       if (origin && !ALLOWED_ORIGINS.test(origin)) return new Response('Forbidden', { status: 403 });
       return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
     }
+    if (url.pathname === '/api/contact') return contact(req, env);
     if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     return env.ASSETS.fetch(req);
   },
 };
+
+// Contact form: sends the visitor's message to Luca through Resend. The API key
+// and the destination address are Worker secrets (RESEND_API_KEY, CONTACT_TO),
+// so neither is in this public repository.
+async function contact(req, env) {
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
+  const origin = req.headers.get('Origin') || '';
+  if (origin && !ALLOWED_ORIGINS.test(origin)) return json({ ok: false, error: 'origin' }, 403);
+  if (!env.RESEND_API_KEY || !env.CONTACT_TO) return json({ ok: false, error: 'not-configured' }, 503);
+  let d; try { d = await req.json(); } catch { return json({ ok: false, error: 'bad' }, 400); }
+  const f = (k, n) => String(d?.[k] ?? '').trim().slice(0, n);
+  const name = f('name', 120), company = f('company', 160), email = f('email', 200), problem = f('problem', 5000), tools = f('tools', 500);
+  if (f('website', 200)) return json({ ok: true }); // honeypot: bots fill it, people never see it
+  if (!name || !company || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || problem.length < 10) return json({ ok: false, error: 'invalid' }, 400);
+  const esc = (x) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const text = `${name} from ${company} (${email})\n\nWhat's not working today:\n${problem}\n\n${tools ? 'What they use now: ' + tools + '\n\n' : ''}Reply to this email to answer them directly.`;
+  const html = `<p><b>${esc(name)}</b> from <b>${esc(company)}</b> · <a href="mailto:${esc(email)}">${esc(email)}</a></p><p><b>What's not working today</b><br>${esc(problem).replace(/\n/g, '<br>')}</p>${tools ? `<p><b>What they use now</b><br>${esc(tools)}</p>` : ''}<p style="color:#888">Reply to this email to answer them directly.</p>`;
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.CONTACT_FROM || 'Fulcrum website <onboarding@resend.dev>', to: [env.CONTACT_TO], reply_to: email, subject: `${company}: ${problem.split(/[.\n]/)[0].slice(0, 70)}`, text, html }),
+  });
+  if (!r.ok) { console.log('resend failed', r.status, await r.text()); return json({ ok: false, error: 'send' }, 502); }
+  return json({ ok: true });
+}
 
 const MAX_EVENTS = 3000;
 const MAX_MSG = 600 * 1024;
