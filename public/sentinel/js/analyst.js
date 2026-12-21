@@ -72,9 +72,10 @@ function pilotQ() {
   const f = frame();
   const e = SIM.events.find(x => x.kind === 'pilot');
   tool('fusion.track("TRK-0107").history()', 'approach from WNW over water, 90 m');
-  tool('rf.bearings(["RF-1","RF-2"]).intersect()', e && e.t <= S.t ? 'fix ± 60–90 m' : 'no fix yet');
-  if (!e || e.t > S.t) return 'No pilot location yet. I need two RF scanners hearing the controller at the same time to cross their bearings.';
-  return `The drone <b>approached from the sea</b>, 90 m above the water, but its <b>controller was on land the whole time</b>. RF-1 at the plant and RF-2 in Calder each measured the direction of the control signal; the bearings cross on the Coast Highway shoulder, ${chip('at:-3.73,-2.3', '680 m south of Gate 2')}. That is where SUV ${SUSPECT_PLATE} is ${S.t < 58 ? 'parked' : 'was parked'}. Flying in from the water makes the pilot look like they are on a boat. The RF says otherwise.`;
+  const pf = frame().pilot || SIM.frames.map(x => x.pilot).filter(Boolean).pop();
+  tool('rf.tdoa(["RF-1","RF-2","RF-3"]).solve(method: "gauss-newton")', e && e.t <= S.t && pf ? `fix ± ${Math.round(pf.err * 1000)} m, ${pf.n} bursts` : 'no fix yet');
+  if (!e || e.t > S.t) return 'No pilot location yet. I need three radio receivers hearing the remote control at the same time, so I can compare when the signal reached each one.';
+  return `The drones <b>came in from the sea</b>, but the <b>remote control was on land the whole time</b>. RF-1, RF-2 and RF-3 each stamped when its radio bursts arrived; the gaps are a few millionths of a second, and they pin the pilot to the Coast Highway shoulder, ${chip('at:-3.73,-2.3', '700 m south of Gate 2')}, give or take ${pf ? Math.round(pf.err * 1000) : 20} m. That is where SUV ${SUSPECT_PLATE} is ${S.t < 58 ? 'parked' : 'was parked'}. Flying in from the water makes it look like a boat. The radio timing says otherwise.<p style="margin-top:6px">Two of the three drones were <b>decoys</b>: they crossed paths with the real one, then flew back out to sea.</p>`;
 }
 
 function vehicleQ() {
@@ -151,7 +152,8 @@ function brief() {
   tool('events.search(severity: ["crit","warn"], since: "-60 min")', `${SIM.events.filter(e => e.t <= S.t && e.t > S.t - 240 && (e.sev === 'crit' || e.sev === 'warn')).length} events`);
   const pend = Object.values(SIM.props).filter(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t));
   return `<b>Shift brief, ${clock(S.t, false)}</b><ul>${open.length ? open.map(([id, st]) => `<li>${chip('case:' + id, id)} ${id === 'SEN-1042' ? 'Drone over the plant' : 'Ridge fire'}: <b>${st}</b>.</li>`).join('') : '<li>No open cases.</li>'}
-  <li>${f.tracks.filter(t => t.domain === 'air').length ? '<b>Hostile drone airborne.</b>' : 'No drones in restricted airspace.'} ${f.tracks.filter(t => t.domain === 'surface').length} vessels on AIS.</li>
+  <li>${f.tracks.filter(t => t.domain === 'air').length ? `<b>${f.tracks.filter(t => t.domain === 'air').length} unknown drone${f.tracks.filter(t => t.domain === 'air').length > 1 ? 's' : ''} in the air.</b>` : 'No drones in the air.'} ${f.tracks.filter(t => t.domain === 'surface').length} boats on their transponders.</li>
+  ${S.ens && f.fm >= 0 ? `<li>Fire forecast run ${S.ens.n} times: fire reaches the first homes within the hour in <b>${S.ens.mins.filter(v => v <= f.fm + 60).length} of ${S.ens.n}</b> runs.</li>` : ''}
   ${f.fm > 0 ? `<li>Fire ${burnStats(SIM.arr, f.fm).km2.toFixed(2)} km², ${SIM.contained && S.t >= SIM.contained ? 'contained' : 'spreading ' + compass(WIND.from + 180)}.</li>` : ''}
   <li>${gs.out ? gs.out.toLocaleString() + ' customers without power.' : 'No outages.'}${S.t >= 110 ? ' TWR-3 down; ridge crews on mesh.' : ''}</li>
   ${pend.length ? `<li><b>${pend.length} suggestion${pend.length > 1 ? 's' : ''} waiting</b> for the watch officer.</li>` : ''}</ul>`;

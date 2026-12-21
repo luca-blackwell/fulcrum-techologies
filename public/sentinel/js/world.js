@@ -54,8 +54,9 @@ export const GRID = {
 export const DEVICES = [
   { id: 'RDR-1', kind: 'radar', name: 'Counter-drone radar', p: [-4.45, -1.5], agl: 18, range: 4.2, fw: '4.12.0', link: 'fiber', site: 'plant' },
   { id: 'RDR-2', kind: 'radar', name: 'Harbor surface radar', p: [-8.2, 3.7], agl: 22, range: 9, fw: '4.12.0', link: 'fiber', site: 'port' },
-  { id: 'RF-1', kind: 'rf', name: 'RF scanner + direction finder', p: [-4.62, -1.42], agl: 12, range: 3.4, fw: '2.8.3', link: 'fiber', site: 'plant' },
-  { id: 'RF-2', kind: 'rf', name: 'RF scanner + direction finder', p: [-4.0, 0.95], agl: 30, range: 4.5, fw: '2.8.3', link: 'cell', site: 'town' },
+  { id: 'RF-1', kind: 'rf', name: 'RF timing receiver', p: [-4.62, -1.42], agl: 12, range: 3.4, fw: '2.8.3', link: 'fiber', site: 'plant' },
+  { id: 'RF-2', kind: 'rf', name: 'RF timing receiver', p: [-4.0, 0.95], agl: 30, range: 4.5, fw: '2.8.3', link: 'cell', site: 'town' },
+  { id: 'RF-3', kind: 'rf', name: 'RF timing receiver', p: [-3.05, -3.35], agl: 10, range: 4.0, fw: '2.8.3', link: 'mesh', site: 'plant' },
   { id: 'C-1', kind: 'cam', name: 'Plant west fence · thermal', p: [-4.84, -1.6], agl: 9, range: 1.4, fw: '6.1.4', link: 'fiber', site: 'plant', look: 270 },
   { id: 'C-3', kind: 'cam', name: 'Plant north fence · PTZ thermal', p: [-4.6, -1.32], agl: 12, range: 2.6, fw: '6.1.4', link: 'fiber', site: 'plant', look: 300, ptz: true },
   { id: 'C-4', kind: 'cam', name: 'Plant south yard · thermal', p: [-4.4, -1.9], agl: 9, range: 1.4, fw: '6.1.2', link: 'fiber', site: 'plant', look: 180, outdated: true },

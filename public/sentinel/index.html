@@ -44,13 +44,14 @@
 
   <div class="layers" id="layers" aria-label="Map layers"></div>
 
-  <div class="caption" id="caption" hidden><span class="step" id="capstep"></span><p id="captext"></p></div>
+  <div class="caption chap" id="caption" hidden aria-live="polite"></div>
   <div class="props" id="props"></div>
   <div class="insp" id="insp" hidden></div>
 
   <footer class="timeline">
     <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 16 16" width="14" height="14"><path id="playi" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></button>
     <button class="spd" id="spd" title="Playback speed">1×</button>
+    <button class="ghost sm guideb on" id="guideb" title="Show or hide the guided story">Guide</button>
     <div class="track" id="track"><canvas id="ticks"></canvas><div class="fill" id="fill"></div><div class="knob" id="knob"></div><div class="tip" id="tip" hidden></div></div>
     <label class="auto" title="When on, the watch officer approves each suggestion after a few seconds. Turn off to decide yourself."><input type="checkbox" id="story" checked><span>Auto-approve</span></label>
     <button class="ghost sm" id="reset" title="Start the night again">Restart</button>
@@ -68,9 +69,9 @@
     <div class="card">
       <small>Live demo · every person, place, plate and feed is synthetic</small>
       <h1>One night in Calder County.</h1>
-      <p>An operations center watches a power plant, a port and the wildland around them. In four minutes, a drone crosses the plant fence and a fire starts on the ridge. Watch the system see it, connect it and suggest what to do, while a person approves every move.</p>
+      <p>One screen watches a power plant, a port and the hills around them. Tonight, three drones come in from the sea and a fire starts on the ridge. In about five minutes, a guide walks you through how the system spots each one, works out what is going on, and suggests what to do. A person approves every move.</p>
       <div class="ctas"><button class="btn pri" id="go">Play the night</button><button class="btn" id="explore">Explore on my own</button></div>
-      <ul><li><b>Real terrain.</b> 23 km of real coastline elevation, rendered live.</li><li><b>Real computation.</b> Fusion, fire spread, line of sight and routing all run in your browser.</li><li><b>Change anything.</b> Turn off auto-approve and decide yourself. The rest of the night follows.</li></ul>
+      <ul><li><b>Real terrain.</b> 23 km of real coastline, in 3D.</li><li><b>Real math, live in your browser.</b> Tracking three drones at once, finding a pilot by radio timing, satellite orbits, a fire forecast run 100 times, and 900 evacuating cars.</li><li><b>Change anything.</b> Turn off Auto-approve and decide yourself. The rest of the night changes with you.</li></ul>
     </div>
   </div>
   <div class="loading" id="loading"><i></i><span>Loading terrain</span></div>
