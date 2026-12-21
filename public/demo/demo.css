@@ -390,6 +390,8 @@ textarea.note{width:100%;resize:vertical;min-height:60px;outline:none}
 .hs div:first-child{grid-column:1/-1}
 .hs.perf div:first-child{grid-column:auto}
 .hs.one{grid-template-columns:1fr}
+.hs.four div:first-child{grid-column:auto}
+.hl[hidden]{display:none}
 .hs span{display:block;color:#7a7a80;font-size:10.5px;margin-bottom:2px}
 .hs b{font-weight:500;font-family:var(--mono);font-size:11px;color:#f3f3f3;overflow-wrap:anywhere}
 .hl{display:flex;flex-wrap:wrap;gap:3px 4px;padding:2px 12px 10px;color:#a3a3a8;font-size:11px;border-bottom:1px solid #1f1f22}
@@ -448,6 +450,19 @@ textarea.note{width:100%;resize:vertical;min-height:60px;outline:none}
 .spark svg{flex:1;height:40px}
 .spark rect{fill:#9fb0ff}
 .spark span{font-family:var(--mono);font-size:10px;color:#6b6b70;white-space:nowrap}
+
+.hintro{margin:10px 12px 0;padding:12px 14px;border-radius:12px;background:linear-gradient(180deg,#17171c,#121216);border:1px solid #26262c;line-height:1.5;color:#cfcfd4;flex:none}
+.hintro[hidden],.htry[hidden]{display:none}
+.hintro b{color:#fff}
+.hintro ol{margin:8px 0 10px 18px;padding:0;display:flex;flex-direction:column;gap:3px}
+.hintro button{background:#fff;color:#0b0b0c!important;font-weight:600;font-size:11.5px;padding:6px 12px;border-radius:7px}
+.htry{margin:8px 12px 0;padding:8px 10px;border-radius:9px;background:rgba(159,176,255,.08);border:1px solid rgba(159,176,255,.18);color:#d6dcff;line-height:1.45;flex:none}
+.htry span{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#9fb0ff;margin-bottom:1px}
+.htry b{color:#fff}
+.atk button b{display:block;font-weight:600;font-size:12px}
+.atk button small{display:block;color:#8a8a90;font-size:10.5px;margin-top:2px;line-height:1.35}
+.ar b em{font-style:normal;color:#86efac;font-weight:700}
+.hmeta.plain{font-family:inherit;font-size:11px;color:#9a9aa0}
 
 /* portal texts */
 .browser{position:relative}

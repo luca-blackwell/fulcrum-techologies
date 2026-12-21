@@ -4,7 +4,7 @@
 // running page, not written in advance. It only listens: turning it on or off
 // changes nothing about how the demo behaves (the attack buttons send changes
 // that are meant to be refused, and they are).
-import { db, IND, esc, refused, tryChange } from './data.js';
+import { db, IND, esc, refused, tryChange, STATUS_LABEL } from './data.js';
 import { traces, onTrace } from './trace.js';
 import * as live from './live.js';
 import { F } from './field.js';
@@ -21,7 +21,14 @@ const KINDS = {
   integration: ['Integration', '#f9a8d4', 'Payments and accounting updates, logged like everything else.'],
   security: ['Security', '#ff8a7a', 'Something was refused: a forged change, a script, too many requests.'],
 };
-const TABS = [['feed', 'Live feed'], ['map', 'System map'], ['sec', 'Security'], ['perf', 'Speed']];
+const TABS = [['feed', 'Live feed', "What's happening"], ['map', 'System map', 'How it connects'], ['sec', 'Security', 'Is it safe?'], ['perf', 'Speed', 'How fast?']];
+// One line per tab telling a visitor what to do next (plain mode only).
+const TRY = {
+  feed: 'Click any job in the demo, or press <b>Play the story</b>, and watch each step appear here.',
+  map: 'Change something in the demo and watch the dot travel from the app that made the change to everywhere it needs to go.',
+  sec: 'Press any of the four buttons. Each one tries a real attack on this demo, and you will see it get stopped.',
+  perf: 'Click around the demo, then come back. Press <b>Run a speed test</b> to time the whole system on your device.',
+};
 const H = { el: null, on: false, tab: localStorage.getItem('corva-hood-tab') || 'feed', dev: localStorage.getItem('corva-hood-dev') === '1', filter: null, applyMs: [], bootMs: null };
 const dev = () => H.dev;
 const fmtT = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
@@ -41,14 +48,15 @@ async function sha256(s) {
 function extendChain() {
   if (!hasCrypto()) return Promise.resolve();
   if (chain.busy) return chain.busy;
-  chain.busy = (async () => {
+  if (chain.hashes.length > db.log.length) { chain.hashes = []; chain.byId.clear(); }
+  const run = async () => {
     while (chain.hashes.length < db.log.length) {
       const i = chain.hashes.length;
       const h = await sha256((chain.hashes[i - 1] || GENESIS) + JSON.stringify(db.log[i]));
       chain.hashes.push(h); if (db.log[i].id) chain.byId.set(db.log[i].id, h);
     }
-    chain.busy = null;
-  })();
+  };
+  chain.busy = run().finally(() => { chain.busy = null; });
   return chain.busy;
 }
 async function hashAll(list) {
@@ -64,11 +72,15 @@ export function mountHood() {
   el.innerHTML = `<div class="hh"><b>Under the hood</b><span class="sp"></span>
     <div class="hmode" role="group" aria-label="Explanation level"><button data-m="0">Plain English</button><button data-m="1">Developer</button></div>
     <button class="hx" aria-label="Close">×</button></div>
-    <nav class="htabs">${TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('')}</nav>
+    <div class="hintro" id="hintro"><p><b>What is this?</b> Behind every screen in the demo is one shared record of everything that happens. This panel lets you watch it, and test how safe it is.</p>
+    <ol><li>Click something in the demo, or press <b>Play the story</b>.</li><li>Watch it appear here, step by step.</li><li>Open <b>Is it safe?</b> and try to break it.</li></ol><button id="hgot">Got it</button></div>
+    <nav class="htabs">${TABS.map(([k]) => `<button data-t="${k}"></button>`).join('')}</nav>
+    <div class="htry" id="htry"></div>
     <div class="hbody" id="hbody"></div>
     <div class="hfoot"><a href="/demo/how-its-built/" target="_blank" rel="noopener">How it's built ↗</a><span class="sp"></span><a href="https://github.com/luca-blackwell/fulcrum-techologies/tree/main/public/demo/js" target="_blank" rel="noopener noreferrer">Read the source ↗</a></div>`;
   document.body.appendChild(el);
   el.querySelector('.hx').onclick = () => toggle(false);
+  el.querySelector('#hgot').onclick = () => { localStorage.setItem('corva-hood-intro', '1'); draw(); };
   el.querySelectorAll('.hmode button').forEach((b) => (b.onclick = () => { H.dev = b.dataset.m === '1'; localStorage.setItem('corva-hood-dev', H.dev ? '1' : ''); draw(); }));
   el.querySelectorAll('.htabs button').forEach((b) => (b.onclick = () => { H.tab = b.dataset.t; localStorage.setItem('corva-hood-tab', H.tab); draw(); }));
   traces.forEach(note);
@@ -93,8 +105,10 @@ export const hoodOn = () => H.on;
 
 function draw() {
   H.el.querySelectorAll('.hmode button').forEach((b) => b.classList.toggle('on', (b.dataset.m === '1') === H.dev));
-  H.el.querySelectorAll('.htabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === H.tab));
+  H.el.querySelectorAll('.htabs button').forEach((b) => { b.classList.toggle('on', b.dataset.t === H.tab); const t = TABS.find(([k]) => k === b.dataset.t); b.textContent = H.dev ? t[1] : t[2]; });
   H.el.classList.toggle('dev', H.dev);
+  H.el.querySelector('#hintro').hidden = H.dev || !!localStorage.getItem('corva-hood-intro');
+  const tr = H.el.querySelector('#htry'); tr.hidden = H.dev; tr.innerHTML = `<span>Try this</span>${TRY[H.tab]}`;
   const body = H.el.querySelector('#hbody');
   body.scrollTop = 0;
   ({ feed: drawFeed, map: drawMap, sec: drawSec, perf: drawPerfTab })[H.tab](body);
@@ -102,16 +116,17 @@ function draw() {
 
 // ---------- Live feed ----------
 function drawFeed(body) {
+  if (!dev()) H.filter = null;
   body.innerHTML = `<p class="hp">${dev()
     ? `State is a pure function of <code>seed(${esc(IND.key)})</code> plus an append-only event log. Every change goes through <code>guard.check()</code>, is applied, persisted, hashed into a SHA-256 chain and fanned out over BroadcastChannel and WebSocket. Click a row for the raw event.`
-    : `Click anything in the demo and watch what happens underneath. ${esc(IND.company)} keeps one ordered record of every change. Each screen is just a view of it.`}</p>
-  <div class="hs" id="hs"></div>
-  <div class="hl">${Object.entries(KINDS).filter(([k]) => k !== 'boot').map(([k, [n, c, d]]) => `<button data-k="${k}" class="${H.filter === k ? 'on' : ''}" title="${esc(d)}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>
+    : `Every click in the demo becomes one entry in ${esc(IND.company)}'s shared record, newest at the top. The office, the phone and the client portal all read from that same record, which is why they always agree.`}</p>
+  <div class="hs${dev() ? '' : ' four'}" id="hs"></div>
+  <div class="hl" ${dev() ? '' : 'hidden'}>${Object.entries(KINDS).filter(([k]) => k !== 'boot').map(([k, [n, c, d]]) => `<button data-k="${k}" class="${H.filter === k ? 'on' : ''}" title="${esc(d)}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>
   <div class="hlog" id="hlog"></div>`;
   body.querySelectorAll('.hl button').forEach((b) => (b.onclick = () => { H.filter = H.filter === b.dataset.k ? null : b.dataset.k; drawFeed(body); }));
   const list = body.querySelector('#hlog');
   traces.slice(-150).forEach((t) => { const r = row(t); if (r) list.prepend(r); });
-  if (!list.children.length) list.innerHTML = '<p class="hp">Nothing of this kind yet.</p>';
+  if (!list.children.length) list.innerHTML = `<p class="hp">${dev() ? 'Nothing of this kind yet.' : 'Nothing yet. Click something in the demo and it will show up here.'}</p>`;
   drawStats();
   extendChain().then(() => H.on && H.tab === 'feed' && drawStats());
 }
@@ -124,12 +139,13 @@ function addRow(t) {
 }
 function row(t) {
   if (H.filter && t.kind !== H.filter) return null;
+  if (!dev() && (t.kind === 'ack' || (t.kind === 'net' && /^Sent /.test(t.msg)))) return null;
   const [n, c] = KINDS[t.kind] || ['Info', '#a3a3a8'];
   const d = document.createElement('div');
   d.className = 'hr';
   const e = t.detail?.e;
   let extra = '';
-  if (e && e.type === 'job.update' && !dev()) extra = `<pre>${esc(Object.entries(e.patch).map(([k, v]) => `${k}: ${short(e.prev?.[k])} → ${short(v)}`).join('\n'))}</pre>`;
+  if (e && e.type === 'job.update' && !dev() && e.patch.status && e.prev?.status) extra = `<div class="hmeta plain">${esc(STATUS_LABEL[e.prev.status] || e.prev.status)} → ${esc(STATUS_LABEL[e.patch.status] || e.patch.status)}</div>`;
   if (dev()) {
     const meta = [];
     if (e) meta.push(`<code>${esc(e.type)}</code>`, kb(bytes(e)), t.detail.ms != null ? `applied in ${t.detail.ms.toFixed(2)} ms` : '');
@@ -137,7 +153,7 @@ function row(t) {
     if (meta.length) extra += `<div class="hmeta">${meta.filter(Boolean).join(' · ')}</div>`;
     if (e) extra += `<div class="hmeta">chain <span class="hsh">${esc((chain.byId.get(e.id) || '').slice(0, 16) || 'hashing…')}</span></div>`;
   }
-  d.innerHTML = `<span class="tm">${fmtT(t.time)}</span><span class="tg" style="color:${c}">${n}</span><div>${esc(t.msg)}${extra}</div>`;
+  d.innerHTML = `<span class="tm">${fmtT(t.time)}</span><span class="tg" style="color:${c}">${n}</span><div>${esc(dev() ? t.msg : plainMsg(t.msg))}${extra}</div>`;
   if (dev() && e) {
     d.classList.add('click'); d.title = 'Show the raw event';
     d.onclick = () => {
@@ -147,6 +163,9 @@ function row(t) {
   }
   return d;
 }
+// Plain mode drops the technical tail of a message (field names, versions,
+// ids, sizes) and keeps the sentence a person would say.
+const plainMsg = (m) => m.replace(/ · now v\d+/, '').replace(/ · changed [^·]*/, '').replace(/ · made offline/, ', made with no signal').replace(/ \([\d.]+ KB\)/, '').replace(/ ·\s*(J|Q|PO|CT)-\d+$/, '').replace(/ [a-z0-9]{10,} /, ' a change ');
 const redact = (k, v) => (typeof v === 'string' && v.startsWith('data:') ? `<${v.slice(5, v.indexOf(';'))}, ${kb(v.length * 0.75 | 0)}>` : v);
 const short = (v) => (v == null || v === '' ? '∅' : typeof v === 'string' ? (v.startsWith('data:') ? `image, ${(v.length / 1365).toFixed(0)} KB` : v.length > 46 ? JSON.stringify(v.slice(0, 46) + '…') : JSON.stringify(v)) : Array.isArray(v) ? `[${v.length} item${v.length === 1 ? '' : 's'}]` : typeof v === 'object' ? JSON.stringify(v).slice(0, 60) : String(v));
 
@@ -169,11 +188,9 @@ function drawStats() {
       ]
     : [
         ['Connection', conn],
-        ['Changes recorded', db.log.length.toLocaleString('en-US') + (st.pending ? ` · ${st.pending} waiting for the server` : '')],
-        ['Records in memory', `${db.jobs.length.toLocaleString('en-US')} jobs · ${db.customers.length} ${IND.customersLabel.toLowerCase()}`],
-        ['Phone', F.online ? 'Online, nothing waiting' : `Offline · ${F.outbox.length} change${F.outbox.length === 1 ? '' : 's'} saved on the phone`],
-        ['Refused as unsafe', `${refused.length + st.refused}`],
-        ['Last change took', H.applyMs.length ? fmtMs(H.applyMs.at(-1)) : '–'],
+        ['Changes you made', db.log.length.toLocaleString('en-US') + (st.pending ? ` · ${st.pending} still sending` : '')],
+        ["Technician's phone", F.online ? 'Has signal' : `No signal · ${F.outbox.length} change${F.outbox.length === 1 ? '' : 's'} saved, will send later`],
+        ['Blocked as unsafe', `${refused.length + st.refused}`],
       ];
   stats.innerHTML = cells.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
 }
@@ -198,7 +215,7 @@ function drawMap(body) {
   const edges = EDGES.map(([a, b]) => { const [x1, y1] = NODES[a], [x2, y2] = NODES[b]; return `<line id="ed-${a}-${b}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><text class="ec" id="ec-${a}-${b}" x="${(x1 + x2) / 2 + 8}" y="${(y1 + y2) / 2}">${counts[a + b] || ''}</text>`; }).join('');
   body.innerHTML = `<p class="hp">${dev()
     ? 'Every node writes to one log. Fan-out is BroadcastChannel locally and a WebSocket to a per-session Durable Object, which validates, sequences and hash-chains each event. Integrations hang off the same log.'
-    : 'This is the whole system on one page. Every app writes into the same record, and that record keeps everything else in step. Click around the demo and watch the dots move.'}</p>
+    : 'The whole system on one page. Each box is a part of the business. Every change goes into the shared record in the middle, and from there to everything else that needs to know.'}</p>
     <svg class="hmap" viewBox="0 0 400 296" role="img" aria-label="Map of the system"><g class="eds">${edges}</g>${nodes}<g id="dots"></g></svg>
     <div class="hnow" id="hnow">${esc(lastWords())}</div>
     <div class="hs one" id="mst"></div>`;
@@ -210,11 +227,11 @@ function mapStatus() {
   H.el.querySelector('#nd-server')?.classList.toggle('dim', !st.room);
   H.el.querySelector('#nd-field')?.classList.toggle('warn', !F.online);
   box.innerHTML = [
-    [dev() ? 'Server' : 'Secure server', st.room ? (st.state === 'live' ? (dev() ? `connected · ${st.acked} acked · rtt ${st.latency ?? '–'} ms` : `Connected · ${st.acked} confirmed`) : st.state) : dev() ? 'idle (no room)' : 'Not in use. Open the demo on your phone to start a live session.'],
+    [dev() ? 'Server' : 'Secure server', st.room ? (st.state === 'live' ? (dev() ? `connected · ${st.acked} acked · rtt ${st.latency ?? '–'} ms` : `Connected · ${st.acked} confirmed`) : st.state) : dev() ? 'idle (no room)' : 'Not in use yet. Press "On your phone" at the top to connect your real phone.'],
     [dev() ? 'Phone outbox' : 'Phone', F.online ? (dev() ? 'online · 0 queued' : 'Online') : `${dev() ? 'offline · queued' : 'Offline, saving changes'}: ${F.outbox.length}`],
   ].map(([k, v]) => `<div><span>${k}</span><b>${esc(String(v))}</b></div>`).join('');
 }
-const lastWords = () => { const t = traces.at(-1); return t ? `${KINDS[t.kind]?.[0] || 'Info'}: ${t.msg}` : 'Waiting for something to happen…'; };
+const lastWords = () => { const t = traces.at(-1); return t ? `${dev() ? (KINDS[t.kind]?.[0] || 'Info') : 'Just now'}: ${dev() ? t.msg : plainMsg(t.msg)}` : 'Waiting for something to happen. Click something in the demo.'; };
 const route = (t) => {
   const e = t.detail?.e; const a = e?.actor || '';
   const from = a.startsWith('t') ? 'field' : a.startsWith('client:') ? 'portal' : 'office';
@@ -253,16 +270,17 @@ const sec = { headers: null, attacks: [] };
 function drawSec(body) {
   body.innerHTML = `<p class="hp">${dev()
     ? 'Checks below are run live against this page and, in a live session, the real server. Nothing is hard-coded: reload over plain HTTP or a dev server without headers and the results change.'
-    : 'A demo should be as safe as the real thing. Here is what protects it, checked live as you watch. Then try to break it yourself.'}</p>
-    <div class="hchk" id="chk"></div>
+    : 'Anyone on the internet can use this demo, so it is protected like a real system. Try to break it, then see what stopped you.'}</p>
     <h5 class="hh5">${dev() ? 'Attack it' : 'Try to break it'}</h5>
     <div class="atk">
-      <button data-a="xss">${dev() ? 'XSS: payload + inline &lt;script&gt;' : 'Sneak in a script'}</button>
-      <button data-a="forge">${dev() ? 'Forge an event (proto, js: URL, bad actor)' : 'Send a fake change'}</button>
-      <button data-a="tamper">${dev() ? 'Rewrite history, verify chain' : 'Secretly edit history'}</button>
-      <button data-a="flood">${dev() ? 'Flood the server (60 events)' : 'Flood the server'}</button>
+      <button data-a="xss"><b>${dev() ? 'XSS: payload + inline &lt;script&gt;' : 'Sneak in a script'}</b>${dev() ? '' : '<small>Hide harmful code in a form, the way hackers steal data</small>'}</button>
+      <button data-a="forge"><b>${dev() ? 'Forge events (proto, js: URL, actor)' : 'Send a fake change'}</b>${dev() ? '' : '<small>Pretend to be an admin and change things you shouldn\'t</small>'}</button>
+      <button data-a="tamper"><b>${dev() ? 'Rewrite history, verify chain' : 'Secretly edit history'}</b>${dev() ? '' : '<small>Quietly change an old record and hope nobody notices</small>'}</button>
+      <button data-a="flood"><b>${dev() ? 'Flood the server (60 events)' : 'Flood the server'}</b>${dev() ? '' : '<small>Send so much at once that it falls over</small>'}</button>
     </div>
-    <div class="ares" id="ares">${sec.attacks.map(attackHtml).join('')}</div>`;
+    <div class="ares" id="ares">${sec.attacks.map(attackHtml).join('')}</div>
+    <h5 class="hh5">${dev() ? 'Live checks' : 'What protects it, checked right now'}</h5>
+    <div class="hchk" id="chk"></div>`;
   body.querySelectorAll('.atk button').forEach((b) => (b.onclick = () => attack(b.dataset.a, b)));
   runChecks();
 }
@@ -290,8 +308,8 @@ async function runChecks() {
   box.innerHTML = items.map(([ok, a, b, d]) => `<div class="ck ${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '!'}</i><div><b>${esc(a)}</b><span>${esc(dev() ? d : b)}</span></div></div>`).join('');
 }
 
-function attackHtml(a) { return `<div class="ar ${a.ok ? 'ok' : 'no'}"><b>${esc(a.title)}</b><span>${esc(dev() ? a.dev : a.plain)}</span></div>`; }
-function report(a) { sec.attacks.unshift(a); sec.attacks.length = Math.min(sec.attacks.length, 6); const box = H.el.querySelector('#ares'); if (box) box.innerHTML = sec.attacks.map(attackHtml).join(''); }
+function attackHtml(a) { return `<div class="ar ${a.ok ? 'ok' : 'no'}"><b>${dev() || !a.verdict ? '' : `<em>${esc(a.verdict)}</em> `}${esc(a.title)}</b><span>${esc(dev() ? a.dev : a.plain)}</span></div>`; }
+function report(a) { a.verdict ??= a.ok && !a.info ? 'Stopped.' : ''; sec.attacks.unshift(a); sec.attacks.length = Math.min(sec.attacks.length, 6); const box = H.el.querySelector('#ares'); if (box) box.innerHTML = sec.attacks.map(attackHtml).join(''); }
 
 async function attack(kind, btn) {
   btn.disabled = true;
@@ -315,7 +333,7 @@ const ATTACKS = {
     document.removeEventListener('securitypolicyviolation', onV);
     const ran = window.__pwned === 2; probe.remove(); delete window.__pwned;
     report({ ok: escaped && !ran, title: ran ? 'Script ran' : 'Script stopped twice',
-      plain: ran ? 'The text was made harmless, but this server is not sending the safety header, so the injected script ran. On fulcrum.contact it is blocked.' : 'We typed a booby-trapped image into a field. It showed up as plain text. Then we forced a script into the page, and the browser refused to run it.',
+      plain: ran ? 'The harmful text was shown as plain text, but this test server is missing a safety setting, so the forced script ran. On fulcrum.contact it is blocked.' : 'We hid harmful code in some text. It was shown as harmless plain text. Then we forced code straight into the page, and your browser refused to run it.',
       dev: `esc(): ${escaped ? 'payload rendered as text, no <img> element created' : 'FAILED'}. Inline <script>: ${ran ? 'executed (no CSP header on this origin)' : blocked ? "blocked by CSP script-src 'self' (securitypolicyviolation fired)" : 'did not execute'}.` });
   },
   // 2. A forged change that tries prototype pollution, a script URL as a
@@ -340,7 +358,7 @@ const ATTACKS = {
       server = `server refused ${live.status().refused - r0} of ${forged.length}`;
     }
     report({ ok: local === forged.length && ({}).isAdmin === undefined, title: `${local} of ${forged.length} fake changes refused`,
-      plain: `We sent four fake changes: one tried to make itself an admin, one hid a script in a photo, one came from a user who doesn't exist, one tried to delete everything. None got in. ${live.room() ? 'The server turned them away too.' : ''}`,
+      plain: `We sent four fake changes: one tried to make itself an admin, one hid code inside a photo, one came from a user who doesn't exist, and one tried to delete everything. None of them got in.${live.room() ? ' The server turned them away too.' : ''}`,
       dev: `Local guard: ${local}/${forged.length} rejected (__proto__ key, javascript: URL, actor "admin", type "db.drop"). Object.prototype.isAdmin = ${String(({}).isAdmin)}. ${server}.` });
   },
   // 3. Change one old event in a copy of the log and re-check the chain.
@@ -349,20 +367,20 @@ const ATTACKS = {
     await extendChain();
     const copy = JSON.parse(JSON.stringify(db.log));
     const i = copy.findIndex((e) => e.type === 'job.update' && e.patch) ;
-    if (i < 0 || copy.length < 2) return report({ ok: true, title: 'Nothing to tamper with yet', plain: 'Make a few changes first (or play the story), then try again.', dev: 'Log has no job.update events yet.' });
+    if (i < 0 || copy.length < 2) return report({ ok: true, info: true, title: 'Nothing to edit yet', plain: 'Press Play the story at the top (or change a job yourself), then try again.', dev: 'Log has no job.update events yet.' });
     const e = copy[i]; const k = Object.keys(e.patch)[0];
     e.patch[k] = typeof e.patch[k] === 'number' ? Math.round(e.patch[k] / 10) : 'edited';
     const t0 = performance.now(); const fresh = await hashAll(copy); const ms = performance.now() - t0;
     const broken = fresh.findIndex((h, j) => h !== chain.hashes[j]);
     const after = fresh.filter((h, j) => h !== chain.hashes[j]).length;
     report({ ok: broken === i, title: `Edit caught at change #${broken + 1}`,
-      plain: `We quietly changed one old entry (change #${i + 1}, on ${e.jobId}). The check spotted it straight away, and every one of the ${after} changes after it no longer matches either.`,
+      plain: `We quietly changed an old entry (on job ${e.jobId}). Every entry is sealed with a fingerprint of all the ones before it, so the edit was spotted straight away.`,
       dev: `Mutated log[${i}].patch.${k}. Recomputed ${copy.length} hashes in ${ms.toFixed(1)} ms: first mismatch at index ${broken}, ${after} hashes differ. Original head ${chain.hashes.at(-1).slice(0, 16)}… vs tampered ${fresh.at(-1).slice(0, 16)}….` });
   },
   // 4. Burst 60 (invalid) events at the server. They are refused for being
   //    invalid until the per-connection rate limit kicks in. Nothing is stored.
   async flood() {
-    if (!live.room() || live.status().state !== 'live') return report({ ok: true, title: 'Start a live session first', plain: 'This one talks to the real server. Open the demo on your phone (the QR button at the top) and try again.', dev: 'Requires an open WebSocket to the room Durable Object.' });
+    if (!live.room() || live.status().state !== 'live') return report({ ok: true, info: true, title: 'Connect your phone first', plain: 'This one attacks the real server, which is only used when a phone is connected. Press "On your phone" at the top, scan the code, then try again.', dev: 'Requires an open WebSocket to the room Durable Object.' });
     const seen = { refused: 0, rate: 0 };
     const off = live.onStatus(() => {});
     const r0 = live.status().refused;
@@ -373,7 +391,7 @@ const ATTACKS = {
     seen.refused = live.status().refused - r0;
     seen.rate = traces.slice(t0).filter((t) => t.kind === 'security' && /rate limit/.test(t.msg)).length;
     report({ ok: seen.rate > 0, title: `Server slowed it down after ${seen.refused} messages`,
-      plain: `We fired 60 changes at the server in under a second. It checked and refused the first ${seen.refused}, then stopped listening to this device for a few seconds. Nothing was stored.`,
+      plain: `We fired 60 changes at the server in under a second. It turned them all away, then stopped listening to this device for a few seconds. Nothing was saved, and the demo kept running for everyone else.`,
       dev: `60 events sent raw over the socket in one tick: ${seen.refused} rejected by guard.check (bad actor), ${seen.rate} hit the per-socket limit (40 / 10 s). Room storage unchanged.` });
   },
 };
@@ -383,7 +401,7 @@ function pct(a, p) { if (!a.length) return null; const s = [...a].sort((x, y) =>
 function drawPerfTab(body) {
   body.innerHTML = `<p class="hp">${dev()
     ? 'Measured in this tab with performance.now() and the Resource Timing API. No framework, no bundler, no runtime dependencies: plain ES modules served from the edge.'
-    : 'How fast it feels, measured right now on your device. Every click updates the screen in well under the blink of an eye (about 100 ms).'}</p>
+    : 'How fast it is, measured right now on your device. For comparison, a blink takes about 100 ms (a tenth of a second). Most changes here take less than 1 ms.'}</p>
     <div class="hs perf" id="pst"></div>
     <h5 class="hh5">${dev() ? 'apply() latency, last 60 events (ms)' : 'Time to apply each recent change'}</h5>
     <div class="spark" id="spark"></div>
