@@ -47,6 +47,7 @@ function buildSeed() {
   staff.push({ id: 't1', name: 'Mike Reyes', role: 'technician', title: IND.titles[0], skills: IND.t1Skills });
   for (let i = 2; i <= IND.staffCount; i++) staff.push({ id: 't' + i, name: person(), role: 'technician', title: IND.titles[i < 7 ? 0 : 1], skills: pick(IND.skills) });
   const techs = staff.filter((s) => s.role === 'technician');
+  techs.forEach((t) => (t.rate = t.id === 't1' ? 34 : between(24, 36)));
 
   const address = () => { const st = pick(IND.streets); return `${between(1, 98) * 100 + between(0, 99)} ${st[0]}, Austin, TX ${st[1]}`; };
   const slug = (n) => n.toLowerCase().replace(/[^a-z]/g, '');
@@ -113,10 +114,60 @@ function buildSeed() {
   const blank = { photos: [], signature: null, checkin: null, checklist: null, invoiceNo: null, paidAt: null, v: 1 };
   jobs.push({ id: 'J-20481', customerId: first.id, siteId: first.sites[0].id, title: S.main.title, techId: 't1', status: 'scheduled', start: at(0, 30), hours: 2, price: S.main.price, notes: S.main.notes, approved: true, ...blank });
   jobs.push({ id: 'J-20482', customerId: first.id, siteId: first.sites[0].id, title: S.second.title, techId: 't1', status: 'scheduled', start: at(3), hours: 2, price: S.second.price, notes: S.second.notes, approved: true, ...blank });
-  jobs.push({ id: 'J-20483', customerId: first.id, siteId: first.sites[0].id, title: S.quote.title, techId: null, status: 'new', start: new Date(TODAY.getTime() + 3 * DAY + 9 * 3600000).toISOString(), hours: 6, price: S.quote.price, notes: S.quote.notes, approved: false, ...blank });
   const mikeToday = jobs.filter((j) => j.techId === 't1' && sameDay(j.start, TODAY) && !j.id.startsWith('J-2048'));
   mikeToday.forEach((j, i) => { if (i > 1) j.techId = 't2'; });
-  return { staff, customers, jobs };
+  return { staff, customers, jobs, ...seedBusiness(r, pick, between, customers, techs, at) };
+}
+
+
+// Quotes, recurring contracts, stock and purchase orders. Seeded the same way
+// as the jobs, so every visitor sees the same company.
+export const CATALOG = IND.parts.map(([sku, name, cost, stock, reorder, supplier, use]) => ({ sku, name, cost, stock, reorder, supplier, use }));
+export const LABOR_RATE = IND.key === 'logistics' ? 85 : 95; // what the client pays per hour on a quote
+export const svcByName = (n) => SERVICES.find((s) => s.name === n);
+export function defaultParts(svc) { return CATALOG.filter((p) => p.use[svc]).map((p) => ({ sku: p.sku, qty: p.use[svc] })); }
+export function quoteLines(svcName) {
+  const svc = svcByName(svcName) || SERVICES[0];
+  const parts = defaultParts(svc.name).map((x) => { const p = CATALOG.find((c) => c.sku === x.sku); return { d: p.name, q: x.qty, p: Math.round(p.cost * 1.6) }; });
+  return [{ d: `Labor, ${IND.worker}`, q: svc.hrs, p: LABOR_RATE }, ...parts];
+}
+export const linesTotal = (lines) => lines.reduce((s, l) => s + l.q * l.p, 0);
+
+function seedBusiness(r, pick, between, customers, techs, at) {
+  const D = 86400000, iso = (t) => new Date(t).toISOString();
+  const quotes = [];
+  let q = 3100;
+  const qStat = ['accepted', 'accepted', 'accepted', 'declined', 'sent', 'sent', 'sent', 'requested', 'draft', 'accepted', 'sent', 'expired'];
+  qStat.forEach((status, i) => {
+    const c = customers[1 + Math.floor(r() * (customers.length - 1))];
+    const svc = pick(SERVICES.filter((x) => x.hrs >= 3));
+    const lines = quoteLines(svc.name);
+    const created = TODAY.getTime() - between(1, 26) * D;
+    quotes.push({ id: 'Q-' + q++, customerId: c.id, siteId: c.sites[0].id, title: svc.name, svc: svc.name, status, lines, total: linesTotal(lines), request: '', createdAt: iso(created), sentAt: status === 'requested' || status === 'draft' ? null : iso(created + D), acceptedAt: status === 'accepted' ? iso(created + between(2, 5) * D) : null, signature: null, signedBy: status === 'accepted' ? c.contact : null, jobId: null, by: 'u2' });
+  });
+  const S = IND.story;
+  const lines = quoteLines(svcByName(S.quote.title) ? S.quote.title : SERVICES.find((x) => x.hrs >= 4).name);
+  quotes.push({ id: 'Q-' + q++, customerId: customers[0].id, siteId: customers[0].sites[0].id, title: S.quote.title, svc: svcByName(S.quote.title) ? S.quote.title : SERVICES.find((x) => x.hrs >= 4).name, status: 'sent', lines, total: linesTotal(lines), request: S.quote.notes, createdAt: iso(TODAY.getTime() - 2 * D), sentAt: iso(TODAY.getTime() - D), acceptedAt: null, signature: null, signedBy: null, jobId: null, by: 'u2', validUntil: iso(TODAY.getTime() + 29 * D) });
+
+  const contracts = [];
+  const per = { weekly: 52 / 12, monthly: 1, quarterly: 1 / 3 };
+  const fc = IND.firstContract;
+  contracts.push({ id: 'CT-101', customerId: customers[0].id, siteId: customers[0].sites[0].id, name: fc[2], svc: fc[0], every: fc[1], price: fc[3], start: iso(TODAY.getTime() - 220 * D), next: iso(TODAY.getTime() + 9 * D + 9 * 3600000), active: true, visits: 7 });
+  for (let i = 0; i < 15; i++) {
+    const [svc, every] = pick(IND.contracts);
+    const c = customers[1 + Math.floor(r() * (customers.length - 1))];
+    const base = svcByName(svc);
+    contracts.push({ id: 'CT-' + (102 + i), customerId: c.id, siteId: c.sites[0].id, name: `${every[0].toUpperCase() + every.slice(1)} ${svc.toLowerCase()}`, svc, every, price: Math.round(between(base.price[0], base.price[1]) * 0.9 / 5) * 5, start: iso(TODAY.getTime() - between(30, 700) * D), next: iso(TODAY.getTime() + between(i < 4 ? 1 : 3, i < 4 ? 6 : 40) * D + (8 + between(0, 6)) * 3600000), active: r() > 0.08, visits: between(2, 30) });
+  }
+  contracts.forEach((c) => (c.monthly = Math.round(c.price * per[c.every])));
+
+  const stock = Object.fromEntries(CATALOG.map((p) => [p.sku, p.stock]));
+  const pos = [];
+  const low = CATALOG.find((p) => p.stock - 1 <= p.reorder && p.stock > p.reorder && !Object.keys(p.use).includes(S.main.title)) || CATALOG[CATALOG.length - 1];
+  pos.push({ id: 'PO-2207', supplier: low.supplier, lines: [{ sku: low.sku, qty: low.reorder * 3 }], status: 'sent', createdAt: iso(TODAY.getTime() - 2 * D), sentAt: iso(TODAY.getTime() - 2 * D), receivedAt: null, auto: false, by: 'u4' });
+  const p2 = CATALOG[1];
+  pos.push({ id: 'PO-2206', supplier: p2.supplier, lines: [{ sku: p2.sku, qty: p2.reorder * 2 }, { sku: CATALOG[0].sku, qty: 10 }], status: 'received', createdAt: iso(TODAY.getTime() - 9 * D), sentAt: iso(TODAY.getTime() - 9 * D), receivedAt: iso(TODAY.getTime() - 6 * D), auto: true, by: 'system' });
+  return { quotes, contracts, pos, stock, tsok: [] };
 }
 
 export function sameDay(iso, d) { const x = new Date(iso); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth() && x.getDate() === d.getDate(); }
@@ -130,14 +181,28 @@ const KEY = live.room() ? 'corva-room-' + live.room() : `corva-demo-v2-${IND.key
 const listeners = new Set();
 const chan = 'BroadcastChannel' in self ? new BroadcastChannel('corva-demo-' + KEY) : null;
 
-export const db = { staff: [], customers: [], jobs: [], byId: new Map(), events: [], sync: [], log: [], ids: new Set() };
+export const db = { staff: [], customers: [], jobs: [], quotes: [], contracts: [], pos: [], stock: {}, tsok: [], byId: new Map(), events: [], sync: [], log: [], ids: new Set() };
+export const COLLS = ['quotes', 'contracts', 'pos', 'tsok'];
+export const rec = (coll, id) => db[coll].find((x) => x.id === id);
 
 function index() { db.byId = new Map(db.jobs.map((j) => [j.id, j])); db.staffById = new Map(db.staff.map((s) => [s.id, s])); db.custById = new Map(db.customers.map((c) => [c.id, c])); }
 
 function applyEvent(e) {
   if (e.id) { if (db.ids.has(e.id)) return false; db.ids.add(e.id); }
   if (e.type === 'job.create') { if (db.byId.has(e.job.id)) return false; db.jobs.push({ ...e.job }); db.byId.set(e.job.id, db.jobs[db.jobs.length - 1]); }
-  else if (e.type === 'job.update') { const j = db.byId.get(e.jobId); if (j) { Object.assign(j, e.patch); j.v = (j.v || 1) + 1; } }
+  else if (e.type === 'job.update') {
+    const j = db.byId.get(e.jobId);
+    if (j) {
+      if (e.patch.parts && !j.partsUsed) e.patch.parts.forEach((p) => (db.stock[p.sku] = (db.stock[p.sku] ?? 0) - p.qty));
+      Object.assign(j, e.patch); if (e.patch.parts) j.partsUsed = true; j.v = (j.v || 1) + 1;
+    }
+  }
+  else if (e.type === 'rec.create') { if (!COLLS.includes(e.coll) || rec(e.coll, e.recId)) return false; db[e.coll].push({ ...e.rec }); }
+  else if (e.type === 'rec.update') {
+    const x = COLLS.includes(e.coll) && rec(e.coll, e.recId); if (!x) return false;
+    if (e.coll === 'pos' && e.patch.status === 'received' && x.status !== 'received') x.lines.forEach((l) => (db.stock[l.sku] = (db.stock[l.sku] ?? 0) + l.qty));
+    Object.assign(x, e.patch);
+  }
   else if (e.type === 'sync.log') db.sync.unshift(e.entry);
   else return false;
   if (e.type !== 'sync.log') db.events.unshift(e);
@@ -148,6 +213,7 @@ function applyEvent(e) {
 export function load() {
   const seed = buildSeed();
   Object.assign(db, seed, { events: [], sync: [], log: [], ids: new Set() });
+  db.stock = { ...seed.stock };
   index();
   seedSyncLog();
   let saved = [];
@@ -182,7 +248,29 @@ export function commit(e, { broadcast = true } = {}) {
   if (e.type !== 'sync.log') trace('event', describe(e), { ms: performance.now() - t0, e });
   else trace('integration', `${e.entry.app}: ${e.entry.msg}`);
   live.send(e);
+  if (e.type === 'job.update' && e.patch.parts) setTimeout(reorderCheck, 900);
   return e;
+}
+
+// When a part drops to its reorder point, draft a purchase order to the
+// supplier, unless one is already open for that part.
+function reorderCheck() {
+  for (const p of CATALOG) {
+    if ((db.stock[p.sku] ?? 0) > p.reorder) continue;
+    if (db.pos.some((o) => o.status !== 'received' && o.lines.some((l) => l.sku === p.sku))) continue;
+    const qty = Math.max(p.reorder * 3 - (db.stock[p.sku] ?? 0), 2);
+    const draft = db.pos.find((o) => o.status === 'draft' && o.supplier === p.supplier);
+    if (draft) updateRec('pos', draft.id, { lines: [...draft.lines, { sku: p.sku, qty }] }, 'system', `added ${p.name} to ${draft.id}`);
+    else createRec('pos', nextId('pos', 'PO-'), { supplier: p.supplier, lines: [{ sku: p.sku, qty }], status: 'draft', createdAt: new Date().toISOString(), sentAt: null, receivedAt: null, auto: true, by: 'system' }, 'system', `drafted a purchase order to ${p.supplier}: ${p.name} is down to ${db.stock[p.sku]}`);
+  }
+}
+
+export function nextId(coll, prefix) { return prefix + (Math.max(0, ...db[coll].map((x) => +x.id.replace(/\D/g, ''))) + 1); }
+export function createRec(coll, recId, recObj, actor, label) { return commit({ type: 'rec.create', coll, recId, rec: { id: recId, ...recObj }, actor, label }); }
+export function updateRec(coll, recId, patch, actor, label) {
+  const x = rec(coll, recId); const prev = {};
+  for (const k of Object.keys(patch)) prev[k] = x?.[k];
+  return commit({ type: 'rec.update', coll, recId, patch, prev, actor, label });
 }
 
 // An event that arrived from another tab or another device.
@@ -196,6 +284,7 @@ function receive(e, via) {
 export function describe(e) {
   const who = e.actor?.startsWith('client:') ? db.custById.get(e.actor.slice(7))?.contact : db.staffById.get(e.actor)?.name;
   if (e.type === 'job.create') return `${who || 'Someone'} created ${e.jobId} (${e.job.title})`;
+  if (e.type.startsWith('rec.')) return `${who || 'System'} ${e.label} · ${e.recId}`;
   const j = db.byId.get(e.jobId);
   return `${who || 'Someone'} ${e.label} on ${e.jobId} · changed ${Object.keys(e.patch).join(', ')} · now v${j?.v ?? '?'}${e.offline ? ' · made offline' : ''}`;
 }

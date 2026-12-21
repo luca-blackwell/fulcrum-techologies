@@ -28,6 +28,10 @@ const P = {
   code: '<path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5l3.5 3.5-3.5 3.5"/>',
   down: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/>',
   msg: '<path d="M2.5 3.5h11v7.5H7l-3 2.5v-2.5H2.5z"/>',
+  repeat: '<path d="M3 6.5a4.5 4.5 0 0 1 8-2.6M13 9.5a4.5 4.5 0 0 1-8 2.6"/><path d="M11.5 1.8v2.4H9.1M4.5 14.2v-2.4h2.4"/>',
+  box: '<path d="M2.5 5 8 2.2 13.5 5v6L8 13.8 2.5 11z"/><path d="M2.5 5 8 7.8 13.5 5M8 7.8v6"/>',
+  clock: '<circle cx="8" cy="8" r="5.8"/><path d="M8 4.6V8l2.3 1.5"/>',
+  trend: '<path d="M2 12.5 6 8.5l2.5 2.5L14 5.5"/><path d="M10.5 5.5H14V9"/>',
   doc: '<path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3M6 8h4.5M6 10.5h4.5"/>',
 };
 export const ic = (n, cls = '') => `<svg class="${cls}" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;

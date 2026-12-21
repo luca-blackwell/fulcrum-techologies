@@ -55,7 +55,7 @@ async function contact(req, env) {
 const MAX_EVENTS = 3000;
 const MAX_MSG = 600 * 1024;
 const TTL = 24 * 3600 * 1000;
-const TYPES = new Set(['job.update', 'job.create', 'sync.log']);
+const TYPES = new Set(['job.update', 'job.create', 'sync.log', 'rec.create', 'rec.update']);
 const INDUSTRIES = new Set(['facilities', 'logistics', 'home']);
 
 export class Room extends DurableObject {

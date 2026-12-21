@@ -1,4 +1,4 @@
-import { db, TODAY, DAY, IND, STATUS_LABEL, updateJob, on, fmtTime, esc, customer, site, sameDay, person } from './data.js';
+import { db, TODAY, DAY, IND, CATALOG, defaultParts, STATUS_LABEL, updateJob, on, fmtTime, esc, customer, site, sameDay, person } from './data.js';
 import { ic, toast } from './ui.js';
 import { trace } from './trace.js';
 import * as live from './live.js';
@@ -88,7 +88,7 @@ function home(list) {
 function detail(j) {
   if (!j) { F.screen = 'home'; return home(myJobs()); }
   const checks = j.checklist || (CHECKS[j.title] || CHECKS.default).map((t) => ({ t, done: false }));
-  const d = F.draft[j.id] || (F.draft[j.id] = { checks, photos: [...j.photos], note: '' });
+  const d = F.draft[j.id] || (F.draft[j.id] = { checks, photos: [...j.photos], note: '', parts: defaultParts(j.svc || j.title).map((p) => ({ ...p })) });
   const started = j.status === 'in_progress';
   const finished = ['done', 'invoiced', 'paid'].includes(j.status);
   const ready = d.checks.every((c) => c.done) && d.photos.length && d.sig;
@@ -102,8 +102,10 @@ function detail(j) {
     ${j.checkin ? `<div class="mcard"><p>${ic('check')} Checked in at ${fmtTime(j.checkin.t)} · GPS ${j.checkin.lat.toFixed(4)}, ${j.checkin.lng.toFixed(4)} (±${j.checkin.acc} m)</p></div>` : ''}
     ${started ? `
       <div class="mcard"><h4>Checklist</h4>${d.checks.map((c, i) => `<label class="chk"><input type="checkbox" data-c="${i}" ${c.done ? 'checked' : ''}>${esc(c.t)}</label>`).join('')}</div>
+      <div class="mcard"><h4>${IND.key === 'logistics' ? 'Supplies used' : 'Parts used'}</h4>${d.parts.map((p, i) => { const c = CATALOG.find((x) => x.sku === p.sku); return `<div class="prt"><span>${esc(c.name)}<small>${db.stock[p.sku] ?? 0} in stock</small></span><button class="step" data-pm="${i}" aria-label="One less">−</button><b>${p.qty}</b><button class="step" data-pp="${i}" aria-label="One more">+</button></div>`; }).join('') || '<p>None yet.</p>'}
+        <select class="addp" id="addp"><option value="">+ Add a part from the van</option>${CATALOG.filter((c) => !d.parts.some((p) => p.sku === c.sku)).map((c) => `<option value="${c.sku}">${esc(c.name)}</option>`).join('')}</select></div>
       <div class="mcard"><div class="r"><h4>Photos</h4><span class="sp"></span><button class="btn sm" id="ph">${ic('cam')}Take photo</button><input type="file" accept="image/*" capture="environment" id="file" hidden></div>${d.photos.length ? `<div class="photos">${d.photos.map((p) => `<img src="${p}" alt="Site photo">`).join('')}</div>` : '<p>At least one photo is needed.</p>'}</div>
-      <div class="mcard"><h4>Note for the office</h4><textarea class="note" id="nt" rows="2" placeholder="Parts used, anything odd…">${esc(d.note)}</textarea></div>
+      <div class="mcard"><h4>Note for the office</h4><textarea class="note" id="nt" rows="2" placeholder="Anything the office should know…">${esc(d.note)}</textarea></div>
       <div class="mcard"><div class="r"><h4>Customer signature</h4><span class="sp"></span><button class="btn sm" id="clr">Clear</button></div><canvas class="pad" id="pad" width="560" height="240"></canvas></div>
       <button class="mbtn" id="done" ${ready ? '' : 'disabled'}>Complete job</button>
       ${ready ? '' : '<p class="muted" style="font-size:11.5px;text-align:center">Tick every step, add a photo and get a signature to finish</p>'}` : ''}
@@ -123,6 +125,9 @@ function wire() {
   $('#omw') && ($('#omw').onclick = () => onMyWay(j));
   el.querySelectorAll('[data-c]').forEach((c) => (c.onchange = () => { d.checks[+c.dataset.c].done = c.checked; draw(); }));
   $('#nt') && ($('#nt').oninput = (e) => { d.note = e.target.value; });
+  el.querySelectorAll('[data-pm]').forEach((b) => (b.onclick = () => { const p = d.parts[+b.dataset.pm]; p.qty = Math.max(0, p.qty - 1); if (!p.qty) d.parts.splice(+b.dataset.pm, 1); draw(); }));
+  el.querySelectorAll('[data-pp]').forEach((b) => (b.onclick = () => { d.parts[+b.dataset.pp].qty++; draw(); }));
+  $('#addp') && ($('#addp').onchange = (e) => { if (e.target.value) { d.parts.push({ sku: e.target.value, qty: 1 }); draw(); } });
   if ($('#ph')) {
     const coarse = matchMedia('(pointer:coarse)').matches;
     $('#ph').onclick = () => (coarse ? $('#file').click() : addPhoto(j, samplePhoto(j, d.photos.length)));
@@ -165,7 +170,7 @@ function addPhoto(j, dataUrl) { F.draft[j.id].photos.push(dataUrl); draw(); }
 
 function complete(j) {
   const d = F.draft[j.id];
-  const patch = { status: 'done', checklist: d.checks, photos: d.photos, signature: d.sig };
+  const patch = { status: 'done', checklist: d.checks, photos: d.photos, signature: d.sig, parts: d.parts.filter((p) => p.qty > 0), doneAt: new Date().toISOString() };
   if (d.note.trim()) patch.notes = (j.notes ? j.notes + '\n' : '') + ME() + ': ' + d.note.trim();
   submit(j.id, patch, 'completed the job');
   delete F.draft[j.id];

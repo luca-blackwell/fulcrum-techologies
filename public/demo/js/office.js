@@ -2,19 +2,20 @@ import { db, TODAY, DAY, IND, STATUSES, STATUS_LABEL, SERVICES, updateJob, creat
 import { ic, avatar, toast, palette, openOverlay, closeOverlay } from './ui.js';
 import { invoicePdf, downloadBlob } from './pdf.js';
 import { trace } from './trace.js';
+import * as ops from './ops.js';
 
 const ROLES = {
   owner: { user: 'u1', label: 'Owner', routes: '*', assign: true, money: true },
-  dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'jobs', 'schedule', 'customers', 'team'], assign: true, money: false },
-  finance: { user: 'u4', label: 'Finance', routes: ['dash', 'jobs', 'customers', 'invoices', 'reports', 'audit', 'integrations'], assign: false, money: true },
+  dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'quotes', 'jobs', 'schedule', 'contracts', 'customers', 'team', 'stock', 'timesheets'], assign: true, money: false },
+  finance: { user: 'u4', label: 'Finance', routes: ['dash', 'quotes', 'jobs', 'contracts', 'customers', 'stock', 'invoices', 'profit', 'timesheets', 'reports', 'audit', 'integrations'], assign: false, money: true },
 };
 const NAV = [
-  ['dash', 'Dashboard', 'home'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule', 'cal'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'],
-  ['-', 'Finance'], ['invoices', 'Invoices', 'inv'], ['reports', 'Reports', 'chart'],
+  ['dash', 'Dashboard', 'home'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule & map', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'],
+  ['-', 'Finance'], ['invoices', 'Invoices', 'inv'], ['profit', 'Profit & cash', 'trend'], ['timesheets', 'Timesheets & payroll', 'clock'], ['reports', 'Reports', 'chart'],
   ['-', 'Admin'], ['audit', 'Audit log', 'hist'], ['integrations', 'Integrations', 'plug'],
 ];
 
-export const S = { role: 'owner', route: 'dash', sel: null, filter: 'all', q: '', stress: null, day: 0 };
+export const S = { role: 'owner', route: 'dash', sel: null, filter: 'all', q: '', stress: null, day: 0, sched: 'timeline' };
 let root, mbody;
 const role = () => ROLES[S.role];
 const me = () => person(role().user);
@@ -23,6 +24,7 @@ export const actorName = (a) => (a?.startsWith('client:') ? customer(a.slice(7))
 
 export function mountOffice(el) {
   root = el;
+  ops.bind({ header, mb: () => mbody, role, me, openJob, route });
   shell();
   route(S.route);
   on((e) => {
@@ -32,7 +34,8 @@ export function mountOffice(el) {
     if (mbody && keep) mbody.scrollTop = keep;
     if (e.jobId) flashJob(e.jobId);
     if (e.actor && root.offsetParent && !Object.values(ROLES).some((r) => r.user === e.actor) && e.type !== 'sync.log') {
-      toast(`${esc(actorName(e.actor))} ${esc(e.label)} · ${e.jobId}`, { label: 'Open', run: () => openJob(e.jobId) });
+      const go = e.coll === 'quotes' ? () => { route('quotes'); ops.openQuote(e.recId); } : e.coll === 'pos' ? () => route('stock') : e.jobId ? () => openJob(e.jobId) : null;
+      toast(`${esc(actorName(e.actor))} ${esc(e.label)}${e.jobId && !e.label.includes(e.jobId) ? ' · ' + e.jobId : ''}`, go && { label: 'Open', run: go });
     }
     document.querySelectorAll('.kpi').forEach((k) => { k.classList.remove('flash'); void k.offsetWidth; k.classList.add('flash'); });
   });
@@ -88,7 +91,8 @@ function drawMain() {
     mbody.innerHTML = `<div class="lockpage">${ic('lock')}<b>${esc(me().name)} can't see this page</b>${role().label} accounts don't have access to ${NAV.find((n) => n[0] === S.route)[1].toLowerCase()}. Switch to the owner in the bottom left to see it.</div>`;
     return;
   }
-  ({ dash, jobs, schedule, customers, team, invoices, reports, audit, integrations })[S.route]();
+  if (S.route !== 'schedule' || S.sched !== 'map') ops.stopMap();
+  ({ dash, jobs, schedule, customers, team, invoices, reports, audit, integrations, quotes: ops.quotes, contracts: ops.contracts, stock: ops.stock, timesheets: ops.timesheets, profit: ops.profit })[S.route]();
 }
 
 // ---------- dashboard ----------
@@ -275,6 +279,8 @@ function drawer(id) {
       ${role().money ? `<dt>Value</dt><dd>${fmtMoney(j.price)}${j.invoiceNo ? ` <span class="muted mono">${j.invoiceNo}</span>` : ''}</dd>` : ''}
       <dt>Client approval</dt><dd>${j.approved ? '<span style="color:var(--green)">Approved</span>' : '<span class="muted">Waiting for client</span>'}</dd>
     </dl>
+    ${j.quoteId || j.contractId ? `<div class="note">${j.quoteId ? `${ic('doc')} From quote <a href="#" data-qo="${j.quoteId}">${j.quoteId}</a>, signed by ${esc(c.contact)}` : `${ic('repeat')} Booked automatically from contract ${j.contractId}`}</div>` : ''}
+    ${ops.costing(j)}
     <div><div class="lbl">Notes</div><textarea class="note" id="notes" ${role().assign ? '' : 'readonly'}>${esc(j.notes)}</textarea></div>
     ${j.enRoute && !j.checkin ? `<div><div class="lbl">On the way</div><div class="note">${ic('car')} Left at ${fmtTime(j.enRoute.t)}, arriving around ${fmtTime(j.enRoute.eta)}. ${esc(c.contact)} got a text.</div></div>` : ''}
     ${j.checkin ? `<div><div class="lbl">Check-in</div><div class="note">${ic('pin')} ${j.checkin.lat.toFixed(5)}, ${j.checkin.lng.toFixed(5)} · ${fmtTime(j.checkin.t)} · ${j.checkin.real ? `real GPS from the phone, accurate to ${j.checkin.acc} m` : `within ${j.checkin.acc} m of the site`}</div></div>` : ''}
@@ -293,6 +299,7 @@ function drawer(id) {
   const notes = d.querySelector('#notes');
   notes.onchange = () => { const e = updateJob(j.id, { notes: notes.value }, me().id, 'edited the notes'); undoToast(e, 'Notes saved'); };
   d.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => act(j, b.dataset.act)));
+  d.querySelectorAll('[data-qo]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); ops.openQuote(a.dataset.qo); }));
 }
 
 function actions(j) {
@@ -350,7 +357,16 @@ export function newJob(prefill = {}) {
 // ---------- schedule ----------
 function schedule() {
   const day = new Date(TODAY.getTime() + S.day * DAY);
-  header('Schedule', `<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
+  const tg = `<div class="chips seg"><button class="chip ${S.sched === 'timeline' ? 'on' : ''}" data-sv="timeline">Timeline</button><button class="chip ${S.sched === 'map' ? 'on' : ''}" data-sv="map">${ic('pin')}Live map</button></div>`;
+  if (S.sched === 'map') {
+    header('Schedule', tg);
+    root.querySelectorAll('[data-sv]').forEach((b) => (b.onclick = () => { S.sched = b.dataset.sv; ops.stopMap(); schedule(); }));
+    mbody.innerHTML = '<div id="mapbox"></div>';
+    ops.map(mbody.querySelector('#mapbox'));
+    return;
+  }
+  header('Schedule', `${tg}<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
+  root.querySelectorAll('[data-sv]').forEach((b) => (b.onclick = () => { S.sched = b.dataset.sv; schedule(); }));
   root.querySelector('#dp').onclick = () => { S.day--; schedule(); };
   root.querySelector('#dn').onclick = () => { S.day++; schedule(); };
   root.querySelector('#dt').onclick = () => { S.day = 0; schedule(); };
@@ -436,21 +452,23 @@ function reports() {
 
 function audit() {
   header('Audit log', '<span class="muted">Every change, who made it and when. Nothing is ever silently overwritten.</span>');
-  const ev = db.events.filter((e) => e.jobId);
-  mbody.innerHTML = ev.length ? `<div class="list">${ev.map((e) => `<div class="li">${avatar(actorName(e.actor))}<div><b style="font-weight:500">${esc(actorName(e.actor))}</b> <span class="muted">${esc(e.label)}</span> <span class="mono muted">${e.jobId}</span>${e.offline ? ' <span class="pill st-in_progress"><i></i>made offline</span>' : ''}<div class="muted mono" style="font-size:11px;margin-top:2px">${esc(diff(e))}</div></div><span class="sp"></span><span class="muted">${ago(e.t)}</span>${e.type === 'job.update' && role().assign ? `<button class="btn sm" data-u="${e.id}">${ic('undo')}Undo</button>` : ''}</div>`).join('')}</div>`
+  const ev = db.events.filter((e) => e.jobId || e.recId);
+  mbody.innerHTML = ev.length ? `<div class="list">${ev.map((e) => `<div class="li">${avatar(actorName(e.actor))}<div><b style="font-weight:500">${esc(actorName(e.actor))}</b> <span class="muted">${esc(e.label)}</span> <span class="mono muted">${e.jobId || e.recId}</span>${e.offline ? ' <span class="pill st-in_progress"><i></i>made offline</span>' : ''}<div class="muted mono" style="font-size:11px;margin-top:2px">${esc(diff(e))}</div></div><span class="sp"></span><span class="muted">${ago(e.t)}</span>${e.type === 'job.update' && role().assign ? `<button class="btn sm" data-u="${e.id}">${ic('undo')}Undo</button>` : ''}</div>`).join('')}</div>`
     : `<div class="lockpage">${ic('hist')}<b>No changes yet</b>Edit a job, move something on the schedule or complete a job on the phone, and every change shows up here with who did it.</div>`;
   mbody.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { undo(b.dataset.u, me().id); toast('Change undone. The undo is logged too.'); }));
 }
 function diff(e) {
+  if (e.type === 'rec.create') return `+ new ${{ quotes: 'quote', contracts: 'contract', pos: 'purchase order', tsok: 'timesheet approval' }[e.coll]}`;
+  if (e.type === 'rec.update') return Object.keys(e.patch).filter((k) => !['lines', 'signature'].includes(k)).map((k) => `${k}: ${short(e.prev?.[k])} → ${short(e.patch[k])}`).join('   ') || Object.keys(e.patch).join(', ') + ' updated';
   if (e.type === 'job.create') return `+ ${e.job.title} for ${customer(e.job.customerId).name}`;
   return Object.keys(e.patch).filter((k) => !['photos', 'signature', 'checklist'].includes(k)).map((k) => `${k}: ${short(e.prev?.[k])} → ${short(e.patch[k])}`).join('   ') || Object.keys(e.patch).join(', ') + ' updated';
 }
-const short = (v) => (v == null || v === '' ? '∅' : typeof v === 'object' ? (v.lat ? 'GPS' : '…') : String(v).length > 28 ? String(v).slice(0, 28) + '…' : String(v));
+const short = (v) => (v == null || v === '' ? '∅' : Array.isArray(v) ? v.length + ' items' : typeof v === 'object' ? (v.lat ? 'GPS' : '…') : String(v).length > 28 ? String(v).slice(0, 28) + '…' : String(v));
 
 function integrations() {
   header('Integrations');
   const card = (name, color, letter, desc) => `<div class="int"><div style="display:flex;align-items:center;gap:10px"><span class="lg" style="background:${color}">${letter}</span><b>${name}</b><span class="sp" style="flex:1"></span><span class="sb">Demo mode</span></div><span class="muted">${desc}</span><span class="ok">${ic('check')}Connected · last sync ${ago(db.sync.find((s) => s.app === name)?.t || new Date(Date.now() - 600000).toISOString())}</span></div>`;
-  mbody.innerHTML = `<div class="ints">${card('Stripe', '#635bff', 'S', 'Clients pay invoices by card in the portal. Payouts reconcile automatically.')}${card('QuickBooks', '#2ca01c', 'Q', 'Invoices and payments sync both ways, so nobody types them twice.')}${card('Xero', '#13b5ea', 'X', 'Alternative to QuickBooks for companies that use Xero.')}</div>
+  mbody.innerHTML = `<div class="ints">${card('Stripe', '#635bff', 'S', 'Clients pay invoices by card in the portal. Payouts reconcile automatically.')}${card('QuickBooks', '#2ca01c', 'Q', 'Invoices and payments sync both ways, so nobody types them twice.')}${card('Xero', '#13b5ea', 'X', 'Alternative to QuickBooks for companies that use Xero.')}${card('Gusto', '#f45d48', 'G', 'Approved timesheets become payroll, with overtime worked out.')}${card('Twilio', '#e22d45', 'T', 'Texts to clients when a ' + IND.worker + ' is on the way, arrives or finishes.')}${card('Google Maps', '#34a853', 'M', 'Live positions, drive times and arrival estimates for the map.')}</div>
   <div class="card" style="margin:0 18px 18px"><h3>Sync log<span class="sp"></span><span class="muted" style="font-weight:400">In this demo the sync runs in your browser. In a client build these are live API connections.</span></h3>${db.sync.slice(0, 30).map((s) => `<div class="li"><span class="pill ${s.ok ? 'st-done' : 'st-cancelled'}"><i></i>${s.ok ? 'OK' : 'Failed'}</span><b style="font-weight:500;width:90px">${s.app}</b><span>${esc(s.msg)}</span><span class="sp"></span><span class="muted">${ago(s.t)}</span></div>`).join('')}</div>`;
 }
 
@@ -463,7 +481,7 @@ function keys(e) {
   if (!root.offsetParent) return;
   if (e.key === 'c') { e.preventDefault(); newJob(); }
   if (e.key === '/') { e.preventDefault(); route('jobs'); mbody.querySelector('#q')?.focus(); }
-  if (gMode) { const map = { d: 'dash', j: 'jobs', s: 'schedule', i: 'invoices', r: 'reports', a: 'audit', c: 'customers' }; if (map[e.key]) route(map[e.key]); gMode = false; return; }
+  if (gMode) { const map = { d: 'dash', j: 'jobs', s: 'schedule', i: 'invoices', r: 'reports', a: 'audit', c: 'customers', q: 'quotes', p: 'profit', t: 'timesheets', k: 'stock' }; if (map[e.key]) route(map[e.key]); gMode = false; return; }
   if (e.key === 'g') { gMode = true; setTimeout(() => (gMode = false), 900); }
   if (e.key === 'Escape' && S.sel) { S.sel = null; jobs(); }
 }

@@ -1,4 +1,5 @@
-import { db, load, reset, updateJob, IND, SEED_NOW, ownEvents, clearLocal, esc } from './data.js';
+import { db, load, reset, updateJob, IND, SEED_NOW, ownEvents, clearLocal, esc, CATALOG } from './data.js';
+import * as ops from './ops.js';
 import { mountOffice, openJob, route, setRole, S } from './office.js';
 import { mountField, fieldApi, setOnline, resolve, F } from './field.js';
 import { mountPortal, portalApi } from './portal.js';
@@ -141,18 +142,29 @@ async function story() {
   running = true; cancel = false;
   play.classList.add('running'); play.lastChild.textContent = 'Stop the story';
   try {
-    show('office'); setRole('owner'); openJob(STORY_JOB);
+    show('portal'); setRole('owner'); portalApi.ask(); await sleep(500);
+    coach('#askf', '1 · A request comes in', `${T.Client} needs more work done and asks for it in the portal, instead of an email that gets lost.`, 'left');
+    await sleep(3600);
+    const qid = portalApi.request(); await sleep(500);
+    show('office'); route('quotes'); ops.openQuote(qid); await sleep(500);
+    coach('.modal.wide', '2 · A quote in two minutes', `${disp} opens the request. The quote is already filled in from the price list, with the labor and parts the job needs.`, 'right');
+    await sleep(4400);
+    el('#qf')?.requestSubmit(); await sleep(900);
+    show('portal'); portalApi.sign(qid); await sleep(600); portalApi.autoSign();
+    coach('#signf', '3 · Signed on the spot', `${T.Client} reads the quote and signs it. Accepting turns it straight into a booked job, so nobody types it in again.`, 'left');
+    await sleep(3800); portalApi.accept(qid); await sleep(1400);
+    show('office'); openJob(STORY_JOB);
     await sleep(500);
-    coach('.drawer', '1 · Office', `${co} runs its day here. ${disp} has booked ${tech} on ${T.booking} for ${esc(db.custById.get('c1').name)}.`, 'left');
+    coach('.drawer', '4 · Office', `${co} runs its day here. ${disp} has booked ${tech} on ${T.booking} for ${esc(db.custById.get('c1').name)}.`, 'left');
     await sleep(4200);
     show('field'); fieldApi.open(STORY_JOB); await sleep(400);
-    coach('.phone', '2 · Field app', `${tech} taps On my way, which texts ${T.client} an arrival time. Then he ${T.arrive} and checks in. The app records his GPS position and the time.`, 'left');
+    coach('.phone', '5 · Field app', `${tech} taps On my way, which texts ${T.client} an arrival time. Then he ${T.arrive} and checks in. The app records his GPS position and the time.`, 'left');
     await sleep(2200); fieldApi.onMyWay(STORY_JOB); await sleep(1600); fieldApi.checkIn(STORY_JOB); await sleep(1400);
     show('portal'); await sleep(200);
-    coach('#plive .pj', '3 · Client portal', `${T.Client} got a text when ${tech} set off, and can see he's on site now. Nobody had to phone anyone.`, 'above');
+    coach('#plive .pj', '6 · Client portal', `${T.Client} got a text when ${tech} set off, and can see he's on site now. Nobody had to phone anyone.`, 'above');
     await sleep(4200);
     show('field'); await sleep(200);
-    coach('.phone', '4 · No signal', `${tech} ${T.lowSignal}. The app keeps working and saves everything on the phone.`, 'left');
+    coach('.phone', '7 · No signal', `${tech} ${T.lowSignal}. The app keeps working and saves everything on the phone.`, 'left');
     setOnline(false); await sleep(3400);
     fieldApi.tick(STORY_JOB); await sleep(700);
     fieldApi.photo(STORY_JOB); await sleep(700);
@@ -163,28 +175,36 @@ async function story() {
     fieldApi.complete(STORY_JOB); await sleep(1200);
     show('office'); await sleep(200);
     updateJob(STORY_JOB, { notes: T.officeNote }, 'u2', 'edited the notes');
-    coach('.drawer', '5 · Meanwhile, in the office', `${disp} updates the same job. ${tech} can't see it yet because he has no signal. This is where most apps lose data.`, 'left');
+    coach('.drawer', '8 · Meanwhile, in the office', `${disp} updates the same job. ${tech} can't see it yet because he has no signal. This is where most apps lose data.`, 'left');
     await sleep(4600);
     show('field'); await sleep(200);
-    coach('.phone', '6 · Signal is back', `The phone syncs what it saved. Two people changed the notes, so it asks ${tech} which to keep instead of overwriting.`, 'left');
+    coach('.phone', '9 · Signal is back', `The phone syncs what it saved. Two people changed the notes, so it asks ${tech} which to keep instead of overwriting.`, 'left');
     setOnline(true); await sleep(3800);
     if (F.conflict) { resolve('merge'); await sleep(2400); }
     show('office'); openJob(STORY_JOB); await sleep(400);
-    coach('.drawer', '7 · Back in the office', 'The finished job arrives with the photo, the signature and both notes. The history shows the work was done offline.', 'left');
+    coach('.drawer', '10 · Back in the office', 'The finished job arrives with the photo, the signature and both notes. The history shows the work was done offline.', 'left');
     await sleep(4400);
     el('.drawer [data-act="invoice"]')?.click(); await sleep(1400);
     show('portal'); portalApi.pay(STORY_JOB); await sleep(600);
-    coach('#portalview .pay', '8 · The client pays', `${T.Client} pays the invoice by card in the portal, using Stripe in test mode.`, 'above');
+    coach('#portalview .pay', '11 · The client pays', `${T.Client} pays the invoice by card in the portal, using Stripe in test mode.`, 'above');
     await sleep(3000); portalApi.submitPay(STORY_JOB); await sleep(2600);
     show('office'); route('integrations'); await sleep(300);
-    coach('.card', '9 · Accounting', 'The payment and invoice sync to QuickBooks on their own. Nobody types anything twice.', 'above');
+    coach('.card', '12 · Accounting', 'The payment and invoice sync to QuickBooks on their own. Nobody types anything twice.', 'above');
     await sleep(4000);
+    const used = CATALOG.find((p) => (db.stock[p.sku] ?? 0) <= p.reorder);
+    show('office'); openJob(STORY_JOB); await sleep(400);
+    { const b = el('.drawer .db'), c = el('.drawer .cost'); if (b && c) b.scrollTop += c.getBoundingClientRect().top - b.getBoundingClientRect().top - 90; } await sleep(300);
+    coach('.drawer .cost', '13 · What the job really made', `Labor comes from ${tech}'s check-in to finish, and parts from what he logged on the phone. The owner sees the real margin on every job, not a guess.`, 'left');
+    await sleep(4800);
+    route('stock'); await sleep(400);
+    coach('#office .mbody .po', '14 · Stock reorders itself', used ? `${tech} used the last spare ${used.name.toLowerCase()}, so a purchase order to ${used.supplier} was drafted. Finance approves it with one click.` : 'Parts come off stock as the field app logs them, and low items get a purchase order drafted automatically.', 'left');
+    await sleep(4800);
     route('audit'); await sleep(300);
     coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or switch the business at the top left.', 'right');
     await sleep(6500);
   } catch { /* stopped */ }
   endCoach(); running = false; cancel = false;
-  play.classList.remove('running'); play.lastChild.textContent = 'Play the 60-second story';
+  play.classList.remove('running'); play.lastChild.textContent = 'Play the story';
 }
 const el = (s) => document.querySelector(s);
 
