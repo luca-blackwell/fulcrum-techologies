@@ -8,7 +8,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const ROOM = /^\/api\/room\/([a-z0-9]{8,24})$/;
-const ALLOWED_ORIGINS = /^https:\/\/(www\.)?fulcrum\.contact$|^https:\/\/[a-z0-9-]+\.lucakleos\.workers\.dev$|^https:\/\/[a-z0-9-]+-fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const ALLOWED_ORIGINS = /^https:\/\/(www\.)?fulcrum\.contact$|^https:\/\/[a-z0-9-]+\.lucablackwell\.workers\.dev$|^https:\/\/[a-z0-9-]+-fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 export default {
   async fetch(req, env) {
