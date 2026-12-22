@@ -12,12 +12,13 @@ import { evacRun, carsAt } from './evac.js';
 import { SATS, look, toLocal } from './sat.js';
 import { SATPASS } from './engine.js';
 import { restoreTech, trackName } from './panels2.js';
+import { drawZones, drawTrails, saveForReport } from './ops.js';
 import { CHAPTERS, chapterAt, textOf, readTime, TOUR, TOUR_STEP_MS, val } from './story.js';
 import { whatWasClicked, nameFor, explainHtml, INTRO } from './guide.js';
 
 export const S = {
   t: 0, playing: false, speed: 1, actions: [], role: 'officer', panel: 'overview', sel: null,
-  layers: { roads: true, sensors: true, tracks: true, fire: true, odds: false, wind: true, grid: false, comms: false, coverage: false, airspace: false, contours: true },
+  layers: { roads: true, sensors: true, tracks: true, fire: true, odds: false, wind: true, grid: false, comms: false, coverage: false, airspace: false, contours: true, zones: false, trails: false },
   ens: null, ensProg: null, evacPlan: 'split', guided: true, chap: -1, hold: null,
   whatif: null, cov: null, covBusy: false, unmasked: false, audit: [], drawing: null, feed: 'C-3', story: true, intro: true, seen: 0, tour: null,
 };
@@ -30,6 +31,7 @@ export function act(a) {
 }
 export function rerun() {
   run(S.actions);
+  saveForReport();
   drawTicks();
   dirty = true;
 }
@@ -229,7 +231,7 @@ export function startEnsemble() {
 }
 
 // ---------------- layers ----------------
-const LAYERS = [['tracks', 'Moving things'], ['sensors', 'Sensors'], ['fire', 'Fire forecast'], ['odds', 'Fire odds'], ['wind', 'Wind'], ['grid', 'Power lines'], ['comms', 'Radio relays'], ['coverage', 'Camera coverage'], ['airspace', 'No-fly zones'], ['roads', 'Roads'], ['contours', 'Height lines']];
+const LAYERS = [['tracks', 'Moving things'], ['sensors', 'Sensors'], ['fire', 'Fire forecast'], ['odds', 'Fire odds'], ['wind', 'Wind'], ['grid', 'Power lines'], ['comms', 'Radio relays'], ['coverage', 'Camera coverage'], ['airspace', 'No-fly zones'], ['zones', 'Evacuation zones'], ['trails', 'Trails'], ['roads', 'Roads'], ['contours', 'Height lines']];
 function buildLayers() {
   const el = $('#layers');
   el.classList.add('glass');
@@ -265,9 +267,9 @@ function buildRoles() {
 
 // ---------------- rail + panels ----------------
 const RAIL = [
-  ['overview', 'Overview'], ['tracks', "What's moving"], ['cams', 'Cameras'], ['drones', 'Our drones'], ['teams', 'Crews and radio'], '-',
-  ['sats', 'Satellites'], ['fire', 'Fire forecast'], ['evac', 'Evacuation'], ['grid', 'Power'], ['devices', 'Equipment'], '-',
-  ['entities', 'Connections'], ['cases', 'Cases and evidence'], ['access', 'Who did what'],
+  ['overview', 'Overview'], ['threats', 'Threat queue'], ['tracks', "What's moving"], ['cams', 'Cameras'], ['drones', 'Our drones'], ['teams', 'Crews and radio'], ['crew', 'Crew phone'], '-',
+  ['sats', 'Satellites'], ['fire', 'Fire forecast'], ['zones', 'Evacuation zones'], ['evac', 'Evacuation traffic'], ['alert', 'Public alert'], ['grid', 'Power'], ['devices', 'Equipment'], '-',
+  ['rules', 'Rules'], ['entities', 'Connections'], ['cases', 'Cases and evidence'], ['report', 'Report and export'], ['access', 'Who did what'],
 ];
 export function renderRail() {
   const f = frame();
@@ -703,6 +705,7 @@ function mapUpdate(f) {
     if (c && c.c.left - c.c.safe > 0) { M.mark('evl', `<span class="l">${c.c.left - c.c.safe} cars leaving<small>${Math.round(c.c.safe / r.cars * 100)}% safe so far</small></span>`, 'place evac'); M.placeMark('evl', 0.9, -2.2, 60); }
   } else M.setCars(null);
   spotlight(f);
+  drawZones(M); drawTrails(M);
   // waypoint drawing preview
   if (S.drawing && S.drawing.pts.length) {
     const d = f.drones.find(x => x.id === S.drawing.drone);
