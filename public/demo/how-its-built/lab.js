@@ -5,6 +5,7 @@
 // and one list so you can watch each step.
 
 import { check } from '../js/guard.js';
+import { order } from '../js/route.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -193,4 +194,26 @@ function tableLab() {
   render();
 }
 
-guardLab(); chainLab(); offlineLab(); tableLab();
+// ================================================================ 5. ROUTES
+function routeLab() {
+  const svg = $('#r-svg'), out = $('#r-out'); if (!svg) return;
+  const mi = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 0.6) * 22 * 1.3;
+  const from = { x: 0.62, y: 0.58 };
+  let pts = [];
+  const rnd = () => ({ x: 0.06 + Math.random() * 0.88, y: 0.08 + Math.random() * 0.84 });
+  const line = (r, c, w, dash) => `<polyline points="${[from, ...r].map((p) => `${(p.x * 1000).toFixed(0)},${(p.y * 600).toFixed(0)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="10 12"' : ''} stroke-linejoin="round"/>`;
+  function run() {
+    const t0 = performance.now();
+    const asBooked = pts.slice();
+    const r = order(from, pts, mi);
+    const ms = performance.now() - t0;
+    const booked = (() => { let s = 0, p = from; for (const x of asBooked) { s += mi(p, x); p = x; } return s; })();
+    svg.innerHTML = `<rect width="1000" height="600" fill="#0b0d12"/>${line(asBooked, '#5b5f6b', 5, true)}${line(r.route, '#3b5bfd', 9)}<circle cx="620" cy="348" r="18" fill="#fff"/>${r.route.map((p, i) => `<circle cx="${p.x * 1000}" cy="${p.y * 600}" r="20" fill="#fff" stroke="#3b5bfd" stroke-width="6"/><text x="${p.x * 1000}" y="${p.y * 600 + 9}" text-anchor="middle" font-size="24" font-weight="600">${i + 1}</text>`).join('')}`;
+    out.innerHTML = `<div><b>${pts.length} stops</b> from the yard (white dot)</div><div>In the order they were booked (dashed): <b>${booked.toFixed(1)} mi</b></div><div>Nearest stop first: <b>${r.greedy.toFixed(1)} mi</b></div><div>After ${r.swaps} 2-opt swap${r.swaps === 1 ? '' : 's'}: <b>${r.best.toFixed(1)} mi</b></div><div>Saved <b>${(booked - r.best).toFixed(1)} mi</b>, about ${Math.round(((booked - r.best) / 28) * 60)} minutes of driving</div><div class="muted">Worked out in ${ms.toFixed(2)} ms on your device</div>`;
+  }
+  $('#r-new').onclick = () => { pts = Array.from({ length: 9 }, rnd); run(); };
+  $('#r-more').onclick = () => { if (pts.length < 40) pts.push(rnd()); run(); };
+  $('#r-new').onclick();
+}
+
+guardLab(); chainLab(); offlineLab(); tableLab(); routeLab();

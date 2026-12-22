@@ -94,7 +94,7 @@ export function cashForecast(weeks = 8) {
 // ---------- map ----------
 // A stylized map of Austin. Every site gets a fixed spot from its address.
 export const YARD = { x: 0.62, y: 0.58, name: `${IND.company.split(' ')[0]} yard` };
-export function spot(site) { const h = hash(site.address); return { x: 0.08 + (h % 1000) / 1000 * 0.84, y: 0.1 + ((h >> 10) % 1000) / 1000 * 0.78 }; }
+export function spot(site) { const h = hash(site.address); return { x: 0.08 + (h % 1000) / 1000 * 0.84, y: 0.1 + ((h >>> 10) % 1000) / 1000 * 0.78 }; }
 
 export function whereIs(techId, sites, now = Date.now()) {
   const js = db.jobs.filter((j) => j.techId === techId && sameDay(j.start, TODAY) && j.status !== 'cancelled').sort((a, b) => a.start.localeCompare(b.start));

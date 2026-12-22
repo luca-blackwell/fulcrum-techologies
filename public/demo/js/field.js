@@ -3,6 +3,8 @@ import { safeImg } from './guard.js';
 import { ic, toast } from './ui.js';
 import { trace } from './trace.js';
 import * as live from './live.js';
+import { createRec, nextId } from './data.js';
+import { assetsAt, assetState, FINDINGS } from './smart.js';
 
 const TECH = 't1';
 const ME = () => person(TECH).name.split(' ')[0];
@@ -97,6 +99,7 @@ function detail(j) {
   <div class="pbody">
     ${banner()}
     <div class="mcard"><div class="r"><span class="pill st-${j.status}"><i></i>${STATUS_LABEL[j.status]}</span><span class="sp"></span><b>${fmtTime(j.start)}</b></div><p>${ic('pin')} ${esc(site(j).address)}</p>${j.notes ? `<p style="color:var(--ink2)">${esc(j.notes)}</p>` : ''}</div>
+    ${equip(j)}
     ${j.status === 'scheduled' && !j.enRoute ? `<button class="mbtn sec" id="omw">${ic('car')} On my way</button><p class="muted" style="font-size:11.5px;text-align:center;margin-top:-4px">Texts ${esc(customer(j.customerId).contact.split(' ')[0])} your arrival time</p>` : ''}
     ${j.status === 'scheduled' && j.enRoute ? `<div class="mcard"><p>${ic('car')} On the way since ${fmtTime(j.enRoute.t)} · arriving around ${fmtTime(j.enRoute.eta)}</p></div>` : ''}
     ${j.status === 'scheduled' ? `<button class="mbtn" id="ci" ${F.locating ? 'disabled' : ''}>${ic('pin')} ${F.locating ? 'Getting your location…' : 'Check in on site'}</button><p class="muted" style="font-size:11.5px;text-align:center">${PHONE ? "Uses this phone's real GPS. Only your other screen sees it, and the session is deleted after 24 hours." : 'Records your GPS position and arrival time'}</p>` : ''}
@@ -114,6 +117,21 @@ function detail(j) {
   </div>`;
 }
 
+// The units at this site, with their history, and a way to log a problem the
+// office should quote for.
+function equip(j) {
+  const list = assetsAt(site(j)); if (!list.length) return '';
+  return `<div class="mcard"><h4>Equipment here</h4>${list.map((a) => { const s = assetState(a); return `<div class="eq"><div class="r"><b>${esc(a.type)}</b><span class="sp"></span><span class="muted">${esc(a.make)} · ${a.installed}</span></div><p>${s.done.length} visit${s.done.length === 1 ? '' : 's'}${s.last ? `, last ${new Date(s.last.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} by ${esc(person(s.last.techId)?.name.split(' ')[0] || '')}` : ''}${s.finding ? ` · <b style="color:#b42318">finding logged</b>` : ''}</p></div>`; }).join('')}
+    ${F.online ? `<div class="fnd"><select id="fa">${list.map((a) => `<option value="${a.id}">${esc(a.type)}</option>`).join('')}</select><select id="fw">${FINDINGS.map((f) => `<option>${esc(f)}</option>`).join('')}</select><button class="btn sm" id="flog">Log a finding</button></div><p style="font-size:11.5px">The office gets a quote request for it, linked to the unit.</p>` : '<p style="font-size:11.5px">Findings can be logged when the phone is back online.</p>'}</div>`;
+}
+function logFinding(j) {
+  const a = assetsAt(site(j)).find((x) => x.id === el.querySelector('#fa').value), what = el.querySelector('#fw').value;
+  if (!a) return;
+  const svc = (IND.services.find((s) => a.svcs.includes(s.name)) || IND.services[0]).name;
+  createRec('quotes', nextId('quotes', 'Q-'), { customerId: j.customerId, siteId: j.siteId, title: `${a.type}: ${what.split(',')[0].toLowerCase()}`, svc, status: 'requested', lines: [], total: 0, request: `${what} (found by ${person(TECH).name} on ${j.id})`, createdAt: new Date().toISOString(), sentAt: null, acceptedAt: null, signature: null, signedBy: null, jobId: null, assetId: a.id, fromJob: j.id }, TECH, `logged a finding on the ${a.type.toLowerCase()}`);
+  toast('Finding sent to the office as a quote request');
+}
+
 function wire() {
   const $ = (s) => el.querySelector(s);
   $('#net') && ($('#net').onclick = () => setOnline(!F.online));
@@ -124,6 +142,7 @@ function wire() {
   const d = F.draft[j.id];
   $('#ci') && ($('#ci').onclick = () => checkIn(j));
   $('#omw') && ($('#omw').onclick = () => onMyWay(j));
+  $('#flog') && ($('#flog').onclick = () => logFinding(j));
   el.querySelectorAll('[data-c]').forEach((c) => (c.onchange = () => { d.checks[+c.dataset.c].done = c.checked; draw(); }));
   $('#nt') && ($('#nt').oninput = (e) => { d.note = e.target.value; });
   el.querySelectorAll('[data-pm]').forEach((b) => (b.onclick = () => { const p = d.parts[+b.dataset.pm]; p.qty = Math.max(0, p.qty - 1); if (!p.qty) d.parts.splice(+b.dataset.pm, 1); draw(); }));

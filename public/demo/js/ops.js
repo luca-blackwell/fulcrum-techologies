@@ -8,6 +8,7 @@ import { jobCost, marginBy, timesheet, techs, weekStart, weekKey, cashForecast, 
 import { ic, avatar, toast, openOverlay, closeOverlay } from './ui.js';
 import { downloadBlob } from './pdf.js';
 import { trace } from './trace.js';
+import { LIMITS } from './smart.js';
 
 let X; // { header, mb, role, me, openJob, route, pill }
 export const bind = (ctx) => (X = ctx);
@@ -30,7 +31,7 @@ export function quotes() {
     <div class="kpi"><span>New requests</span><b>${all.filter((q) => q.status === 'requested').length}</b><small class="${all.some((q) => q.status === 'requested') ? 'dn' : ''}">${all.some((q) => q.status === 'requested') ? 'Waiting for a quote' : 'All answered'}</small></div>
     <div class="kpi"><span>Open quotes</span><b>${money() ? fmtMoney(open.reduce((s, q) => s + q.total, 0)) : open.length}</b><small>${open.length} waiting on clients</small></div>
     <div class="kpi"><span>Win rate, 30 days</span><b>${decided.length ? pct(won.length / decided.length) : '—'}</b><small>${won.length} of ${decided.length} decided</small></div>
-    <div class="kpi"><span>Average time to answer</span><b>3.2 h</b><small>from request to quote sent</small></div></div>
+    ${(() => { const l = all.filter((q) => q.sentAt && q.createdAt); const h = l.length ? l.reduce((s, q) => s + (new Date(q.sentAt) - new Date(q.createdAt)), 0) / l.length / 3600000 : 0; return `<div class="kpi"><span>Average time to answer</span><b>${h < 48 ? h.toFixed(1) + ' h' : (h / 24).toFixed(1) + ' days'}</b><small>from request to quote sent, ${l.length} quotes</small></div>`; })()}</div>
     <div class="card"><h3><div class="chips">${[['open', 'Open'], ['won', 'Won'], ['all', 'All']].map(([k, l]) => `<button class="chip ${Q.f === k ? 'on' : ''}" data-qf="${k}">${l}</button>`).join('')}</div><span class="sp"></span>${X.role().assign ? `<button class="btn sm" id="nq">${ic('plus')}New quote</button>` : ''}</h3>
     ${rows.map((q) => `<div class="li" data-q="${q.id}" style="cursor:pointer"><span class="mono muted" style="width:62px;white-space:nowrap">${q.id}</span><div><b style="font-weight:500">${esc(q.title)}</b> <span class="muted">· ${esc(customer(q.customerId).name)}</span>${q.request ? `<div class="muted" style="font-size:12px;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">“${esc(q.request)}”</div>` : ''}</div><span class="sp"></span><span class="muted">${ago(q.sentAt || q.createdAt)}</span>${qpill(q.status)}${money() ? `<b style="width:76px;text-align:right;font-weight:500">${q.status === 'requested' ? '' : fmtMoney(q.total)}</b>` : ''}</div>`).join('') || '<div class="li muted">Nothing here.</div>'}</div></div>`;
   X.mb().querySelectorAll('[data-qf]').forEach((b) => (b.onclick = () => { Q.f = b.dataset.qf; quotes(); }));
@@ -135,6 +136,7 @@ function newContract() {
 }
 
 // ---------- stock ----------
+const limit = () => LIMITS[X.role().label.toLowerCase()] ?? 0;
 export function stock() {
   X.header('Stock', '<span class="muted">Parts come off stock as the field app logs them</span>');
   const low = CATALOG.filter((p) => (db.stock[p.sku] ?? 0) <= p.reorder);
@@ -146,14 +148,15 @@ export function stock() {
     <div class="kpi"><span>Items at or below reorder point</span><b>${low.length}</b><small class="${low.length ? 'dn' : ''}">${low.length ? low.map((p) => p.name).slice(0, 2).join(', ') : 'All stocked'}</small></div>
     <div class="kpi"><span>Open purchase orders</span><b>${open.length}</b><small>${open.filter((o) => o.status === 'draft').length} drafts to approve</small></div>
     ${money() ? `<div class="kpi"><span>Stock value</span><b>${fmtMoney(val)}</b><small>at cost</small></div>` : '<div class="kpi"><span>Suppliers</span><b>' + new Set(CATALOG.map((p) => p.supplier)).size + '</b><small>on file</small></div>'}
-    <div class="kpi"><span>Stock-outs, 90 days</span><b>0</b><small>reorders go out automatically</small></div></div>
+    ${(() => { const out = CATALOG.filter((p) => (db.stock[p.sku] ?? 0) <= 0); return `<div class="kpi"><span>Out of stock now</span><b>${out.length}</b><small class="${out.length ? 'dn' : ''}">${out.length ? out.map((p) => p.name).slice(0, 2).join(', ') : 'low items get a draft order'}</small></div>`; })()}</div>
     <div class="grid2"><div class="card"><h3>Parts and supplies</h3><table class="qt flat"><thead><tr><th>Item</th><th>On hand</th><th>Reorder at</th><th>Supplier</th>${money() ? '<th>Unit cost</th>' : ''}</tr></thead><tbody>${CATALOG.map((p) => { const n = db.stock[p.sku] ?? 0; return `<tr class="${n <= p.reorder ? 'low' : ''}"><td><b style="font-weight:500">${esc(p.name)}</b><div class="mono muted" style="font-size:11px">${p.sku}</div></td><td class="num"><b style="font-weight:600">${n}</b>${n <= p.reorder ? ' <span class="pill st-cancelled"><i></i>Low</span>' : ''}</td><td class="num muted">${p.reorder}</td><td class="muted">${esc(p.supplier)}</td>${money() ? `<td class="num">${fmtMoney(p.cost)}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>
     <div class="card"><h3>Purchase orders</h3>${db.pos.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((o) => `<div class="po"><div class="r"><span class="mono">${o.id}</span><b style="font-weight:500">${esc(o.supplier)}</b><span class="sp"></span><span class="pill ${PO[o.status][0]}"><i></i>${PO[o.status][1]}</span></div>
       <div class="muted" style="font-size:12px">${o.lines.map((l) => `${l.qty} × ${esc(part(l.sku)?.name || l.sku)}`).join('<br>')}</div>
       <div class="r"><span class="muted" style="font-size:11.5px">${o.auto ? 'Drafted automatically' : 'Created by ' + esc(person(o.by)?.name || 'the office')} · ${ago(o.createdAt)}</span><span class="sp"></span>${money() ? `<b style="font-weight:500">${fmtMoney(poTotal(o))}</b>` : ''}</div>
-      ${o.status === 'draft' ? `<button class="btn pri sm" data-po="${o.id}" data-to="sent">Approve and send to ${esc(o.supplier)}</button>` : o.status === 'sent' ? `<button class="btn sm" data-po="${o.id}" data-to="received">${ic('check')}Mark as received</button>` : ''}</div>`).join('')}</div></div></div>`;
+      ${o.status === 'draft' ? (poTotal(o) > limit() ? `<div class="lim">${ic('lock')}${money() ? fmtMoney(poTotal(o)) + ' is over' : 'Over'} your ${fmtMoney(limit())} approval limit. ${esc(person('u1').name)} (owner) has to approve this one.</div>` : `<button class="btn pri sm" data-po="${o.id}" data-to="sent">Approve and send to ${esc(o.supplier)}</button>${limit() < Infinity ? `<span class="muted" style="font-size:11px">Within your ${fmtMoney(limit())} limit</span>` : ''}`) : o.status === 'sent' ? `<button class="btn sm" data-po="${o.id}" data-to="received">${ic('check')}Mark as received</button>` : ''}</div>`).join('')}</div></div></div>`;
   X.mb().querySelectorAll('[data-po]').forEach((b) => (b.onclick = () => {
     const o = rec('pos', b.dataset.po);
+    if (b.dataset.to === 'sent' && poTotal(o) > limit()) return toast('Over your approval limit');
     if (b.dataset.to === 'sent') { updateRec('pos', o.id, { status: 'sent', sentAt: new Date().toISOString() }, X.me().id, `approved ${o.id} and sent it to ${o.supplier}`); toast(`${o.id} emailed to ${esc(o.supplier)} as a PDF (demo: not actually sent)`); setTimeout(() => logSync('QuickBooks', `Purchase order ${o.id} to ${o.supplier}, ${fmtMoney(poTotal(o))}`), 600); }
     else { updateRec('pos', o.id, { status: 'received', receivedAt: new Date().toISOString() }, X.me().id, `received ${o.id} from ${o.supplier}`); toast('Stock updated'); }
   }));
