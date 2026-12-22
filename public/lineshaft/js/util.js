@@ -25,6 +25,11 @@ export function clock(wall) {
   return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 export const when = (wall) => `${dayName(wall)} ${clock(wall)}`;
+// The same, for dates that may be past this Sunday.
+export function soon(wall, now) {
+  const w = Math.floor(wall / 10080) - Math.floor(now / 10080);
+  return (w === 1 ? 'next ' : w > 1 ? `in ${w} weeks, ` : '') + when(wall);
+}
 export function span(minutes) {
   const h = minutes / 60;
   if (h < 1) return `${Math.max(1, Math.round(minutes))} min`;

@@ -23,7 +23,7 @@ const steps = [
     target: () => $('#score'), enter: async () => actions.closePanel(), ms: 8000,
   },
   {
-    title: 'Then the grinder breaks', line: 'It’s the only one they have. The red orders will now ship late.', why: 'Nothing is scripted. The whole week is simulated again.',
+    title: 'Then a text comes in', line: '“Grinder just made a bang and stopped.” It’s the only one they have, so the red orders will ship late.', why: 'Nothing is scripted. The whole week is simulated again.',
     target: () => $(innerWidth < 760 ? '#score' : '#orders'), enter: async () => { actions.closePanel(); if (!app.events.length) { breakGrinder(); await wait(1600); } }, ms: 9000,
   },
   {
@@ -35,6 +35,10 @@ const steps = [
     target: () => $('#score'), enter: async () => { actions.closePanel(); await approved(); }, ms: 9000,
   },
   {
+    title: 'Everyone gets told', line: 'Customers, suppliers and the people on the floor each get their own message.', why: 'They are written from the plan, so the dates are right.',
+    target: () => $('#panel'), enter: async () => { await approved(); actions.openPanel('inbox', { out: true }); }, ms: 9000,
+  },
+  {
     title: 'Find one bad batch of steel', line: 'Every pump made from it lights up, in the building and at customers.', why: 'Finding this on paper can take days.',
     target: () => $('#panel'), enter: async () => { await approved(); actions.openPanel('recall', { lot: BAD_STEEL }); }, ms: 9000,
   },
@@ -44,7 +48,7 @@ export function tour() {
   actions.reset(); app.tour = true; $('#hint').hidden = true;
   runTour({
     steps,
-    outro: { ticks: ['A broken machine that cost almost nothing', 'Two people signing for big spending', 'One bad batch traced to every customer'] },
+    outro: { ticks: ['A text message that became a new plan', 'Two people signing for big spending', 'One bad batch traced to every customer'] },
     onEnd: () => { app.tour = false; actions.reset(); $('#hint').hidden = false; },
   });
 }

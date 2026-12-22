@@ -13,7 +13,7 @@ export const FRIDAY = 18 * 1440 + 22 * 60 - 1;        // the last open minute of
 export const app = {
   s: null, t: START, playing: true, speed: 1, rush: 0, own: null, log: new Ledger(),
   showAlt: false, events: [], late: new Set(), down: new Map(), away: new Map(),
-  pending: null, job: 0, tour: false, storm: false, risk: null, sel: null, card: null, hover: null,
+  pending: null, job: 0, tour: false, storm: false, risk: null, handled: new Set(), notes: null, undo: null, sel: null, card: null, hover: null,
   scene: null, gantt: null,
   get st() { return this.s.st; },
   get plan() { return this.s.plan; },

@@ -19,7 +19,7 @@ export function audit(st, plan) {
     if (!st.fixed[i] && m < NM) ok(a >= st.machineUp[m] - E && a >= st.seatUp[s] - E, `job ${i} runs on something that is out of action`);
   });
   for (const list of [...byM.values(), ...byS.values()]) { list.sort((x, y) => plan.start[x] - plan.start[y] || plan.end[x] - plan.end[y]); for (let j = 1; j < list.length; j++) ok(plan.start[list[j]] >= plan.end[list[j - 1]] - E, `jobs ${list[j - 1]} and ${list[j]} overlap`); }
-  for (const [k, q] of units) ok(q === st.orders[Number(k.split('/')[0])].qty, `units appeared or vanished in ${k}`);
+  for (const [k, q] of units) { const [n, step] = k.split('/').map(Number), o = st.orders[n]; ok(q === o.qty + (step < 10 ? o.remade || 0 : 0), `units appeared or vanished in ${k}`); }
   used.forEach((q, l) => ok(q <= st.lots[l].qty, `more used from ${st.lots[l].id} than was delivered`));
   return { checks, bad };
 }

@@ -10,6 +10,7 @@ import { search } from './planner.js';
 import { advance } from './engine.js';
 import { SAMPLE, LIMITS } from './csv.js';
 import { fromFile, fromText } from './own.js';
+import { pInbox } from './messages.js';
 import { esc, money, num, when, plural } from './util.js';
 
 const el = document.querySelector('#panel');
@@ -20,9 +21,9 @@ const head = (t, p) => `<button class="x" data-x aria-label="Close">×</button><
 
 export function openPanel(name, arg = {}) {
   if (open === name && !Object.keys(arg).length) return closePanel();
-  leave(); app.scene.aside(true); open = name; S = {}; el.hidden = false; el.scrollTop = 0; el.className = 'panel glass p-' + name;
+  leave(); app.scene.aside(true); open = name; S = {}; el.hidden = false; el.scrollTop = 0; el.onclick = null; el.className = 'panel glass p-' + name;
   document.querySelectorAll('#tools button').forEach((b) => b.classList.toggle('on', b.dataset.tool === name));
-  ({ weak: pWeak, recall: pRecall, design: pDesign, own: pOwn, log: pLog })[name](arg);
+  ({ weak: pWeak, recall: pRecall, design: pDesign, own: pOwn, log: pLog, inbox: pInbox })[name](arg);
 }
 function leave() { stop?.(); stop = null; app.risk = null; mark(null); app.scene.aside(false); }
 export function closePanel() { open = null; el.hidden = true; leave(); document.querySelectorAll('#tools button.on').forEach((b) => b.classList.remove('on')); }
@@ -134,7 +135,7 @@ addEventListener('drop', (e) => { e.preventDefault(); el.querySelector('#drop')?
 async function pLog() {
   S.fake = false;
   const draw = async () => {
-    const mine = S, list = app.log.entries.map((e) => ({ ...e })), i = Math.max(0, list.findIndex((e) => /Approved|Asked|is down|sick|late/.test(e.what)));
+    const mine = S, list = app.log.entries.map((e) => ({ ...e })), i = Math.max(0, list.findIndex((e) => /Approved|Asked|is down|sick|late|is out|wants|failed/.test(e.what)));
     if (S.fake && list[i]) list[i].what = list[i].what.replace(/\$[\d,]+/, '$12') === list[i].what ? list[i].what + ' (edited)' : list[i].what.replace(/\$[\d,]+/, '$12');
     const bad = await app.log.verify(list); if (open !== 'log' || mine !== S) return;
     el.innerHTML = head('Decision log', 'Who decided what. Each entry locks the one before it.') + `<p class="say ${bad >= 0 ? 'b' : ''}">${bad >= 0 ? `<b class="red">Someone changed entry ${bad + 1}.</b> Everything after it no longer matches.` : `<b>All ${list.length} entries check out.</b>`}</p>
