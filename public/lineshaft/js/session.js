@@ -7,21 +7,23 @@
 import { ORDERS, LOTS, PRIO } from './orders.js';
 import { freshState, compile, run, advance } from './engine.js';
 import { doNothing, levers, pull } from './planner.js';
-import { asked, clean, happen, endOf, inWeek } from './events.js';
+import { asked, clean, happen, unnoticed, endOf, inWeek } from './events.js';
+import { SERVICE } from './health.js';
+import { follow, fits, listsOf } from './lists.js';
 
-export const MAX_ACTS = 12;
+export const MAX_ACTS = 16;
 
 // alt is the same factory with the same trouble, where nobody ever replans.
 export function begin(st = freshState(ORDERS, LOTS), plan = run(compile(st), PRIO, { full: true })) {
   return { st, plan, before: plan, alt: { st, plan }, committed: 0, spent: 0, hit: null, until: 0, acts: [] };
 }
 
-function trouble(from, t, hit, until) {
+function trouble(from, t, hit, until, noticed = true) {
   const cut = hit.kind === 'machine' ? { m: hit.m } : hit.kind === 'person' ? { s: hit.s } : null;
   const st = advance(from.st, from.plan, t, cut);
   if (hit.kind === 'machine') st.machineUp[hit.m] = Math.max(st.machineUp[hit.m], st.cal.work(until));
   if (hit.kind === 'person') st.seatUp[hit.s] = Math.max(st.seatUp[hit.s], st.cal.work(until));
-  happen(st, from.plan, hit);
+  if (noticed) happen(st, from.plan, hit); else unnoticed(st, from.plan, hit.m);
   return { st, plan: doNothing(st, from.plan) };
 }
 
@@ -32,8 +34,8 @@ export function strike(s, t, hit) {
   const until = endOf(hit, s.st.cal.wall(at));
   const now = trouble(s, at, hit, until);
   return {
-    ...now, before: s.plan, alt: trouble(s.alt, at, hit, until), committed: now.plan.outCost,
-    spent: s.spent, hit, until, acts: [...s.acts, { t: at, hit }],
+    ...now, before: s.plan, alt: trouble(s.alt, at, hit, until, hit.kind !== 'service'), committed: now.plan.outCost,
+    spent: s.spent + (hit.kind === 'service' ? SERVICE.price : 0), hit, until, acts: [...s.acts, { t: at, hit }],
   };
 }
 
@@ -58,6 +60,15 @@ export function choose(s, pick) {
   };
 }
 
+// Someone changes the lists by hand: which jobs each machine does, in which order.
+export function rearrange(s, t, lists) {
+  const at = Math.max(t, s.st.t), st = advance(s.st, s.plan, at);
+  if (!fits(st, s.plan, lists)) throw new Error('Those lists don’t fit this factory');
+  const plan = follow(st, lists, listsOf(st, s.plan).turn);
+  if (plan.stuck) throw new Error('That order can never finish');
+  return { ...s, st, plan, before: s.plan, acts: [...s.acts, { t: at, lists }] };
+}
+
 // ---------------------------------------------------------------- for the server
 const inside = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi; // also refuses NaN
 
@@ -68,6 +79,7 @@ export function replay(acts) {
   let s = begin();
   for (const a of acts) {
     if (typeof a?.t !== 'number' || !inWeek(a.t) || a.t < s.st.t) throw new Error('Bad time');
+    if (a.lists != null) { s = rearrange(s, a.t, a.lists); continue; }
     const hit = clean(a.hit, s, a.t);
     if (!hit) throw new Error('Bad event');
     s = strike(s, a.t, hit);

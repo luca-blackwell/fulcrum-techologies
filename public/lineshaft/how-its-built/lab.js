@@ -12,7 +12,8 @@ import { DeskClient, newRoom } from '../js/desk-client.js';
 import { begin, strike, choose } from '../js/session.js';
 import { read } from '../js/read.js';
 import { describe } from '../js/events.js';
-import { esc, money, num, when } from '../js/util.js';
+import { forecast, LIMIT, NOISE, EVERY } from '../js/health.js';
+import { esc, money, num, when, rng } from '../js/util.js';
 
 const $ = (s) => document.querySelector(s);
 const base = freshState(ORDERS, LOTS), plan0 = run(compile(base), PRIO, { full: true });
@@ -145,3 +146,19 @@ function reading() {
   $('#m-out').innerHTML = html;
 }
 $('#m-in').oninput = reading; reading();
+
+// ---------------------------------------------------------------- lab: is the range honest?
+let wearing = false, seed = 1;
+$('#h-go').onclick = async () => {
+  if (wearing) return; wearing = true;
+  const r = rng(seed++), bell = () => { let u = 0; for (let i = 0; i < 12; i++) u += r(); return u - 6; }, out = $('#h-out'), N = 300; let seen = 0, held = 0, early = 0;
+  for (let k = 1; k <= N; k++) {
+    // A bearing nobody has met before, stopped somewhere in the last quarter of its life.
+    const base = 1 + r(), tau = 600 + r() * 1400, a = 0.005 + r() * 0.02, life = tau * Math.log((LIMIT - base) / a), now = life * (0.75 + r() * 0.22), points = [];
+    for (let x = EVERY; x <= now; x += EVERY) points.push({ r: x, v: (base + a * Math.exp(x / tau)) * (1 + NOISE * bell()) });
+    const f = forecast(points), left = life - points.at(-1).r;
+    if (f?.rising) { seen++; if (left >= f.left.soon && left <= f.left.late) held++; else if (left < f.left.soon) early++; }
+    if (k % 25 === 0 || k === N) { out.innerHTML = `<div class="big">${seen ? Math.round(held / seen * 100) : 0}%</div><div class="row"><span>of ranges held, out of</span><span>${num(seen)} warnings</span></div><div class="row"><span>Stopped sooner than the range</span><span>${num(early)}</span></div><div class="row"><span>Not noticed in time</span><span>${num(k - seen)}</span></div>`; await rest(); }
+  }
+  wearing = false;
+};

@@ -10,7 +10,7 @@ const DAY = 1440;
 // ---------------------------------------------------------------- search
 // Simulated annealing over "how urgent is each job". Every candidate is a full
 // run of the factory engine, so every plan it returns can really be carried out.
-export function search(st, { budget = 1500, seed = 7, onStep = null, stopAt = 0 } = {}) {
+export function search(st, { budget = 1500, seed = 7, onStep = null, stopAt = 0, warm = null } = {}) {
   const P = compile(st), r = rng(seed), n = P.n, N = P.N, free = P.todo;
   const open = [...new Set(free.map((i) => P.ops[i].order))];
   if (!free.length) { const res = run(P, new Float64Array(n), { full: true }); return { res, prio: new Float64Array(n), tried: 1, cost: res.cost }; }
@@ -29,6 +29,13 @@ export function search(st, { budget = 1500, seed = 7, onStep = null, stopAt = 0 
     for (let o = 0; o < N; o++) key[o] = f(o);
     fill(key); const c = score();
     if (!best || c.cost < best.cost) { best = c; bestKey = key.slice(); bestOff = off.slice(); }
+  }
+  // A plan that worked for a similar problem is a good place to start too.
+  if (warm) {
+    key.fill(0); for (const i of free) off[i] = tail[i] - warm[i];
+    fill(key); const c = score();
+    if (c.cost < best.cost) { best = c; bestKey = key.slice(); bestOff = off.slice(); }
+    off.set(bestOff);
   }
   key.set(bestKey);
   let cur = best, T = Math.max(200, best.cost * 0.06);
@@ -220,7 +227,7 @@ export const pull = (lever, st, plan) => (lever.after ? lever.after(st, plan) : 
 // Change opening hours from now on, keeping clock times of everything already known.
 export function recalendar(s, extra) {
   const cal = calendar(extra), back = (x) => cal.work(s.cal.wall(x));
-  return { ...s, cal, machineUp: s.machineUp.map((x) => (x > s.t ? back(x) : x)), seatUp: s.seatUp.map((x) => (x > s.t ? back(x) : x)) };
+  return { ...s, cal, windows: s.windows.map((w) => ({ ...w, a: w.a > s.t ? back(w.a) : w.a, b: w.b > s.t ? back(w.b) : w.b })), machineUp: s.machineUp.map((x) => (x > s.t ? back(x) : x)), seatUp: s.seatUp.map((x) => (x > s.t ? back(x) : x)) };
 }
 
 // The same rough week, `runs` times over: jobs take longer or shorter than
@@ -235,7 +242,7 @@ export function stress(st, prio, { runs = 100, seed = 99, bias = 240 } = {}) {
 }
 
 // What happens if nobody replans: every machine keeps its printed list.
-export const doNothing = (st, plan) => run(compile(st), new Float64Array(st.ops.length), { full: true, lock: lockFrom(st, plan) });
+export function doNothing(st, plan) { const lock = lockFrom(st, plan); return run(compile(st), lock.turn, { full: true, lock }); }
 
 // Plan the week with one lever pulled. `committed` is outside work that was
 // already approved earlier, so it isn't charged or signed for twice.

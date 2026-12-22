@@ -15,6 +15,9 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 export const num = (n) => Math.round(n).toLocaleString('en-US');
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// “the grinder”, but “lathe 2”.
+export const the = (name) => (/\d$/.test(name) ? name.toLowerCase() : 'the ' + name.toLowerCase());
+export const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export const plural = (n, one, many = one + 's') => `${num(n)} ${n === 1 ? one : many}`;
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
