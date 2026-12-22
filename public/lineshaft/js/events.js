@@ -2,6 +2,7 @@
 // words for them. Shared by the browser, the server and the tests.
 import { GROUPS, MACHINES, ITEMS, MODELS, SEATS, T0, WEEK } from './data.js';
 import { buildOps, NM } from './engine.js';
+import { failAt, SERVICE } from './health.js';
 import { personAt } from './trace.js';
 import { when, soon, num } from './util.js';
 
@@ -19,6 +20,8 @@ const RULES = {
   delivery: (h, s, now) => whole(h.lot, 0, s.st.lots.length - 1) && s.st.lots[h.lot].wall > now && (h.days == null || whole(h.days, 1, 14)) && ['lot', 'days'],
   order: (h, s, now) => whole(h.who, -1, s.st.orders.length - 1) && whole(h.model, 0, MODELS.length - 1) && whole(h.qty, 1, MAX_ORDER) && whole(h.due, now + 1, now + 21 * DAY) && ['who', 'model', 'qty', 'due'],
   sooner: (h, s, now) => whole(h.order, 0, s.st.orders.length - 1) && s.st.cal.end(s.plan.fin[h.order]) > now && whole(h.due, now + 1, s.st.orders[h.order].due - 1) && ['order', 'due'],
+  // at: open minute the technician starts, on a machine that is not down by then.
+  service: (h, s, now) => whole(h.m, 0, NM - 1) && whole(h.at, Math.ceil(s.st.cal.work(now)), T0 + WEEK * 2) && s.st.machineUp[h.m] <= h.at && !s.st.windows.some((w) => w.m === h.m && w.b > s.st.cal.work(now)) && ['m', 'at'],
   scrap: (h, s, now) => whole(h.order, 0, s.st.orders.length - 1) && whole(h.qty, 1, 1e3) && !!tested(s.st, s.plan, h.order, h.qty, s.st.cal.work(now)) && ['order', 'qty'],
 };
 export function clean(h, s, t) {
@@ -63,9 +66,26 @@ function restock(st, wall) {
   });
 }
 
+// A planned repair starts once the job on the machine is done.
+function rest(st, plan, m, at, minutes) {
+  let a = at;
+  st.fixed.forEach((f) => { if (f && f.m === m && f.end > a) a = f.end; });
+  return { m, a, b: a + minutes };
+}
+// The factory where nobody noticed: the machine runs until it breaks. The job it
+// is on still gets finished, so this never makes the comparison look better.
+export function unnoticed(st, plan, m) {
+  const f = failAt(st, plan, m); if (f === Infinity) return;
+  let a = f; plan.start.forEach((x, i) => { if (plan.mach[i] === m && x < f && plan.end[i] > a) a = plan.end[i]; });
+  st.windows = [...st.windows, { m, a, b: st.cal.work(st.cal.wall(a) + GROUPS[MACHINES[m].g].repair * 60) }]; st.care = { ...st.care, [m]: a };
+}
+
 // `st` is already a copy made by advance(), so its lists may be changed here.
 export function happen(st, plan, hit) {
   const wall = st.cal.wall(st.t);
+  // A repair, planned or not, also cures whatever was wearing out.
+  if (hit.kind === 'machine') { st.windows = st.windows.filter((w) => w.m !== hit.m || w.b <= st.t); st.care = { ...st.care, [hit.m]: st.t }; }
+  if (hit.kind === 'service') { const w = rest(st, plan, hit.m, hit.at, SERVICE.minutes); st.windows = [...st.windows, w]; st.care = { ...st.care, [hit.m]: w.a }; }
   if (hit.kind === 'delivery') {
     const at = weekday(st.lots[hit.lot].wall + (hit.days ?? 2) * DAY);
     st.lots = st.lots.map((l, i) => (i === hit.lot ? { ...l, wall: at } : l));
@@ -103,6 +123,7 @@ export const personOf = (hit, wall) => (hit.eve == null ? personAt(hit.s, wall) 
 export function describe({ hit, st, until }) {
   const wall = st.cal.wall(st.t), o = st.orders[asked(st, hit)] ?? st.orders[hit.order];
   if (hit.kind === 'machine') return `${MACHINES[hit.m].name} is down until ${when(day(until) % 7 > 4 ? weekday(day(until) * DAY + MORNING) : until)}`;
+  if (hit.kind === 'service') { const w = st.windows.findLast((x) => x.m === hit.m); return w ? `${MACHINES[hit.m].name} repair booked for ${soon(st.cal.wall(w.a), wall)}` : `${MACHINES[hit.m].name} repair`; }
   if (hit.kind === 'person') return hit.days == null ? `${personOf(hit, wall)} went home sick` : `${personOf(hit, wall)} is out until ${soon(weekday(until), wall)}`;
   if (hit.kind === 'delivery') return `The ${ITEMS[st.lots[hit.lot].item].name.toLowerCase()} delivery is ${days(hit.days ?? 2)} late`;
   if (hit.kind === 'order') return `${o.customer} wants ${o.qty} ${o.product || MODELS[o.model].name} by ${soon(hit.due, wall)}`;

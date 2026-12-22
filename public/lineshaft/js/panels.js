@@ -13,18 +13,37 @@ import { fromFile, fromText } from './own.js';
 import { pInbox } from './messages.js';
 import { esc, money, num, when, plural } from './util.js';
 
+// These screens are only fetched when somebody opens them.
+const LAZY = { health: () => import('./p-health.js'), quote: () => import('./p-quote.js'), whatif: () => import('./p-whatif.js'), floor: () => import('./p-floor.js'), numbers: () => import('./p-numbers.js'), odds: () => import('./p-odds.js') };
+
 const el = document.querySelector('#panel');
 const $ = (s) => el.querySelector(s);
 let open = null, S = {}, stop = null;
 const mark = (m) => actions.mark(m);
-const head = (t, p) => `<button class="x" data-x aria-label="Close">×</button><h2>${t}</h2><p class="m">${p}</p>`;
+export const head = (t, p) => `<button class="x" data-x aria-label="Close">×</button><h2>${t}</h2><p class="m">${p}</p>`;
 
 export function openPanel(name, arg = {}) {
   if (open === name && !Object.keys(arg).length) return closePanel();
   leave(); app.scene.aside(true); open = name; S = {}; el.hidden = false; el.scrollTop = 0; el.onclick = null; el.className = 'panel glass p-' + name;
-  document.querySelectorAll('#tools button').forEach((b) => b.classList.toggle('on', b.dataset.tool === name));
-  ({ weak: pWeak, recall: pRecall, design: pDesign, own: pOwn, log: pLog, inbox: pInbox })[name](arg);
+  const inMenu = document.querySelector(`#tools [data-tool="${name}"]`) ? name : 'more';
+  document.querySelectorAll('#tools button').forEach((b) => b.classList.toggle('on', b.dataset.tool === inMenu));
+  if (LAZY[name]) return lazy(name, arg);
+  ({ weak: pWeak, recall: pRecall, design: pDesign, own: pOwn, log: pLog, inbox: pInbox, more: pMore })[name](arg);
 }
+// show(el, arg, here) draws the screen. here() says if it is still the one open.
+// It may return a function that stops whatever it left running.
+async function lazy(name, arg) {
+  const mine = S, here = () => open === name && mine === S; el.innerHTML = '<button class="x" data-x aria-label="Close">×</button><p class="m">One moment…</p>';
+  try { const { show } = await LAZY[name](); if (here()) stop = show(el, arg, here) || null; } catch { if (here()) el.innerHTML = head('That didn’t load', 'Check your connection and open it again.'); }
+}
+
+// ---------------------------------------------------------------- the rest of the menu
+const REST = [
+  ['odds', 'How sure are we?', 'The odds of every order leaving on time'], ['weak', 'Weak spots', 'What it costs if each machine breaks now'],
+  ['storm', 'Worst week', 'Five problems, one after another'], ['recall', 'Find a bad part', 'Follow one batch to every customer'],
+  ['design', 'Change the design', 'See everything one part touches'], ['own', 'Use your own orders', 'Your order list, in this factory'], ['log', 'Decision log', 'Who decided what'],
+];
+function pMore() { el.innerHTML = head('More', 'Other things to try.') + `<ul class="more">${REST.map(([id, t, p]) => `<li><button data-tool="${id}"><b>${t}</b><small>${p}</small></button></li>`).join('')}</ul>`; el.onclick = (e) => { const b = e.target.closest('[data-tool]'); if (b) actions.tool(b.dataset.tool); }; }
 function leave() { stop?.(); stop = null; app.risk = null; mark(null); app.scene.aside(false); }
 export function closePanel() { open = null; el.hidden = true; leave(); document.querySelectorAll('#tools button.on').forEach((b) => b.classList.remove('on')); }
 export function panelTick() { if (open === 'recall' && S.lot != null) showRecall(); }

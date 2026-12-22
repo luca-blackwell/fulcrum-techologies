@@ -146,4 +146,5 @@ el.onclick = (e) => {
   else if (d.back != null) choices();
   else if (d.decline != null) decline();
   else if (d.storm) actions.stormAction(d.storm);
+  else if (d.mv) actions.moveAction(d.mv);
 };
