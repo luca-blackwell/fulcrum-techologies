@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080b">
+<title>Atlas report · Built by Fulcrum</title>
+<meta name="description" content="What one game night does to Atlanta: streets, neighborhoods, ambulances, costs and what would help.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/build.css">
+<link rel="stylesheet" href="report.css">
+<script type="module" src="report.js"></script>
+</head>
+<body>
+<nav class="bnav"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt=""><b>Fulcrum</b><span>/ Atlas report</span></a>
+  <span class="sp"></span>
+  <button class="pillb ghost" id="csv" type="button" disabled>Download the numbers</button>
+  <button class="pillb ghost" id="print" type="button" disabled>Print</button>
+  <a class="pillb" id="back" href="../">Back to the map</a>
+</div></nav>
+<main class="wrap">
+  <header>
+    <span class="kick" id="where">Atlas report</span>
+    <h1 id="title">Working it out on your device.</h1>
+    <p class="lead" id="lead" aria-live="polite">This takes a few seconds.</p>
+  </header>
+  <div id="body" hidden>
+    <div class="stats" id="stats"></div>
+    <section><h2>Where it gets slower</h2><p class="note" id="mapnote"></p>
+      <canvas id="map" role="img" aria-label="Map of Atlanta's main roads. Roads with more traffic because of the game are red."></canvas></section>
+    <div class="two">
+      <section><h2>Hour by hour</h2><p class="note">Hours lost by drivers who aren't going to the game.</p><table id="byhour"></table></section>
+      <section><h2>The streets hit hardest</h2><p class="note" id="streetnote"></p><table id="streets"></table></section>
+    </div>
+    <div class="two">
+      <section><h2>Who pays</h2><p class="note">Hours lost by people whose trip starts or ends there.</p><table id="hoods"></table></section>
+      <section><h2>The fans and the ambulances</h2><p class="note">How the crowd comes and goes, and what it does to emergencies.</p><table id="fans"></table></section>
+    </div>
+    <section><h2>What would help</h2><p class="note" id="fixnote">Working it out.</p><table id="fixes"></table></section>
+    <section><h2>How sure is this?</h2><p class="note" id="surenote">Working it out.</p><table id="sure"></table></section>
+    <section id="compare"><h2>Your places side by side</h2><p class="note">The last few nights you tried in this tab.</p><table id="tried"></table></section>
+    <section class="fine"><h2>Before you use this</h2>
+      <p>The streets, buildings, stations, car parks and hospitals are real. The traffic is simulated, and how fans behave is partly our own choice. Nobody should pick a real site from this without the city's own traffic counts.</p>
+      <p>Money uses $21.80 an hour per person and 1.52 people per car, from the <a href="https://www.transportation.gov/sites/dot.gov/files/2026-02/BUILD%20Grants%20Preparing%20a%20Benefit-Cost%20Analysis%202-2-26.pdf" rel="noopener">US Department of Transportation</a>. Carbon uses 400 grams a mile, from the <a href="https://www.epa.gov/greenvehicles/greenhouse-gas-emissions-typical-passenger-vehicle" rel="noopener">EPA</a>, and only counts driving inside the map. <a href="../how-its-built/">How it all works</a>.</p>
+      <p>Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>, <a href="https://overturemaps.org" rel="noopener">Overture Maps Foundation</a>.</p></section>
+  </div>
+</main>
+</body>
+</html>

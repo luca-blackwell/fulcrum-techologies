@@ -16,14 +16,10 @@ function mesh(Kind, g, m) {
 export class Shift {
   #to = 0;
   #from = 0;
-  constructor(uniforms, v) {
-    const n = v.getUint32(0, true), m = v.getUint32(4, true);
-    let o = 8 + 12 * n;
+  constructor(uniforms, roads) {
     const pos = [], own = [], idx = [];
-    for (let r = 0; r < m; r++) {
-      const w = [17, 13, 11, 9, 8][v.getUint8(o + 4)], k = v.getUint8(o + 6), pts = [];
-      o += 16;
-      for (let i = 0; i < k; i++, o += 4) pts.push([v.getInt16(o, true) / 2, v.getInt16(o + 2, true) / 2]);
+    for (const [r, { cls, line: pts }] of roads.entries()) {
+      const w = [17, 13, 11, 9, 8][cls], k = pts.length;
       for (let i = 0; i + 1 < k; i++) {
         const [a, b] = [pts[i], pts[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, at = pos.length / 3;
         const x = -(b[1] - a[1]) / len * w, y = (b[0] - a[0]) / len * w;
@@ -122,9 +118,11 @@ export class Stadium {
     this.object.visible = false;
   }
 
-  show(p) {
+  /** size is 1 for 40,000 seats. */
+  show(p, size = 1) {
     this.#to = p ? 1 : 0;
     if (!p) return;
+    this.object.scale.set(size, 0.8 * size, this.object.scale.z);
     this.#goal = p;
     if (!this.ghost || this.up < 0.05) { this.object.position.set(p[0], p[1], 1); if (!this.ghost) this.up = 0; }
   }

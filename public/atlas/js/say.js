@@ -23,8 +23,9 @@ export class Say {
 
   sub(text) { $('sub').textContent = text; }
 
-  /** main and more are lists of [words, action]; the first of main is the white one. */
-  buttons(main = [], more = [], hint = '') {
+  /** main and more are lists of [words, action]; the first of main is the white one.
+   * picks are rows of switches, [name, [words, on, action], ...]. */
+  buttons(main = [], more = [], hint = '', picks = []) {
     const make = ([text, run], cls) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -37,7 +38,19 @@ export class Say {
     row.className = 'more';
     row.append(...more.map((m) => make(m, 'link')));
     if (hint) row.append(hint);
-    $('acts').replaceChildren(...main.map((m, i) => make(m, i ? '' : 'go')), row);
+    const rows = picks.map(([name, ...list]) => {
+      const el = document.createElement('div');
+      el.className = 'picks';
+      el.role = 'group';
+      el.ariaLabel = name;
+      el.append(...list.map(([text, on, run]) => {
+        const b = make([text, run], 'pick');
+        b.setAttribute('aria-pressed', on);
+        return b;
+      }));
+      return el;
+    });
+    $('acts').replaceChildren(...rows, ...main.map((m, i) => make(m, i ? '' : 'go')), row);
   }
 
   get resting() { return Boolean($('acts').querySelector('button')); }
@@ -61,10 +74,10 @@ export class Say {
   }
 
   place() {
-    const under = this.#labels.length ? this.#box.getBoundingClientRect().bottom : 0;
+    const some = this.#labels.length, under = some ? this.#box.getBoundingClientRect().bottom : 0, over = some && this.resting ? $('acts').getBoundingClientRect().top : innerHeight;
     for (const { p, el, below, half } of this.#labels) {
       const [x, y, front] = this.city.screen(p);
-      el.hidden = !front || x < -30 || x > innerWidth + 30 || y > innerHeight || y - (below ? 0 : 50) < under; // never on top of the words
+      el.hidden = !front || x < -30 || x > innerWidth + 30 || y + (below ? 50 : -30) > over || y - (below ? 0 : 50) < under; // never on top of the words
       const cx = Math.min(innerWidth - half - 8, Math.max(half + 8, x));
       el.style.transform = `translate(${cx}px,${y}px) translate(-50%,${below ? '22px' : 'calc(-100% - 22px)'})`;
     }

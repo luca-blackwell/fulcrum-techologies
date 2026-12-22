@@ -59,6 +59,19 @@ pub struct Flow {
     pub gap: f64,
 }
 
+/// What the roads are like on a night.
+#[derive(Clone)]
+pub struct Day {
+    /// 1 on a dry road. Wet roads carry less.
+    pub dry: f64,
+    /// Lanes nobody may use.
+    pub closed: Vec<u32>,
+}
+
+pub const DRY: Day = Day { dry: 1.0, closed: Vec::new() };
+/// Seconds that make a closed lane the last thing anyone would choose.
+const SHUT: f64 = 1e5;
+
 /// Seconds to drive a lane carrying `x` vehicles an hour, and how fast that grows.
 fn drive(l: &Lane, x: f64, dry: f64) -> (f64, f64) {
     let cap = l.cap * dry;
@@ -154,24 +167,72 @@ impl Roads {
         out
     }
 
-    /// Seconds to drive each lane when the city carries `x`. `dry` is 1 on a dry road, less in rain.
-    pub fn times(&self, x: &[f64], dry: f64) -> Vec<f64> {
-        self.lanes.iter().zip(x).map(|(l, &x)| drive(l, x, dry).0).collect()
+    /// Seconds to drive lane `i` when it carries `x`, and how fast that grows.
+    fn drive(&self, i: usize, x: f64, day: &Day) -> (f64, f64) {
+        if day.closed.contains(&(i as u32)) { (SHUT, 0.0) } else { drive(&self.lanes[i], x, day.dry) }
+    }
+
+    /// Seconds to drive each lane when the city carries `x`.
+    pub fn times(&self, x: &[f64], day: &Day) -> Vec<f64> {
+        x.iter().enumerate().map(|(i, &x)| self.drive(i, x, day).0).collect()
+    }
+
+    /// Seconds each lane costs everyone when one more car joins it: its own trip, and
+    /// what it adds to the trips of those already there.
+    pub fn burden(&self, x: &[f64], day: &Day) -> Vec<f64> {
+        x.iter().enumerate().map(|(i, &x)| { let (t, slope) = self.drive(i, x, day); t + x * slope }).collect()
+    }
+
+    /// Metres of each lane.
+    pub fn metres(&self) -> Vec<f64> {
+        let long = |r: &Road| r.line.windows(2).map(|p| f64::from(apart(p[0], p[1]))).sum::<f64>();
+        self.lanes.iter().map(|l| long(&self.roads[l.road as usize])).collect()
+    }
+
+    /// Whether every corner can still be reached from every zone, and every zone from it.
+    pub fn joined(&self, day: &Day) -> bool {
+        let t = self.times(&vec![0.0; self.lanes.len()], day);
+        let mut tree = Tree::new(self.xy.len());
+        self.everyday.iter().all(|z| {
+            tree.grow(self, &[z.from], &t);
+            z.to.iter().all(|&(v, _)| tree.dist[v as usize] < SHUT)
+        })
+    }
+
+    /// Move whatever drives on closed lanes to the quickest way around them.
+    pub fn detour(&self, x: &mut [f64], day: &Day) {
+        let t = self.times(x, day);
+        let mut tree = Tree::new(self.xy.len());
+        for &i in &day.closed {
+            let i = i as usize;
+            let around = [Trips { from: self.lanes[i].a, to: vec![(self.lanes[i].b, std::mem::take(&mut x[i]))] }];
+            for (x, y) in x.iter_mut().zip(self.load(&mut tree, &t, &around).0) {
+                *x += y;
+            }
+        }
     }
 
     /// Settle traffic until it is within `gap` of balance or `rounds` run out.
-    /// `warm` must already carry every trip.
-    pub fn settle(&self, trips: &[Trips], dry: f64, warm: Option<Vec<f64>>, gap: f64, rounds: usize) -> Flow {
+    /// `led` is traffic that keeps to its route whatever happens. `warm` must already
+    /// carry every trip, and `led`.
+    pub fn settle(&self, trips: &[Trips], day: &Day, led: Option<&[f64]>, warm: Option<Vec<f64>>, gap: f64, rounds: usize) -> Flow {
         let m = self.lanes.len();
-        let time = |x: f64, i: usize| drive(&self.lanes[i], x, dry).0;
         let mut tree = Tree::new(self.xy.len());
-        let mut x = warm.unwrap_or_else(|| self.load(&mut tree, &self.times(&vec![0.0; m], dry), trips).0);
+        let cold = warm.is_none();
+        let mut x = warm.unwrap_or_else(|| self.load(&mut tree, &self.times(&vec![0.0; m], day), trips).0);
+        if let (Some(led), true) = (led, cold) {
+            x.iter_mut().zip(led).for_each(|(x, l)| *x += l);
+        }
         let mut last: Option<Vec<f64>> = None;
         let mut off = 1.0;
         for _ in 0..rounds {
-            let t = self.times(&x, dry);
+            let t = self.times(&x, day);
             let spent: f64 = t.iter().zip(&x).map(|(t, x)| t * x).sum();
-            let (y, least) = self.load(&mut tree, &t, trips);
+            let (mut y, mut least) = self.load(&mut tree, &t, trips);
+            for (i, &l) in led.into_iter().flatten().enumerate() {
+                y[i] += l;
+                least += l * t[i];
+            }
             off = (spent - least) / spent.max(1e-12);
             if off < gap {
                 break;
@@ -180,7 +241,7 @@ impl Roads {
             let blend = last.as_ref().map_or(0.0, |p| {
                 let (mut a, mut b) = (0.0, 0.0);
                 for i in 0..m {
-                    let bend = drive(&self.lanes[i], x[i], dry).1;
+                    let bend = self.drive(i, x[i], day).1;
                     a += bend * (p[i] - x[i]) * (y[i] - x[i]);
                     b += bend * (p[i] - x[i]) * (y[i] - p[i]);
                 }
@@ -193,7 +254,7 @@ impl Roads {
             let (mut lo, mut hi) = (0.0, 1.0);
             for _ in 0..18 {
                 let s = (lo + hi) / 2.0;
-                let slope: f64 = (0..m).map(|i| (goal[i] - x[i]) * time(x[i] + s * (goal[i] - x[i]), i)).sum();
+                let slope: f64 = (0..m).map(|i| (goal[i] - x[i]) * self.drive(i, x[i] + s * (goal[i] - x[i]), day).0).sum();
                 if slope > 0.0 { hi = s } else { lo = s }
             }
             let s = (lo + hi) / 2.0;

@@ -1,11 +1,11 @@
 // The labs on this page run the same engine as the demo.
 import { fingerprint, readCode } from '../js/code.js';
+import { HOURS } from '../js/core.js';
 import { Engine } from '../js/engine.js';
+import { clock, num, total } from '../js/facts.js';
 import { RECEIPTS } from '../js/receipts.js';
 
 const $ = (id) => document.getElementById(id);
-const num = (n) => Math.round(n).toLocaleString('en-US');
-const total = (list) => list.reduce((s, h) => s + h.lost, 0);
 
 function rows(el, list, note = '') {
   el.replaceChildren(...list.map(([name, value, cls]) => {
@@ -61,15 +61,16 @@ const button = (id, out, run) => $(id).addEventListener('click', async () => {
 // ---- one game night
 
 const PLACES = [['Midtown', [2560, -900]], ['Near Georgia State', [2000, -4770]], ["Next to the real one", [880, -4210]], ['West side', [-240, 270]]];
+const SWITCH = { 'e-trains': 'moreTrains', 'e-linger': 'linger', 'e-full': 'fullCars', 'e-signs': 'signs', 'e-later': 'later' };
 let place = PLACES[0][1], run = 0, waiting = 0;
-const choice = () => ({ at: place, seats: +$('e-seats').value, moreTrains: $('e-trains').checked, linger: $('e-linger').checked });
+const choice = () => ({ at: place, seats: +$('e-seats').value, ...Object.fromEntries(Object.entries(SWITCH).filter(([id]) => $(id).checked).map(([id, k]) => [k, true])) });
 
 async function evening() {
-  const mine = ++run, want = choice(), lost = Array(8).fill(null);
+  const mine = ++run, want = choice(), lost = Array(HOURS).fill(null);
   $('e-seatsv').textContent = num(want.seats);
   const draw = () => {
     const top = Math.max(300, ...lost.map((v) => v || 0));
-    bars($('e-chart'), lost.map((v, h) => [v, `${h + 4} PM`, v === null ? '' : num(v)]), top);
+    bars($('e-chart'), lost.map((v, h) => [v, clock(h).replace('Midnight', '12 AM'), v === null ? '' : num(v)]), top);
   };
   await ready();
   want.at = [...await engine.snap(want.at)];
@@ -97,7 +98,7 @@ for (const [name, at] of PLACES) {
   });
   $('e-places').append(b);
 }
-for (const id of ['e-seats', 'e-trains', 'e-linger']) $(id).addEventListener('input', again);
+for (const id of ['e-seats', ...Object.keys(SWITCH)]) $(id).addEventListener('input', again);
 
 // Start when it comes into view, not before.
 new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); again(); } }).observe($('lab-evening'));
@@ -129,7 +130,7 @@ button('p-run', 'p-out', async () => {
   rows($('p-out'), list, 'Working…');
   let same = 0;
   await Promise.all(RECEIPTS.map(async (r, i) => {
-    const hours = await Promise.all(engine.evening({ at: readCode(r.code) }));
+    const hours = await Promise.all(engine.evening(readCode(r.code)));
     const mine = await fingerprint(hours.flatMap((h) => [h.lost, ...h.with])), ok = mine === r.print;
     same += ok;
     list[i] = [`${r.code} · ${num(total(hours))} hours`, `ours ${r.print} · yours ${mine} · ${ok ? 'same' : 'different'}`, ok ? 'good' : 'bad'];

@@ -1,6 +1,7 @@
 // Starts everything and connects the pointer. The story itself is in story.js.
 import { City, loadCity } from './city.js';
 import { Engine } from './engine.js';
+import { readRoads } from './facts.js';
 import { Say } from './say.js';
 import { SEALS } from './seals.js';
 import { Story } from './story.js';
@@ -38,19 +39,20 @@ function stop(err) {
   document.getElementById('labels').replaceChildren();
 }
 
-async function names() {
-  const r = await fetch('data/transit.json', { integrity: SEALS['data/transit.json'] });
-  if (!r.ok) throw new Error(`transit: ${r.status}`);
+async function json(name) {
+  const r = await fetch(name, { integrity: SEALS[name] });
+  if (!r.ok) throw new Error(`${name}: ${r.status}`);
   return r.json();
 }
 
 async function main() {
   const engine = new Engine();
-  const [data, map, transit] = await Promise.all([loadCity('data/city.bin', SEALS['data/city.bin']), engine.open(), names()]);
-  const city = new City(document.getElementById('city'), data, map.roads, transit);
+  const [data, map, transit, names] = await Promise.all([loadCity('data/city.bin', SEALS['data/city.bin']), engine.open(), json('data/transit.json'), json('data/names.json')]);
+  const roads = readRoads(map.roads);
+  const city = new City(document.getElementById('city'), data, roads, transit);
   const wait = (ms) => new Promise((done) => timers.push({ t: city.now + ms, done }));
   const say = new Say(city, wait);
-  const story = new Story({ city, say, engine, map, transit, wait });
+  const story = new Story({ city, say, engine, map, roads, transit, names, wait });
 
   const advance = (dt) => {
     city.draw(dt);

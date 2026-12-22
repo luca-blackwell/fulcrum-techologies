@@ -18,7 +18,7 @@ async function open() {
   core = await Core.load(code);
   const corners = core.open(...maps);
   if (!corners) throw new Error('map refused');
-  return { corners, spots: core.spots(), places: core.places(), roads: maps[0] };
+  return { corners, spots: core.spots(), places: core.places(), zones: core.zones, roads: maps[0] };
 }
 
 /**
@@ -44,6 +44,7 @@ const must = (v) => { if (v === null) throw new Error('refused'); return v; };
 const DO = {
   open,
   attack,
+  canClose: ({ road }) => core.canClose(road),
   snap: ({ at }) => core.snap(at),
   plan: ({ choice }) => must(core.plan(choice)),
   hour: ({ choice, hour }) => must(core.hour(choice, hour)),

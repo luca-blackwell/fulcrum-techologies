@@ -61,7 +61,7 @@ export class City {
       this.layers.push(l);
       return l;
     };
-    this.shift = add(Shift, new DataView(roads));
+    this.shift = add(Shift, roads);
     this.heat = add(Heat);
     this.rails = add(Rails, transit);
     this.streams = add(Streams);
@@ -245,14 +245,15 @@ export class City {
     this.r.render(this.scene, this.cam);
   }
 
-  /** Stand the stadium at p, or take it away. Returns how many buildings make room for it. */
-  build(p, size) {
-    this.stadium.show(p);
+  /** Stand the stadium at p, or take it away. `seats` scales it, 1 for the
+   * usual 40,000. Returns how many buildings make room for it. */
+  build(p, size, seats = 1) {
+    this.stadium.show(p, seats);
     if (!p) return 0;
     let n = 0;
     this.gone.array.fill(0);
     for (const { xy, from, size: corners } of this.rings) {
-      if (!touches(xy, p, [size[0] + 12, size[1] + 12])) continue;
+      if (!touches(xy, p, [size[0] * seats + 12, size[1] * seats + 12])) continue;
       this.gone.array.fill(1, from, from + corners);
       n++;
     }

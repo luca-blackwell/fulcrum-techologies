@@ -1,4 +1,5 @@
 """Build public/atlas/data/roads.bin: the main roads, and how much each corner attracts.
+Also names.json: what the streets and neighborhoods are called.
 
   python3 tools/atlas/build_roads.py /tmp/atlas-data
 
@@ -7,7 +8,7 @@ a corner, the more trips start and end there. That includes buildings beyond the
 map: without them the streets near its edge look emptier than they are. Highways crossing the edge of the
 map bring in traffic from outside. Format: engine/src/roads.rs, parse().
 """
-import pathlib, struct, sys
+import json, pathlib, struct, sys
 import numpy as np, pyarrow.parquet as pq, shapely
 from streets import BOX, KX, KY, LAT, LON, graph, renumber
 
@@ -70,3 +71,20 @@ for e in edges:
 out = pathlib.Path(__file__).parents[2] / 'public/atlas/data/roads.bin'
 out.write_bytes(struct.pack('<II', len(xy), len(rows)) + b''.join(struct.pack('<fff', *p, w) for p, w in zip(xy, pull)) + b''.join(rows))
 print(len(xy), 'corners', len(rows), 'roads', len(picked), 'gates', out.stat().st_size, 'bytes')
+
+# Neighborhoods people know. The map also lists plazas and apartment blocks as neighborhoods.
+HOODS = """Midtown;Old Fourth Ward;Sweet Auburn;Five Points;South Downtown;Castleberry Hill;Vine City;English Avenue;Home Park;Atlantic Station
+Ansley Park;Virginia Highland;Inman Park;Cabbagetown;Reynoldstown;Little Five Points;Atlanta University Center;West End;Mechanicsville;Summerhill
+Grove Park;Bankhead;Buckhead;Lindbergh;Brookwood Hills;Howell Station;Pittsburgh;Peoplestown;East Atlanta Village;Edgewood;Druid Hills;Hotel District""".replace('\n', ';').split(';')
+FULL = {'English Ave.': 'English Avenue'}
+hoods = {}
+for r in pq.read_table(pathlib.Path(src) / 'hoods.parquet').to_pylist():
+    name = FULL.get(r['names']['primary'], r['names']['primary'])
+    if name in HOODS and name not in hoods:
+        g = shapely.from_wkb(r['geometry']).centroid
+        hoods[name] = [round((g.x - LON) * KX), round((g.y - LAT) * KY)]
+streets = sorted({e.name for e in edges})
+(out.parent / 'names.json').write_text(json.dumps({
+    'streets': streets, 'road': [streets.index(e.name) for e in edges],
+    'hoods': [[n, *hoods[n]] for n in sorted(hoods)]}, separators=(',', ':'), ensure_ascii=False))
+print(len(streets), 'street names', sum(not e.name for e in edges), 'roads without one', len(hoods), 'neighborhoods', sorted(set(HOODS) - set(hoods)))

@@ -1,14 +1,25 @@
-// The short code in a link that puts the stadium in the same place, such as stadium-841--4393.
+// The short code in a link that sets up the same night again, such as stadium-841--4393.
+// Changes come after it: -s70 is 70,000 seats, -f3 adds up fixes, -c845 closes a road.
 // It arrives from outside, so nothing in it is trusted until it is checked here.
-const CODE = /^stadium-(-?\d{1,4})-(-?\d{1,4})$/;
+import { CHANGES, SEATS } from './core.js';
 
-/** [x, y] in metres, or null if the code isn't one of ours. */
+const CODE = /^stadium-(-?\d{1,4})-(-?\d{1,4})(?:-s([1-8]0))?(?:-f([1-9]|[12]\d|3[01]))?(?:-c(\d{1,4}))?$/;
+
+/** What to simulate, or null if the code isn't one of ours. */
 export function readCode(text) {
   const m = CODE.exec(String(text).replace(/^#/, ''));
-  return m && [Number(m[1]), Number(m[2])];
+  if (!m) return null;
+  const choice = { at: [Number(m[1]), Number(m[2])] };
+  if (m[3]) choice.seats = Number(m[3]) * 1000;
+  CHANGES.forEach((k, i) => { if (m[4] & (1 << i)) choice[k] = true; });
+  if (m[5]) choice.closed = Number(m[5]);
+  return choice;
 }
 
-export const writeCode = ([x, y]) => `stadium-${Math.round(x)}-${Math.round(y)}`;
+export function writeCode({ at: [x, y], seats = SEATS, closed, ...c }) {
+  const f = CHANGES.reduce((s, k, i) => s + (c[k] ? 1 << i : 0), 0);
+  return `stadium-${Math.round(x)}-${Math.round(y)}${seats === SEATS ? '' : `-s${seats / 1000}`}${f ? `-f${f}` : ''}${closed === undefined ? '' : `-c${closed}`}`;
+}
 
 /** Fingerprint of a list of numbers: equal only if every one is equal, to the last bit. */
 export async function fingerprint(floats) {

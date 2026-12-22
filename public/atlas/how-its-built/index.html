@@ -19,7 +19,7 @@
 <nav class="bnav">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Atlas</span></a>
-    <div class="toc" id="toc"><a href="#evening">The evening</a><a href="#fans">Fans</a><a href="#nights">Other nights</a><a href="#proof">Proof</a><a href="#safe">Security</a><a href="#honest">What's real</a></div>
+    <div class="toc" id="toc"><a href="#evening">The evening</a><a href="#fans">Fans</a><a href="#help">What helps</a><a href="#nights">Other nights</a><a href="#proof">Proof</a><a href="#safe">Security</a><a href="#honest">What's real</a></div>
     <span class="sp"></span>
     <a class="pillb" href="/atlas/">Open Atlas</a>
   </div>
@@ -46,7 +46,7 @@
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
       <p>When fans fill a road, other drivers go around. That fills the next road, so more people switch, until nobody can save time by switching.</p>
-      <p>Atlas finds that point for every hour from 4 PM to midnight, with the stadium and without it. The difference is the time other drivers lose.</p>
+      <p>Atlas finds that point for every hour from 4 PM to 1 AM, with the stadium and without it. The difference is the time other drivers lose.</p>
       <p class="why">On an ordinary evening, trips in Atlas take about twice as long as on empty roads. That matches what TomTom measured in Atlanta.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>User equilibrium</b>, solved with the bi-conjugate Frank-Wolfe method and Dijkstra from every zone, on 1,941 roads.</p>
@@ -64,7 +64,10 @@ lost       Σ everyday trips · (time with − time without)</div>
         <div class="ctl"><label for="e-seats">Seats <b id="e-seatsv">40,000</b></label><input type="range" id="e-seats" min="10000" max="80000" step="5000" value="40000"></div>
         <div class="btns" id="e-places" role="group" aria-label="Place"></div>
         <div class="tog"><label><input type="checkbox" id="e-trains"><span>More trains<small>Half again as many fans take one</small></span></label>
-        <label><input type="checkbox" id="e-linger"><span>Food and music after the game<small>Fans leave over two hours</small></span></label></div>
+        <label><input type="checkbox" id="e-linger"><span>Food and music after the game<small>Fans leave over two hours</small></span></label>
+        <label><input type="checkbox" id="e-full"><span>Fuller cars<small>3 people in each instead of 2.5</small></span></label>
+        <label><input type="checkbox" id="e-signs"><span>Signs for drivers<small>3 in 10 fans follow them around the jams</small></span></label>
+        <label><input type="checkbox" id="e-later"><span>Start an hour later<small>Kickoff at 8:30</small></span></label></div>
         <div class="out" id="e-out" aria-live="polite"></div>
       </div>
     </div>
@@ -80,15 +83,34 @@ lost       Σ everyday trips · (time with − time without)</div>
       <p class="why">We checked this against Atlanta's real stadium. Its owner says 20 to 30% of fans come by train. Put ours in the same place and Atlas says 30%.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>Train share</b> falls with the walk: <code>0.4 · exp(−(d / 900 m)^1.5)</code>. The four numbers behind it are choices, and they sit at the top of the file.</p>
-      <p><b>Parking</b> fills 970 mapped car parks nearest first, assuming half the spaces are free. Cars then reach the streets at up to 14 corners near those car parks, so the traffic doesn't all appear at the gate.</p>
+      <p><b>Parking</b> fills 970 mapped car parks nearest first, assuming half the spaces are free. Cars then reach the streets at up to 14 corners near those car parks, so the traffic doesn't all appear at the gate. 2.5 people share a car, which is what the <a href="https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter5_03.htm" rel="noopener">federal event guide</a> uses.</p>
+      <p><b>The wait for a train</b> assumes 576 riders a train, <a href="https://itsmarta.com/uploadedfiles/Final_FY27_Service_Standards_Report_Update.pdf" rel="noopener">MARTA's own limit</a> for six cars, and one train every 5 minutes each way, as during the 2026 World Cup.</p>
       <p><b>Ambulances</b> run from the nearest of three hospitals with an emergency room, and get past half of each jam.</p>
       <p>The 20 to 30% figure is from <a href="https://www.ajc.com/news/local/gridlock-guy-mercedes-benz-stadium-traffic-plan-melds-old-with-new/Ve4fvewKwb2N3t7OyRhWTN" rel="noopener">The Atlanta Journal-Constitution</a>.</p>
       <span class="src">engine/src/evening.rs · places.rs</span></div>
   </div>
 </section>
 
+<section class="part" id="help">
+  <span class="num">03 · What helps</span>
+  <h2>It runs the night again for every idea.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Atlas knows five ways to help: a later start, more trains, fuller cars, signs for drivers, and food and music after the game. It runs the whole evening for each one and for every pair, 16 nights in all, and shows the best two.</p>
+      <p>You can also close a street. Its traffic has to find a way around, and everyone else moves over to make room.</p>
+      <p class="why">The signs idea is real. Google and Seattle sent stadium traffic to other ramps, and it saved 7 minutes a car.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Signs</b> are a mixed equilibrium. 30% of the fans, the share <a href="https://www.research.google/blog/simulations-illuminate-the-path-to-post-event-traffic-flow/" rel="noopener">Google and Seattle</a> assumed, are routed on marginal cost. Everyone else settles around them. That repeats three times, and the best round is kept.</p>
+<div class="math">each driver   t(x)
+the signs     t(x) + x · t′(x),  what one more car costs everyone</div>
+      <p><b>A closed street</b> hands its traffic to the quickest detour before the solver starts, so no trip is lost. A street that would cut someone off can't be closed.</p>
+      <p><b>Who pays</b> compares every trip with and without the stadium. Half the lost time goes to the neighborhood where it starts, half to where it ends. A test checks that it adds up to the total.</p>
+      <span class="src">engine/src/evening.rs · public/atlas/js/facts.js</span></div>
+  </div>
+</section>
+
 <section class="part" id="nights">
-  <span class="num">03 · Other nights</span>
+  <span class="num">04 · Other nights</span>
   <h2>One number would be a lie.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
@@ -110,13 +132,13 @@ lost       Σ everyday trips · (time with − time without)</div>
 </section>
 
 <section class="part" id="proof">
-  <span class="num">04 · Proof</span>
+  <span class="num">05 · Proof</span>
   <h2>The same place gives the same answer. Every time.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
       <p>We worked out four game nights before publishing and wrote down a fingerprint of each answer. Your device can work them out again now. If one number differs, the fingerprint won't match.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Deterministic by design.</b> The engine is Rust compiled to WebAssembly with its own random numbers and its own maths functions. It never reads a clock. The fingerprint is the first 48 bits of a SHA-256 over the hours lost and the traffic on every road, for all eight hours.</p>
+      <p><b>Deterministic by design.</b> The engine is Rust compiled to WebAssembly with its own random numbers and its own maths functions. It never reads a clock. The fingerprint is the first 48 bits of a SHA-256 over the hours lost and the traffic on every road, for all nine hours.</p>
       <p>The same check runs in our tests on every change.</p>
       <span class="src">public/atlas/js/code.js · receipts.js</span></div>
   </div>
@@ -127,7 +149,7 @@ lost       Σ everyday trips · (time with − time without)</div>
 </section>
 
 <section class="part" id="safe">
-  <span class="num">05 · Security</span>
+  <span class="num">06 · Security</span>
   <h2>Try to break the engine.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
@@ -151,7 +173,7 @@ lost       Σ everyday trips · (time with − time without)</div>
 </section>
 
 <section class="part" id="honest">
-  <span class="num">06 · What's real</span>
+  <span class="num">07 · What's real</span>
   <h2>What's real and what isn't.</h2>
   <div class="honest">
     <div><h3>Real</h3><ul>
@@ -162,8 +184,10 @@ lost       Σ everyday trips · (time with − time without)</div>
     <div><h3>Made up, or still missing</h3><ul>
       <li>Where each driver is going. That is estimated from the size of the buildings, on the map and up to a mile and a half beyond it</li>
       <li>How traffic changes from hour to hour, how full car parks are and when fans leave</li>
+      <li>The highway through downtown. The state counts <a href="https://en.wikipedia.org/wiki/Downtown_Connector" rel="noopener">437,000 cars a day</a> there. Atlas has fewer, by about a third if 6.5% of them come in the busiest hour, so that highway looks faster than it is</li>
+      <li>Small changes in where fans park can move an answer by up to 10%</li>
       <li>Each hour is worked out on its own, so a jam doesn't carry over to the next one</li>
-      <li>Traffic lights, buses, taxis and road closures are left out, and streets under the stadium stay open</li>
+      <li>Traffic lights, buses, taxis and accidents are left out, and streets under the stadium stay open</li>
       <li>Nobody should pick a real site from this. It would need the city's own traffic counts first</li>
     </ul></div>
   </div>

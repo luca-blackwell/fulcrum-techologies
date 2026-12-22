@@ -24,7 +24,7 @@ Copy one `<article class="project">` block inside `#work`, swap the mock for a s
 
 ## Atlas demo
 
-`public/atlas/` is another demo: a visitor puts a 40,000-seat stadium anywhere in central Atlanta and sees what one game night does to the city: buildings that have to go, how fans travel, traffic hour by hour, ambulances, two fixes and the best of 126 places. It is unlisted (`noindex`, no links to it) until launch. Streets, buildings, train stations, car parks and hospitals are real; traffic is simulated.
+`public/atlas/` is another demo: a visitor puts a 40,000-seat stadium anywhere in central Atlanta and sees what one game night does to the city: buildings that have to go, how fans travel, traffic hour by hour, who loses the most time, five fixes and the best of 126 places. `/atlas/report/#<code>` is the same night as a report to print or download. It is unlisted (`noindex`, no links to it) until launch. Streets, buildings, train stations, car parks and hospitals are real; traffic is simulated.
 
 Engine (`engine/`, Rust, no dependencies, compiled to `public/atlas/engine.wasm`):
 
@@ -35,7 +35,7 @@ Engine (`engine/`, Rust, no dependencies, compiled to `public/atlas/engine.wasm`
 - `cargo run --release --example study -- ../public/atlas/data` works out ordinary Friday traffic and saves `evening.bin` (under a minute). Needed after changing `roads.bin`, `roads.rs` or `EVERYDAY`.
 - Two real numbers anchor it, each with a test: the evening rush takes 95.8% longer than empty roads (TomTom), and 20 to 30% of fans reach the real stadium by train (its owner, via the AJC).
 
-Page (`public/atlas/js/`): `main.js` starts everything, `story.js` tells the story, `say.js` puts words on screen, `city.js` draws the city and moves the camera, `layers.js` draws what goes on top, `engine.js` shares work between a few copies of `worker.js`, which run the engine through `core.js`. `/atlas/#stadium-841--4393` puts the stadium at those metres.
+Page (`public/atlas/js/`): `main.js` starts everything, `story.js` tells the story, `say.js` puts words on screen, `city.js` draws the city and moves the camera, `layers.js` draws what goes on top, `engine.js` shares work between a few copies of `worker.js`, which run the engine through `core.js`. `facts.js` turns answers into streets, neighborhoods, dollars and carbon, for the story and the report. `/atlas/#stadium-841--4393` puts the stadium at those metres; `-s70` after it means 70,000 seats, `-f3` adds up fixes and `-c845` closes a road (`code.js`).
 
 - Tests: `cd engine && cargo test --release`, and `node --test tools/atlas/test/*.test.mjs`. Both run on GitHub for every change to Atlas.
 - `tools/atlas/` rebuilds the map files: `fetch.py`, then `build_city.py`, `build_roads.py` and `build_places.py`, then the study above, then `seal.mjs`.

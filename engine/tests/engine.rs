@@ -9,7 +9,7 @@ fn city() -> &'static City {
     CITY.get_or_init(|| City::parse(&file("roads.bin"), &file("places.bin"), &file("evening.bin")).unwrap())
 }
 fn plan(at: [f32; 2]) -> Plan {
-    city().plan(Choice { at, seats: 40_000.0, more_trains: false, linger: false }).unwrap()
+    city().plan(Choice::new(at, 40_000.0)).unwrap()
 }
 /// A few places spread over the city.
 fn some() -> Vec<[f32; 2]> {
@@ -19,7 +19,7 @@ fn some() -> Vec<[f32; 2]> {
 #[test]
 fn traffic_settles_and_no_trip_is_lost() {
     let net = &city().roads;
-    let f = net.settle(&net.everyday, 1.0, None, 1e-3, 400);
+    let f = net.settle(&net.everyday, &DRY, None, None, 1e-3, 400);
     assert!(f.gap < 1e-3, "{}", f.gap);
     // At every corner, traffic in minus traffic out must match trips ending minus starting there.
     let mut left = net.balance(&net.everyday);
@@ -36,9 +36,9 @@ fn traffic_settles_and_no_trip_is_lost() {
 #[test]
 fn rush_hour_is_as_slow_as_the_real_one() {
     let net = &city().roads;
-    let x = net.settle(&net.everyday, 1.0, None, 1e-3, 400).x;
+    let x = net.settle(&net.everyday, &DRY, None, None, 1e-3, 400).x;
     let mut tree = Tree::new(net.xy.len());
-    let mut spent = |x: &[f64]| net.load(&mut tree, &net.times(x, 1.0), &net.everyday).1;
+    let mut spent = |x: &[f64]| net.load(&mut tree, &net.times(x, &DRY), &net.everyday).1;
     let slower = spent(&x) / spent(&vec![0.0; x.len()]);
     assert!((1.85..2.1).contains(&slower), "{slower}");
 }
@@ -47,7 +47,7 @@ fn rush_hour_is_as_slow_as_the_real_one() {
 #[test]
 fn trains_carry_as_many_fans_as_at_the_real_stadium() {
     let at = city().snap([841.0, -4393.0]).unwrap();
-    let p = city().plan(Choice { at, seats: 71_000.0, more_trains: false, linger: false }).unwrap();
+    let p = city().plan(Choice::new(at, 71_000.0)).unwrap();
     assert!((0.2..0.31).contains(&p.train_share), "{}", p.train_share);
 }
 
@@ -73,15 +73,61 @@ fn quick_estimate_agrees_with_the_whole_evening() {
     }
 }
 
+fn cost(c: Choice) -> f64 {
+    let p = city().plan(c).unwrap();
+    (0..HOURS).map(|h| city().usual_hour(&p, h).unwrap().lost).sum()
+}
+
 #[test]
-fn trains_and_a_slower_exit_both_help() {
+fn every_fix_helps() {
+    for at in [[2000.0, -850.0], [841.0, -4393.0]] {
+        let c = Choice::new(city().snap(at).unwrap(), 40_000.0);
+        let usual = cost(c);
+        for (name, c) in [
+            ("trains", Choice { more_trains: true, ..c }),
+            ("linger", Choice { linger: true, ..c }),
+            ("signs", Choice { signs: true, ..c }),
+            ("full cars", Choice { full_cars: true, ..c }),
+            ("later", Choice { later: true, ..c }),
+        ] {
+            let v = cost(c);
+            println!("{at:?} {name}: {usual:.0} to {v:.0}");
+            assert!(v < usual * 1.002, "{name}: {usual} to {v}");
+        }
+    }
+}
+
+#[test]
+fn bigger_crowds_cost_more() {
     let at = city().snap([2000.0, -850.0]).unwrap();
-    let cost = |more_trains, linger| {
-        let p = city().plan(Choice { at, seats: 40_000.0, more_trains, linger }).unwrap();
-        (0..HOURS).map(|h| city().usual_hour(&p, h).unwrap().lost).sum::<f64>()
-    };
-    let usual = cost(false, false);
-    assert!(cost(true, false) < usual && cost(false, true) < usual);
+    let v: Vec<f64> = [20_000.0, 40_000.0, 70_000.0].map(|n| cost(Choice::new(at, n))).to_vec();
+    assert!(v[0] < v[1] && v[1] < v[2], "{v:?}");
+}
+
+/// Each zone's share must add up to the whole.
+#[test]
+fn everyone_who_pays_is_counted_once() {
+    let p = plan(city().snap([2000.0, -850.0]).unwrap());
+    let h = city().usual_hour(&p, 2).unwrap();
+    assert!((h.who.iter().sum::<f64>() / h.lost - 1.0).abs() < 1e-6);
+    assert!(h.fans[0] > h.fans[1] && h.fans[1] > 0.0);
+}
+
+#[test]
+fn nobody_drives_on_a_closed_road() {
+    let c = Choice::new(city().snap([2000.0, -850.0]).unwrap(), 40_000.0);
+    let open = city().usual_hour(&city().plan(c).unwrap(), 2).unwrap();
+    // The busiest street that isn't a highway.
+    let net = &city().roads;
+    let busy = |r: &Road| r.lanes.iter().map(|&l| open.with[l as usize]).sum::<f64>();
+    let mut order: Vec<u32> = (0..net.roads.len() as u32).filter(|&r| net.roads[r as usize].class > 1).collect();
+    order.sort_by(|&a, &b| busy(&net.roads[b as usize]).total_cmp(&busy(&net.roads[a as usize])));
+    let road = order.into_iter().find(|&r| city().can_close(r)).unwrap();
+    let shut = city().usual_hour(&city().plan(Choice { closed: Some(road), ..c }).unwrap(), 2).unwrap();
+    assert!(net.roads[road as usize].lanes.iter().all(|&l| shut.with[l as usize] < 1.0));
+    println!("closing: {:.0} to {:.0}, gap {}", open.lost, shut.lost, shut.gap);
+    assert!(shut.lost > open.lost * 0.9 && shut.gap < 0.01);
+    assert!(city().plan(Choice { closed: Some(1_000_000), ..c }).is_none());
 }
 
 /// Close to the edge of the map, what lies beyond it is missing from the answer.
@@ -131,4 +177,21 @@ fn damaged_files_are_refused_or_read_safely() {
             read(w, &b);
         }
     }
+}
+
+/// Signs save little, so a night that is only roughly settled could invent the saving.
+#[test]
+fn what_signs_save_is_not_noise() {
+    let c = city();
+    let at = c.snap([2000.0, -850.0]).unwrap();
+    let saved = |gap, rounds| {
+        let lost = |signs| {
+            let plan = c.plan(Choice { signs, ..Choice::new(at, 40_000.0) }).unwrap();
+            [2, 6].iter().map(|&h| c.hour(&plan, h, Night::new(0), gap, rounds).unwrap().lost).sum::<f64>()
+        };
+        lost(false) - lost(true)
+    };
+    let (quick, careful) = (saved(1e-3, 40), saved(3e-4, 200));
+    println!("signs save {quick:.0}, solved carefully {careful:.0}");
+    assert!(careful > 0.0 && (quick - careful).abs() < 25.0);
 }

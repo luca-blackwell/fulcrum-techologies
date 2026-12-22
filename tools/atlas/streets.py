@@ -5,7 +5,7 @@ import numpy as np, pyarrow.parquet as pq, shapely
 LON, LAT = -84.41, 33.795
 KX, KY = 111320 * math.cos(math.radians(LAT)), 110900
 BOX = (-84.42, 33.735, -84.355, 33.815)
-Edge = collections.namedtuple('Edge', 'a b length kind oneway speed line')
+Edge = collections.namedtuple('Edge', 'a b length kind oneway speed line name')
 
 
 def graph(src, kinds, box=BOX):
@@ -37,7 +37,7 @@ def graph(src, kinds, box=BOX):
         for (a, p), (b, q) in zip(ids, ids[1:]):
             if a != b and q > p:
                 mid = m[(d > p * d[-1]) & (d < q * d[-1])]
-                edges.append(Edge(a, b, round((q - p) * d[-1], 1), s['class'], one, speed, [xy[a], *mid.tolist(), xy[b]]))
+                edges.append(Edge(a, b, round((q - p) * d[-1], 1), s['class'], one, speed, [xy[a], *mid.tolist(), xy[b]], (s['names'] or {}).get('primary') or ''))
 
     root = list(range(len(xy)))
     def find(i):
@@ -67,7 +67,7 @@ def graph(src, kinds, box=BOX):
             continue
         live[pair[0]] = live[pair[1]] = False
         line = (p.line if p.b == v else p.line[::-1]) + (q.line if q.a == v else q.line[::-1])[1:]
-        edges.append(Edge(a, b, p.length + q.length, p.kind, dp, p.speed or q.speed, line))
+        edges.append(Edge(a, b, p.length + q.length, p.kind, dp, p.speed or q.speed, line, (p if p.name and (p.length >= q.length or not q.name) else q).name))
         live.append(True)
         at[a].append(len(edges) - 1)
         at[b].append(len(edges) - 1)

@@ -1,7 +1,10 @@
 // A thin layer over engine.wasm. Used by the worker and by the tests.
 export const SIZE = [150, 120]; // half the stadium, metres; must match engine/src/evening.rs
 export const SEATS = 40000;
-export const HOURS = 8; // from 4 PM
+export const HOURS = 9; // from 4 PM
+/** What can be switched on, in the order engine/src/wasm.rs numbers them. */
+export const CHANGES = ['moreTrains', 'linger', 'signs', 'fullCars', 'later'];
+const key = (choice) => JSON.stringify(choice, Object.keys(choice).sort());
 
 export class Core {
   #built = '';
@@ -23,31 +26,40 @@ export class Core {
     const mem = new Uint8Array(this.e.memory.buffer, at, len);
     let o = 0;
     for (const f of files) { mem.set(new Uint8Array(f), o); o += f.byteLength; }
-    return this.#read(this.e.open(roads.byteLength, places.byteLength));
+    const corners = this.#read(this.e.open(roads.byteLength, places.byteLength));
+    this.zones = this.#read(this.e.zones());
+    return corners;
   }
 
   snap([x, y]) { return this.#read(this.e.snap(x, y)); }
   spots() { return this.#read(this.e.spots()); }
   places() { return this.#read(this.e.places()); }
 
+  /** Whether the city holds together without this road. */
+  canClose(road) { return this.e.can_close(road) === 1; }
+
   /** How fans get to a stadium at `at`. */
-  plan({ at, seats = SEATS, moreTrains = false, linger = false }) {
-    const v = this.#read(this.e.build(at[0], at[1], seats, +moreTrains, +linger));
-    this.#built = v ? JSON.stringify([at, seats, moreTrains, linger]) : '';
+  plan(choice) {
+    const { at, seats = SEATS, closed = -1, perCar = 1, train = 1, spaces = 1 } = choice;
+    const changes = CHANGES.reduce((s, k, i) => s + (choice[k] ? 1 << i : 0), 0);
+    const v = this.#read(this.e.build(at[0], at[1], seats, changes, closed, perCar, train, spaces));
+    this.#built = v ? key(choice) : '';
     return v && { station: v[0], stationWalk: v[1], train: v[2], cars: v[3], parkWalk: v[4], parked: v.slice(5) };
   }
 
-  #with(choice) {
-    const { at, seats = SEATS, moreTrains = false, linger = false } = choice;
-    return this.#built === JSON.stringify([at, seats, moreTrains, linger]) || Boolean(this.plan(choice));
-  }
+  #with(choice) { return this.#built === key(choice) || Boolean(this.plan(choice)); }
 
-  /** One hour of the evening: hours lost by other drivers, and traffic on each road. */
+  /**
+   * One hour of the evening. `lost` is hours lost by other drivers, `who` the same by
+   * zone, `driving` hours fans drive. The rest has one number per road: vehicles an
+   * hour and metres a second, without the stadium and with it.
+   */
   hour(choice, h) {
     const v = this.#with(choice) && this.#read(this.e.hour(h));
     if (!v) return null;
-    const n = (v.length - 2) / 2;
-    return { lost: v[0], gap: v[1], without: v.slice(2, 2 + n), with: v.slice(2 + n) };
+    const [lost, gap, driving, drivingEmpty, km] = v, from = 5 + this.zones.length / 2, n = (v.length - from) / 4;
+    const part = (k) => v.slice(from + k * n, from + (k + 1) * n);
+    return { lost, gap, driving, drivingEmpty, km, who: v.slice(5, from), without: part(0), with: part(1), speedWithout: part(2), speedWith: part(3) };
   }
 
   /** Minutes an ambulance needs to reach each corner in that hour. */

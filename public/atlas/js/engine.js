@@ -53,6 +53,7 @@ export class Engine {
   }
 
   snap(at) { return this.#ask('snap', { at }, true); }
+  canClose(road) { return this.#ask('canClose', { road }, true); }
   plan(choice) { return this.#ask('plan', { choice }, true); }
   hour(choice, hour) { return this.#ask('hour', { choice, hour }); }
   ambulance(choice, hour) { return this.#ask('ambulance', { choice, hour }); }

@@ -3,7 +3,8 @@
 //!
 //! Every argument is checked: a wrong one gives 0 or an empty answer, not a crash.
 
-use crate::evening::{Choice, City, Hour, Night, Plan};
+use crate::evening::{Choice, City, Guess, Hour, Night, Plan};
+use crate::roads::DRY;
 use std::cell::RefCell;
 
 const BIGGEST_FILE: usize = 4 << 20;
@@ -97,14 +98,29 @@ pub extern "C" fn places() -> usize {
     })
 }
 
-/// Put a stadium at x,y. Answers: station, metres from it on foot, share by train,
-/// cars, minutes from car to gate, then (car park, cars) for every one used.
+/// Put a stadium at x,y. `changes` adds up 1 more trains, 2 food and music after the
+/// game, 4 signs, 8 fuller cars, 16 a later kickoff. `closed` is a road, or -1. The
+/// last three are our own guesses, 1 for the usual ones. Answers: station, metres from
+/// it on foot, share by train, cars, minutes from car to gate, then (car park, cars)
+/// for every one used.
 #[no_mangle]
-pub extern "C" fn build(x: f32, y: f32, seats: f64, more_trains: u32, linger: u32) -> usize {
+#[allow(clippy::too_many_arguments)] // WebAssembly passes plain numbers
+pub extern "C" fn build(x: f32, y: f32, seats: f64, changes: u32, closed: i32, per_car: f64, train: f64, free_spaces: f64) -> usize {
     with(|d| {
         d.hour = None;
-        let choice = Choice { at: [x, y], seats, more_trains: more_trains != 0, linger: linger != 0 };
-        d.plan = d.city.as_ref().and_then(|c| c.plan(choice));
+        let on = |bit: u32| changes & bit != 0;
+        let choice = Choice {
+            at: [x, y],
+            seats,
+            more_trains: on(1),
+            linger: on(2),
+            signs: on(4),
+            full_cars: on(8),
+            later: on(16),
+            closed: u32::try_from(closed).ok(),
+            guess: Guess { per_car, train, free_spaces },
+        };
+        d.plan = d.city.as_ref().filter(|_| changes < 32).and_then(|c| c.plan(choice));
         let v = d.plan.as_ref().map(|p| {
             let head = [p.station as f64, p.station_walk, p.train_share, p.cars, p.park_walk];
             head.into_iter().chain(p.parked.iter().flat_map(|&(i, n)| [i as f64, n])).map(|x| x as f32).collect()
@@ -113,9 +129,26 @@ pub extern "C" fn build(x: f32, y: f32, seats: f64, more_trains: u32, linger: u3
     })
 }
 
-/// One hour of the usual evening, 0 to 7 from 4 PM. Answers: hours lost by other
-/// drivers, how settled the traffic is, then vehicles an hour on each road without
-/// the stadium, then with it.
+/// 1 if a road can be closed without cutting anyone off.
+#[no_mangle]
+pub extern "C" fn can_close(road: u32) -> u32 {
+    with(|d| u32::from(d.city.as_ref().is_some_and(|c| c.can_close(road))))
+}
+
+/// x,y of every zone, in the order `hour` reports them.
+#[no_mangle]
+pub extern "C" fn zones() -> usize {
+    with(|d| {
+        let v = d.city.as_ref().map(|c| c.roads.everyday.iter().flat_map(|t| c.roads.xy[t.from as usize]).collect());
+        d.give(v)
+    })
+}
+
+/// One hour of the usual evening, 0 to 8 from 4 PM. Answers: hours lost by other
+/// drivers, how settled the traffic is, hours fans drive, the same on empty roads,
+/// kilometres they drive; hours lost in each zone; then for every road, vehicles an
+/// hour without the stadium, with it, and metres a second without it and with it, in
+/// its slower direction.
 #[no_mangle]
 pub extern "C" fn hour(h: usize) -> usize {
     with(|d| {
@@ -124,7 +157,14 @@ pub extern "C" fn hour(h: usize) -> usize {
             let sum = |x: &[f64]| -> Vec<f32> {
                 c.roads.roads.iter().map(|r| r.lanes.iter().map(|&l| x[l as usize]).sum::<f64>() as f32).collect()
             };
-            [vec![h.lost as f32, h.gap as f32], sum(&h.without), sum(&h.with)].concat()
+            let metres = c.roads.metres();
+            let speed = |x: &[f64]| -> Vec<f32> {
+                let t = c.roads.times(x, &DRY);
+                c.roads.roads.iter().map(|r| r.lanes.iter().map(|&l| metres[l as usize] / t[l as usize]).fold(1e3, f64::min) as f32).collect()
+            };
+            let head = vec![h.lost as f32, h.gap as f32, h.fans[0] as f32, h.fans[1] as f32, (h.fans[2] / 1000.0) as f32];
+            let who = h.who.iter().map(|&v| v as f32).collect();
+            [head, who, sum(&h.without), sum(&h.with), speed(&h.without), speed(&h.with)].concat()
         });
         d.give(v)
     })
