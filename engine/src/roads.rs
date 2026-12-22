@@ -44,7 +44,7 @@ pub struct Roads {
 const ZONES: usize = 80;
 /// Set so that the evening rush takes about twice as long as an empty road, which is
 /// what TomTom measured in Atlanta (95.8% longer).
-const TOTAL: f64 = 62_000.0;
+const TOTAL: f64 = 96_000.0;
 /// How much longer a road takes when it is exactly full. The textbook 0.15 is for
 /// open highways; streets with traffic lights lose far more.
 const SLOW: f64 = 0.6;

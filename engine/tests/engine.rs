@@ -13,7 +13,7 @@ fn plan(at: [f32; 2]) -> Plan {
 }
 /// A few places spread over the city.
 fn some() -> Vec<[f32; 2]> {
-    city().spots().into_iter().step_by(25).collect()
+    city().spots().into_iter().step_by(17).collect()
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn quick_estimate_agrees_with_the_whole_evening() {
         assert!(hours.iter().all(|h| h.gap < 0.01), "not settled");
         let all: f64 = hours.iter().map(|h| h.lost).sum();
         let quick = city().estimate(&p, Night::new(0)).unwrap();
-        assert!((quick / all - 1.0).abs() < 0.12, "{at:?}: {quick:.0} against {all:.0}");
+        assert!((quick / all - 1.0).abs() < 0.08, "{at:?}: {quick:.0} against {all:.0}");
     }
 }
 
@@ -82,6 +82,16 @@ fn trains_and_a_slower_exit_both_help() {
     };
     let usual = cost(false, false);
     assert!(cost(true, false) < usual && cost(false, true) < usual);
+}
+
+/// Close to the edge of the map, what lies beyond it is missing from the answer.
+#[test]
+fn the_search_stays_clear_of_the_edge() {
+    let spots = city().spots();
+    assert!(spots.len() > 60);
+    for [x, y] in spots {
+        assert!((-400.0..4550.0).contains(&x) && (-6050.0..1650.0).contains(&y), "{x} {y}");
+    }
 }
 
 #[test]

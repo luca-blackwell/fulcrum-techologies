@@ -35,7 +35,10 @@ pub const SIZE: Point = [150.0, 120.0];
 const HIGHWAY_ROOM: f32 = 190.0;
 const HOSPITAL_ROOM: f32 = 260.0;
 const EDGE: [Point; 2] = [[-800.0, -6450.0], [4950.0, 2050.0]];
-const SPACING: f32 = 560.0; // between the places tried when looking for the best
+/// Where to look for the best place. This stays clear of the edge of the map, so that
+/// the streets, car parks and stations all around it are known.
+const SEARCH: [Point; 2] = [[-350.0, -6000.0], [4500.0, 1600.0]];
+const SPACING: f32 = 450.0; // between the places tried
 /// An ambulance gets past about half of a jam.
 const SIREN: f64 = 0.5;
 
@@ -44,8 +47,8 @@ const ROUNDS: usize = 40;
 const QUICK_GAP: f64 = 2e-3;
 const QUICK_ROUNDS: usize = 8;
 /// The whole evening compared with its two worst hours (tests/engine.rs checks this holds).
-const COMING: f64 = 1.564;
-const GOING: f64 = 2.004;
+const COMING: f64 = 1.855;
+const GOING: f64 = 1.271;
 
 pub struct City {
     pub roads: Roads,
@@ -127,11 +130,9 @@ impl City {
         Some(City { roads, places, ordinary })
     }
 
-    /// Work out evening.bin.
-    pub fn study(roads: &Roads) -> Vec<Vec<f64>> {
-        (0..HOURS)
-            .map(|h| roads.settle(&everyday(roads, h, Night::new(0)), 1.0, None, 1e-5, 1500).x)
-            .collect()
+    /// Work out one hour of evening.bin.
+    pub fn study(roads: &Roads, hour: usize) -> Vec<f64> {
+        roads.settle(&everyday(roads, hour, Night::new(0)), 1.0, None, 1e-5, 1500).x
     }
 
     /// Whether a stadium fits here.
@@ -162,11 +163,11 @@ impl City {
 
     /// Places all over the city, to compare.
     pub fn spots(&self) -> Vec<Point> {
-        let steps = |i: usize| ((EDGE[1][i] - EDGE[0][i]) / SPACING) as i32;
+        let steps = |i: usize| ((SEARCH[1][i] - SEARCH[0][i]) / SPACING) as i32;
         let mut out = Vec::new();
         for y in 0..=steps(1) {
             for x in 0..=steps(0) {
-                let p = [EDGE[0][0] + x as f32 * SPACING, EDGE[0][1] + y as f32 * SPACING];
+                let p = [SEARCH[0][0] + x as f32 * SPACING, SEARCH[0][1] + y as f32 * SPACING];
                 if self.fits(p) {
                     out.push(p);
                 }

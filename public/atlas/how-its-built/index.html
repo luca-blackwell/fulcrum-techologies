@@ -31,9 +31,9 @@
   <h1>Try it before you build it.</h1>
   <p class="lead">Atlas works out one game night, hour by hour, on Atlanta's real streets. Below is how it does that. Change things and watch it react.</p>
   <div class="stats">
-    <div><b>62,000</b><span>drivers in the busiest hour, each finding their own way</span></div>
+    <div><b>96,000</b><span>drivers in the busiest hour, each finding their own way</span></div>
     <div><b>970</b><span>real car parks, filled from the closest one out</span></div>
-    <div><b>125</b><span>places compared when it looks for the best one</span></div>
+    <div><b>126</b><span>places compared when it looks for the best one</span></div>
     <div><b>0</b><span>servers doing the maths. It runs on your device</span></div>
   </div>
   <div class="mode" role="group" aria-label="Detail level"><button class="on" data-mode="both">Plain words + engineering</button><button data-mode="plain">Plain words only</button></div>
@@ -93,10 +93,10 @@ lost       Σ everyday trips · (time with − time without)</div>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
       <p>No two Fridays are the same. It rains, or half the crowd stays home. So Atlas runs the same place on different nights and shows you the range.</p>
-      <p class="why">To find the best place, it takes a quick look at 125 places. Then it runs the whole evening for the best three.</p></div>
+      <p class="why">To find the best place, it takes a quick look at 126 places. Then it runs the whole evening for the best three. It stays away from the edge of the map, where it can't see what is on the other side.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>Seeded scenarios.</b> Each night draws its own everyday traffic (8% spread), turnout (70 to 100%) and rain (3 in 10 nights: roads carry 12% less, more fans drive).</p>
-      <p><b>Quick look.</b> The evening's total is estimated from its two worst hours. On 63 places it was within 11% of the full answer, and 2% on average. A test keeps it within 12%.</p>
+      <p><b>Quick look.</b> The evening's total is estimated from its two worst hours. On 44 places it was within 6% of the full answer, and 1% on average. A test keeps it within 8%.</p>
       <p>Work is spread over up to four background threads.</p>
       <span class="src">engine/src/evening.rs · public/atlas/js/engine.js</span></div>
   </div>
@@ -160,7 +160,7 @@ lost       Σ everyday trips · (time with − time without)</div>
       <li>The maths, run live on your device</li>
     </ul></div>
     <div><h3>Made up, or still missing</h3><ul>
-      <li>Where each driver is going. That is estimated from the size of the buildings</li>
+      <li>Where each driver is going. That is estimated from the size of the buildings, on the map and up to a mile and a half beyond it</li>
       <li>How traffic changes from hour to hour, how full car parks are and when fans leave</li>
       <li>Each hour is worked out on its own, so a jam doesn't carry over to the next one</li>
       <li>Traffic lights, buses, taxis and road closures are left out, and streets under the stadium stay open</li>

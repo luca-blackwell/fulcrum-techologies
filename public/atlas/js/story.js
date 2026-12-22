@@ -271,8 +271,8 @@ export class Story {
     this.#fly(city.frame(this.spots, this.say.room(), 2600), 1700);
     this.#found ??= { tries: this.spots.map((at) => this.engine.estimate({ at }).then((v) => [at, v])) };
     const done = [];
-    // Tiles keep their colour as more come in, so the scale is fixed: best is near 1,000, bad is 2,200 or more.
-    const bad = (v) => Math.min(1, Math.max(0, (v - 1000) / 1200));
+    // Tiles keep their colour as more come in, so the scale is fixed: best is near 1,400, bad is 2,800 or more.
+    const bad = (v) => Math.min(1, Math.max(0, (v - 1400) / 1400));
     await Promise.all(this.#found.tries.map((t) => t.then((one) => {
       done.push(one);
       if (run !== this.#run) return;

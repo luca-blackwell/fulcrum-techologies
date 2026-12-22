@@ -3,7 +3,8 @@
   python3 tools/atlas/build_roads.py /tmp/atlas-data
 
 Trips are invented, but they follow the real buildings: the more floor space near
-a corner, the more trips start and end there. Highways crossing the edge of the
+a corner, the more trips start and end there. That includes buildings beyond the
+map: without them the streets near its edge look emptier than they are. Highways crossing the edge of the
 map bring in traffic from outside. Format: engine/src/roads.rs, parse().
 """
 import pathlib, struct, sys
@@ -37,7 +38,7 @@ xy, edges = renumber(xy, [e for e in edges if e.a in best and e.b in best])
 
 pts = np.array(xy)
 pull = np.zeros(len(xy))
-for b in pq.read_table(pathlib.Path(src) / 'bld.parquet').to_pylist():
+for b in pq.read_table(pathlib.Path(src) / 'around.parquet').to_pylist():
     g = shapely.from_wkb(b['geometry'])
     c = np.array([(g.centroid.x - LON) * KX, (g.centroid.y - LAT) * KY])
     pull[np.argmin(((pts - c) ** 2).sum(1))] += g.area * KX * KY * (b['height'] or 5)

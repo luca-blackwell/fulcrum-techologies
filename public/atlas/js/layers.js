@@ -252,7 +252,7 @@ export class Heat {
   }
 
   /** list = [point, badness from 0 to 1]. Called again as more places come in. */
-  show(list, half = 330) {
+  show(list, half = 265) {
     this.#to = list ? 1 : 0;
     if (!list) return;
     const { position: p, aQ: q, aV: v } = this.object.geometry.attributes;

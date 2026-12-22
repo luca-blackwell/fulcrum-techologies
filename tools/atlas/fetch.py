@@ -24,6 +24,7 @@ def inside(w, s, e, n):
 JOBS = {
     'seg': ('theme=transportation/type=segment/', ['geometry', 'class', 'subtype', 'connectors', 'speed_limits', 'names', 'access_restrictions'], (-84.62, 33.60, -84.20, 33.99)),
     'bld': ('theme=buildings/type=building/', ['geometry', 'height', 'num_floors'], (-84.42, 33.735, -84.355, 33.815)),
+    'around': ('theme=buildings/type=building/', ['geometry', 'height'], (-84.442, 33.713, -84.333, 33.837)),
     'infra': ('theme=base/type=infrastructure/', ['geometry', 'class', 'names'], (-84.43, 33.725, -84.345, 33.825)),
     'land': ('theme=base/type=land_use/', ['geometry', 'class', 'names'], (-84.43, 33.725, -84.345, 33.825)),
 }
