@@ -193,7 +193,7 @@
     <div class="plain"><span class="tag">In plain words</span>
       <p>Every pallet, cart and person is placed from the plan at the moment on the clock. Drag the timeline and the whole factory goes there at once.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Stateless rendering.</b> Each frame is computed from <code>(plan, time)</code>, with no animation state to drift, so scrubbing is free. Parts are instanced meshes, routes come from a breadth-first search on a one-metre grid and are cached, and resolution drops before frame rate does on slow devices. The 3D models are code, so there are no model files to download.</p>
+      <p><b>Stateless rendering.</b> Each frame is computed from <code>(plan, time)</code>, with no animation state to drift, so scrubbing is free. Parts are instanced meshes, everything that never moves is merged when the page opens (about 70 draw calls a frame), and routes come from a breadth-first search on a one-metre grid and are cached, and resolution drops before frame rate does on slow devices. The models and the floor texture are code, so there are no 3D files or images to download.</p>
       <span class="src">public/lineshaft/js/scene.js, paths.js</span></div>
   </div>
 </section>
