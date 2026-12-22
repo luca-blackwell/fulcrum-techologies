@@ -24,7 +24,7 @@ Copy one `<article class="project">` block inside `#work`, swap the mock for a s
 
 ## Atlas demo
 
-`public/atlas/` is the third demo: a visitor bursts a pipe or blocks a road in central Atlanta and Atlas finds it from 80 simulated sensors. "Can you beat it?" gives the visitor the same clues. It is unlisted (`noindex`, no links to it) until launch. Streets and buildings are real; the pipes, traffic, demand and sensors are invented.
+`public/atlas/` is another demo: a visitor bursts a pipe or blocks a road in central Atlanta and Atlas finds it from 80 simulated sensors. "Can you beat it?" gives the visitor the same clues. It is unlisted (`noindex`, no links to it) until launch. Streets and buildings are real; the pipes, traffic, demand and sensors are invented.
 
 Engine (`engine/`, Rust, no dependencies, compiled to `public/atlas/engine.wasm`):
 
@@ -43,6 +43,12 @@ Page (`public/atlas/js/`): `main.js` starts everything, `story.js` tells the sto
 
 `public/atlas/data/` is derived from [Overture Maps](https://overturemaps.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) and is available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 
+## Lineshaft demo
+
+`public/lineshaft/` is a third demo: a pump factory you can break. Vanilla JS modules, no build step; it uses the three.js copy in `public/sentinel/js/vendor/`. `js/engine.js` simulates the factory (machines, people, lots, calendar), `planner.js` searches for the cheapest plan and computes a lower bound, `plan-pool.js` + `plan-worker.js` run one option per Web Worker, `trace.js` does recalls, `policy.js` is the approval gate and `ledger.js` the signed log. `audit.js` checks any plan against the factory's rules. `scene.js` draws the floor from `(plan, time)`. `orders.js` holds the order book and the starting plan; if you change orders, routes or run times, search for a new `PRIO`.
+
+Run `node --test` after changing the engine or planner. Add `?debug` to expose `window.__lineshaft`, `?skip` to skip the opening card and `?q=1`, `2` or `3` to force a graphics tier.
+
 ## How it's built pages
 
-`public/demo/how-its-built/`, `public/sentinel/how-its-built/` and `public/atlas/how-its-built/` explain each demo in plain words and engineering detail. They share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.
+`public/demo/how-its-built/`, `public/sentinel/how-its-built/`, `public/lineshaft/how-its-built/` and `public/atlas/how-its-built/` explain each demo in plain words and engineering detail. They share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.

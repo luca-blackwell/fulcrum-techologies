@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Lineshaft is built · Fulcrum Technologies</title>
+<meta name="description" content="How Lineshaft works: a factory engine that tracks every part, a planner that tests thousands of weeks and proves a minimum cost, one-second recalls, and an approval gate no text can talk around. With live labs.">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="canonical" href="https://www.fulcrum.contact/lineshaft/how-its-built/">
+<meta name="theme-color" content="#07080b">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/build.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Fulcrum Technologies">
+<meta property="og:title" content="How Lineshaft is built · Fulcrum">
+<meta property="og:description" content="A factory engine, a planner with a proof, and a gate that can’t be talked around. All live in your browser. Try each one.">
+<meta property="og:url" content="https://www.fulcrum.contact/lineshaft/how-its-built/">
+<meta property="og:image" content="https://www.fulcrum.contact/img/og-lineshaft.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://www.fulcrum.contact/img/og-lineshaft.jpg">
+</head>
+<body>
+<nav class="bnav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Lineshaft</span></a>
+    <div class="toc" id="toc"><a href="#engine">Engine</a><a href="#planner">Planner</a><a href="#rough">Rough weeks</a><a href="#recall">Recall</a><a href="#gate">Security</a><a href="#log">Log</a><a href="#floor">Graphics</a></div>
+    <span class="sp"></span>
+    <a class="pillb" href="/lineshaft/">Open Lineshaft</a>
+  </div>
+</nav>
+
+<main>
+<header class="hero wrap">
+  <span class="kick">How it's built</span>
+  <h1>A whole factory, in a browser tab.</h1>
+  <p class="lead">Before electric motors, one long shaft turned every machine in a factory. It was called the line shaft. This one is software. Below is each part, with labs that run the demo's real code.</p>
+  <div class="stats">
+    <div><b>19</b><span>machines and 28 people, each with limits</span></div>
+    <div><b>894</b><span>pumps tracked one by one</span></div>
+    <div><b>5,600</b><span>possible weeks tried after each problem</span></div>
+    <div><b>4</b><span>background threads</span></div>
+    <div><b>0</b><span>scripted outcomes</span></div>
+    <div><b>0</b><span>third-party scripts or trackers</span></div>
+  </div>
+  <div class="mode" role="group" aria-label="Detail level"><button class="on" data-mode="both">Plain words + engineering</button><button data-mode="plain">Plain words only</button></div>
+</header>
+
+<div class="wrap">
+
+<section class="part" id="engine">
+  <span class="num">01 · The engine</span>
+  <h2>Nothing appears from nowhere.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>A job starts only when a machine, a qualified person and the parts are all free at the same moment. Break a machine and the half-finished job is split: the part that is done stays done, and the rest has to be made somewhere.</p>
+      <p class="why">That's why the late orders are real. They come out of the simulation.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Event-driven simulation of a flexible job shop with two resources.</b> 37 orders become 444 operations over a parallel routing: shaft, housing and impeller, then assembly, test, paint and packing. Each one needs a machine from its group, a person with the skill, and lots from inventory, first in first out.</p>
+      <p>A plan is a pure function of <code>(state, priorities)</code>. When something breaks, <code>advance()</code> freezes what has started, splits the interrupted job by finished units, and hands the rest back. Work runs on open minutes; a calendar maps them to clock time, so overtime is a different calendar.</p>
+      <span class="src">public/lineshaft/js/engine.js</span></div>
+  </div>
+</section>
+
+<section class="part" id="planner">
+  <span class="num">02 · The planner</span>
+  <h2>It finds a cheaper week, and shows how cheap it could ever get.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>After a problem, Lineshaft tries thousands of ways to run the rest of the week. It compares paying for a rush repair, using a shop nearby, staying later or only changing the order of work.</p>
+      <p>Then it works out a minimum: a cost no plan of that kind could ever beat. So you know if it's worth searching for something better.</p>
+      <p class="why">Pick a machine and a moment, and watch it work.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Simulated annealing over job priorities, scored by the full engine.</b> Every candidate is a complete run, so every result can be carried out. The objective is dollars: late fees, plus what the option costs.</p>
+      <p><b>The minimum is a Lagrangian lower bound.</b> Keep one kind of machine, or one trade of people, relax everything else, let jobs be cut into 30-minute pieces, and price each time slot. Any prices give a valid bound by weak duality; subgradient steps push it up, and the best bound across all groups is kept. The gap to the plan is shown, even when it's wide.</p>
+<pre class="code"><span class="c">// planner.js, simplified</span>
+<span class="k">while</span> (tried &lt; budget) {
+  nudge(priorities);                 <span class="c">// make one order more or less urgent</span>
+  <span class="k">const</span> week = run(state, priorities);<span class="c"> // the whole week, for real</span>
+  <span class="k">if</span> (better(week) || luck()) keep(); <span class="k">else</span> undo();
+}</pre>
+      <span class="src">public/lineshaft/js/planner.js, plan-pool.js</span></div>
+  </div>
+  <div class="lab" id="lab-plan">
+    <div class="lh"><span class="t"><i></i>Live lab: break a machine</span><span class="hint">Every result is checked against the factory's rules.</span><span class="sp"></span><button class="lbtn pri" id="p-go">Break it</button></div>
+    <div class="lb">
+      <div class="side" style="border-left:0"><canvas id="p-cv" data-h="300" aria-label="Cost of the best plan found so far, for each option"></canvas><div class="legend" id="p-leg"></div><div class="out" id="p-audit"></div></div>
+      <div class="side"><div class="ctl"><label for="p-m">Machine</label><select id="p-m" class="lbtn"></select></div><div class="ctl"><label for="p-t">When <b id="p-when">Tue 9:40 AM</b></label><input type="range" id="p-t" min="60" max="3600" step="20" value="1180"></div><div class="out" id="p-out">Scroll here to run it.</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="rough">
+  <span class="num">03 · Rough weeks</span>
+  <h2>A good plan has to survive a bad week.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Real jobs run long and machines jam. So the chosen plan is run again through many rough weeks. If it only works when everything goes perfectly, you'll see it here.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Monte Carlo on the same engine.</b> Each run scales every job by noise of up to ±18%, with a 4% chance of a jam that adds 35%. The priorities stay fixed and the dispatch reacts, as it would on the floor. The generator is seeded, so results repeat exactly.</p>
+      <span class="src">public/lineshaft/js/planner.js · stress()</span></div>
+  </div>
+  <div class="lab">
+    <div class="lh"><span class="t"><i></i>Live lab: the plan above, in rough weeks</span></div>
+    <div class="lb">
+      <div class="side" style="border-left:0"><canvas id="r-cv" data-h="220" aria-label="How often each cost came out"></canvas></div>
+      <div class="side"><div class="ctl"><label for="r-n">Weeks <b id="r-nv">200</b></label><input type="range" id="r-n" min="50" max="1000" step="50" value="200"></div><div class="out" id="r-out"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="recall">
+  <span class="num">04 · Recall</span>
+  <h2>One bad batch, every pump it touched.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Each job remembers which delivery its parts came from, which machine made them and who was running it. So a recall is a lookup, and it reaches pumps that already left the building.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Lineage comes from the plan itself.</b> Every operation stores its lot allocations as <code>[lot, quantity]</code> in unit order, so serial number to lot is exact, also when a job was split between two machines. The trace is one pass over the operations, usually about a millisecond.</p>
+      <span class="src">public/lineshaft/js/trace.js</span></div>
+  </div>
+</section>
+
+<section class="part" id="gate">
+  <span class="num">05 · Security</span>
+  <h2>Assume the AI gets fooled.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>An email can trick an AI. So the AI is given no power: it can read and suggest. Every action goes through one gate with fixed rules, and the gate never reads the email.</p>
+      <p>Spending over $2,500 needs two people, and nobody can approve their own request.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Capability control, not prompt filtering.</b> <code>decide(who, action)</code> is a small pure function with an allowlist of actions. Prompt injection can change what the assistant asks for. It can't change who is asking. The demo's assistant is a deliberately gullible stand-in that acts on everything it reads, which is the worst case.</p>
+      <p>In a client's system the same function runs on the server, behind real sign-in. The pages also ship a strict content security policy: no inline scripts, no third parties.</p>
+      <span class="src">public/lineshaft/js/policy.js, public/_headers</span></div>
+  </div>
+  <div class="lab">
+    <div class="lh"><span class="t"><i></i>Live lab: get something past the gate</span></div>
+    <div class="lb">
+      <div class="side" style="border-left:0"><div class="ctl"><label for="g-who">Who</label><select id="g-who" class="lbtn"></select></div><div class="ctl"><label for="g-act">Wants to</label><select id="g-act" class="lbtn"></select></div><div class="ctl"><label for="g-amt">Amount <b id="g-av"></b></label><input type="range" id="g-amt" min="0" max="400000" step="500" value="400000"></div><div class="tog"><label><input type="checkbox" id="g-2"><span>A second person signed</span></label></div></div>
+      <div class="side"><div class="out" id="g-out"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="log">
+  <span class="num">06 · The log</span>
+  <h2>Change one word and it shows.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Every decision goes in a log. Each entry carries a fingerprint of the one before it, so changing an old entry breaks everything after it.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>SHA-256 hash chain, each hash signed with ECDSA P-256</b> through WebCrypto, using a key marked non-extractable. Rebuilding the whole chain after an edit fails too, because the signatures no longer match. In production the key lives on the server and the latest hash is copied somewhere else.</p>
+      <span class="src">public/lineshaft/js/ledger.js</span></div>
+  </div>
+  <div class="lab">
+    <div class="lh"><span class="t"><i></i>Live lab: edit the log</span><span class="hint">Change any entry.</span></div>
+    <div class="chain" id="l-out"></div><div style="padding:0 18px 18px" id="l-v"></div>
+  </div>
+</section>
+
+<section class="part" id="floor">
+  <span class="num">07 · Graphics</span>
+  <h2>The floor only shows what the plan says.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Every pallet, cart and person is placed from the plan at the moment on the clock. Drag the timeline and the whole factory goes there at once.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Stateless rendering.</b> Each frame is computed from <code>(plan, time)</code>, with no animation state to drift, so scrubbing is free. Parts are instanced meshes, routes come from a breadth-first search on a one-metre grid and are cached, and resolution drops before frame rate does on slow devices. The 3D models are code, so there are no model files to download.</p>
+      <span class="src">public/lineshaft/js/scene.js, paths.js</span></div>
+  </div>
+</section>
+
+<section class="part">
+  <h2>What's real and what isn't.</h2>
+  <div class="honest">
+    <div><h3>Real</h3><ul><li>The simulation, the planner and the minimum cost</li><li>Part tracing, down to each serial number</li><li>The approval rules and the signed log</li><li>Shaft strength, from standard formulas and typical material values</li></ul></div>
+    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>The AI is a simple stand-in, not a live model</li><li>No sign-in: you play both managers</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
+  </div>
+</section>
+<div class="end">
+  <p>Built by one person, end to end.</p>
+  <a class="pillb" href="/lineshaft/">Open Lineshaft</a>
+  <a class="pillb ghost" href="/">Back to Fulcrum</a>
+</div>
+</div>
+</main>
+<script src="/js/build.js" defer></script>
+<script type="module" src="lab.js"></script>
+</body>
+</html>
