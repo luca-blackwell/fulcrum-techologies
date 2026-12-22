@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Atlas is built · Fulcrum Technologies</title>
+<meta name="description" content="How Atlas works out what a stadium does to a city, with live labs that run the real engine.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#07080b">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/build.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<nav class="bnav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Atlas</span></a>
+    <div class="toc" id="toc"><a href="#evening">The evening</a><a href="#counts">Real counts</a><a href="#cars">Single cars</a><a href="#fans">Fans</a><a href="#help">What helps</a><a href="#nights">Other nights</a><a href="#proof">Proof</a><a href="#safe">Security</a><a href="#honest">What's real</a></div>
+    <span class="sp"></span>
+    <a class="pillb" href="/atlas/">Open Atlas</a>
+  </div>
+</nav>
+
+<main>
+<header class="hero wrap">
+  <span class="kick">How it's built</span>
+  <h1>Try it before you build it.</h1>
+  <p class="lead">Atlas works out one game night, hour by hour, on the real streets of Atlanta, Denver or Chicago. Below is how it does that. Change things and watch it react.</p>
+  <div class="stats">
+    <div><b>140,000</b><span>Atlanta drivers in the busiest hour, each finding their own way</span></div>
+    <div><b>5,024</b><span>real traffic counts set how full each city's streets are</span></div>
+    <div><b>123</b><span>places in Atlanta compared when it looks for the best one</span></div>
+    <div><b>0</b><span>servers doing the maths. It runs on your device</span></div>
+  </div>
+  <div class="mode" role="group" aria-label="Detail level"><button class="on" data-mode="both">Plain words + engineering</button><button data-mode="plain">Plain words only</button></div>
+</header>
+
+<div class="wrap">
+<section class="part" id="evening">
+  <span class="num">01 · The evening</span>
+  <h2>Everyone wants the fastest way home.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>When fans fill a road, other drivers go around. That fills the next road, so more people switch, until nobody can save time by switching.</p>
+      <p>Atlas finds that point for every hour from 4 PM to 1 AM, with the stadium and without it. The difference is the time other drivers lose.</p>
+      <p class="why">On an ordinary evening, trips in Atlas take about twice as long as on empty roads. That matches what TomTom measured there. Denver and Chicago are set to their own numbers.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>User equilibrium</b>, solved with the bi-conjugate Frank-Wolfe method and Dijkstra from every zone, on 1,961 roads in Atlanta, 2,898 in Denver and 3,067 in Chicago.</p>
+<div class="math">time       t(x) = t₀ (1 + s (x / capacity)⁴), a straight line past 1.5×
+settled    Σ t(x)·(x − y) / Σ t(x)·x &lt; 1 %,  y = all on fastest routes
+lost       Σ everyday trips · (time with − time without)</div>
+      <p><b>s</b> is set for each city until the evening rush is as slow as TomTom measured it in 2025: 95.8% longer than on empty roads in <a href="https://www.tomtom.com/traffic-index/city/atlanta-ga" rel="noopener">Atlanta</a>, 75.9% in <a href="https://www.tomtom.com/traffic-index/city/denver-co" rel="noopener">Denver</a>, 84.8% in <a href="https://www.tomtom.com/en_gb/traffic-index/chicago-traffic" rel="noopener">Chicago</a>. A test fails if Atlas drifts more than a tenth from that.</p>
+      <span class="src">engine/src/roads.rs · evening.rs</span></div>
+  </div>
+  <div class="lab" id="lab-evening">
+    <div class="lh"><span class="t"><i></i>Live lab: one game night</span><span class="hint">Every bar is worked out on your device.</span></div>
+    <div class="lb">
+      <div class="side bars"><canvas id="e-chart" aria-label="Hours lost by other drivers, by hour of the evening"></canvas></div>
+      <div class="side">
+        <div class="ctl"><label for="e-seats">Seats <b id="e-seatsv">40,000</b></label><input type="range" id="e-seats" min="10000" max="80000" step="5000" value="40000"></div>
+        <div class="btns" id="e-places" role="group" aria-label="Place"></div>
+        <div class="tog"><label><input type="checkbox" id="e-trains"><span>More trains<small>Half again as many fans take one</small></span></label>
+        <label><input type="checkbox" id="e-linger"><span>Food and music after the game<small>Fans leave over two hours</small></span></label>
+        <label><input type="checkbox" id="e-full"><span>Fuller cars<small>3 people in each instead of 2.5</small></span></label>
+        <label><input type="checkbox" id="e-signs"><span>Signs for drivers<small>3 in 10 fans follow them around the jams</small></span></label>
+        <label><input type="checkbox" id="e-later"><span>Start an hour later<small>Kickoff at 8:30</small></span></label></div>
+        <div class="out" id="e-out" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="counts">
+  <span class="num">02 · Real counts</span>
+  <h2>Checked street by street.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>The US government counts cars on thousands of roads. Atlas changes who drives where until its streets carry what was counted.</p>
+      <p>One counted road in five is hidden from it. Afterwards we look at those, to see if Atlas got them right without help.</p>
+      <p class="why">We tried Philadelphia too. It didn't pass this check, so it isn't here.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Matrix estimation from counts.</b> The first guess follows floor space and distance between 120 or so zones. Then, for 60 rounds, traffic settles and every trip is scaled by how far off the counted roads on its route are.</p>
+<div class="math">trips ← trips · exp( 0.55 · mean of ln(counted / got) on the route )</div>
+      <p>Counts are <a href="https://www.fhwa.dot.gov/policyinformation/hpms.cfm" rel="noopener">HPMS 2024</a>, matched to map roads by place, direction and kind. A day's count becomes a rush hour with the measured share, or 7% on highways and 8.5% on streets where there is none. A count no road of that size could carry is thrown out as a mismatch.</p>
+      <p>Road engineers want 85% of roads under GEH 5 before they trust a model. Atlas is far from that, so it is good for comparing places and not for designing a junction.</p>
+      <span class="src">tools/atlas/build_roads.py · engine/examples/calibrate.rs</span></div>
+  </div>
+  <div class="lab" id="lab-counts">
+    <div class="lh"><span class="t"><i></i>Live lab: the hidden roads</span><span class="hint">Every dot is one road Atlas was never shown.</span></div>
+    <div class="lb">
+      <div class="side bars"><canvas id="c-chart" role="img" aria-label="Cars counted on each hidden road against cars in Atlas"></canvas></div>
+      <div class="side"><div class="btns" id="c-cities" role="group" aria-label="City"></div><div class="out" id="c-out" aria-live="polite"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="cars">
+  <span class="num">03 · Single cars</span>
+  <h2>Every car, every light.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Around the stadium, Atlas also drives each car on its own. Cars keep their distance, stop at red and wait their turn.</p>
+      <p>You can switch the lights to ones that react. They look at the lines and give green to the longer one.</p>
+      <p class="why">It often helps after the game. Before the game, when every street is already full, it can do nothing or make it worse. Atlas shows you either way.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Car following</b> is the <a href="https://en.wikipedia.org/wiki/Intelligent_driver_model" rel="noopener">Intelligent Driver Model</a>, in half-second steps. Cars enter at the edge of a 950 metre circle and turn in the shares the settled traffic gives.</p>
+      <p><b>Lights</b> stand where the map has them. No city publishes its timings in a form we could use, so usual lights run a 90 second cycle split for an ordinary night. Lights that react use max pressure control, from Pravin Varaiya's work.</p>
+      <p>Ten minutes are measured after the streets fill for six. A test checks that no two cars overlap.</p>
+      <span class="src">engine/src/street.rs</span></div>
+  </div>
+  <div class="lab" id="lab-cars">
+    <div class="lh"><span class="t"><i></i>Live lab: after the game</span><span class="hint">Same place as in the first lab.</span><span class="sp"></span><button class="lbtn" id="m-usual">Usual lights</button><button class="lbtn" id="m-smart">Lights that react</button></div>
+    <div class="lb">
+      <div class="side bars"><canvas id="m-chart" role="img" aria-label="Single cars and traffic lights around the stadium, from above"></canvas></div>
+      <div class="side"><div class="out" id="m-out" aria-live="polite"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="fans">
+  <span class="num">04 · Fans</span>
+  <h2>Some take the train. The rest need to park.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>The closer a train station is, the more fans use it. Everyone else drives, two or three to a car, takes the closest free space and walks.</p>
+      <p class="why">We checked this against Atlanta's real stadium. Its owner says 20 to 30% of fans come by train. Put ours in the same place and Atlas says 30%.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Train share</b> falls with the walk: <code>0.4 · exp(−(d / 900 m)^1.5)</code>. The four numbers behind it are choices, and they sit at the top of the file.</p>
+      <p><b>Parking</b> fills the mapped car parks nearest first, 970 of them in Atlanta, assuming half the spaces are free. Cars then reach the streets at up to 14 corners near those car parks, so the traffic doesn't all appear at the gate. 2.5 people share a car, which is what the <a href="https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter5_03.htm" rel="noopener">federal event guide</a> uses.</p>
+      <p><b>The wait for a train</b> assumes 576 riders a train, <a href="https://itsmarta.com/uploadedfiles/Final_FY27_Service_Standards_Report_Update.pdf" rel="noopener">MARTA's own limit</a> for six cars, and one train every 5 minutes each way, as during the 2026 World Cup. Chicago's limit is <a href="https://www.transitchicago.com/assets/1/6/Service_standards_FINAL_20140306.pdf" rel="noopener">80 a car</a>, in eight cars. Denver's is <a href="https://assets.new.siemens.com/siemens/assets/api/uuid:12aff7bd-650a-482f-b805-6f770b815add/Denver-SD160-Data-Sheet_original.pdf" rel="noopener">145 a car</a>, in three cars, every 10 minutes each way. How often trains run is our choice.</p>
+      <p><b>Ambulances</b> run from the nearest hospital with an emergency room, and get past half of each jam.</p>
+      <p>The 20 to 30% figure is from <a href="https://www.ajc.com/news/local/gridlock-guy-mercedes-benz-stadium-traffic-plan-melds-old-with-new/Ve4fvewKwb2N3t7OyRhWTN" rel="noopener">The Atlanta Journal-Constitution</a>.</p>
+      <span class="src">engine/src/evening.rs · places.rs</span></div>
+  </div>
+</section>
+
+<section class="part" id="help">
+  <span class="num">05 · What helps</span>
+  <h2>It runs the night again for every idea.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Atlas knows five ways to help: a later start, more trains, fuller cars, signs for drivers, and food and music after the game. It runs the whole evening for each one and for every pair, 16 nights in all, and shows the best two.</p>
+      <p>You can also close a street. Its traffic has to find a way around, and everyone else moves over to make room.</p>
+      <p class="why">The signs idea is real. Google and Seattle sent stadium traffic to other ramps, and it saved 7 minutes a car.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Signs</b> are a mixed equilibrium. 30% of the fans, the share <a href="https://www.research.google/blog/simulations-illuminate-the-path-to-post-event-traffic-flow/" rel="noopener">Google and Seattle</a> assumed, are routed on marginal cost. Everyone else settles around them. That repeats three times, and the best round is kept.</p>
+<div class="math">each driver   t(x)
+the signs     t(x) + x · t′(x),  what one more car costs everyone</div>
+      <p><b>A closed street</b> hands its traffic to the quickest detour before the solver starts, so no trip is lost. A street that would cut someone off can't be closed.</p>
+      <p><b>Who pays</b> compares every trip with and without the stadium. Half the lost time goes to the neighborhood where it starts, half to where it ends. A test checks that it adds up to the total.</p>
+      <span class="src">engine/src/evening.rs · public/atlas/js/facts.js</span></div>
+  </div>
+</section>
+
+<section class="part" id="nights">
+  <span class="num">06 · Other nights</span>
+  <h2>One number would be a lie.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>No two Fridays are the same. It rains, or half the crowd stays home. So Atlas runs the same place on different nights and shows you the range.</p>
+      <p class="why">To find the best place, it takes a quick look at more than 100 places. Then it runs the whole evening for the best five. It stays away from the edge of the map, where it can't see what is on the other side.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Seeded scenarios.</b> Each night draws its own everyday traffic (8% spread), turnout (70 to 100%) and rain (3 in 10 nights: roads carry 12% less, more fans drive).</p>
+      <p><b>Quick look.</b> The evening's total is estimated from its two worst hours. On the places we test it is 3% off on average and 11% at most.</p>
+      <p><b>Tonight's weather</b> comes from the <a href="https://www.weather.gov" rel="noopener">National Weather Service</a>, through our own server. Under "Change the game" you can run the night with it.</p>
+      <p>Work is spread over up to four background threads.</p>
+      <span class="src">engine/src/evening.rs · public/atlas/js/engine.js</span></div>
+  </div>
+  <div class="lab" id="lab-nights">
+    <div class="lh"><span class="t"><i></i>Live lab: 40 different nights</span><span class="hint">Same stadium, same place as above.</span><span class="sp"></span><button class="lbtn pri" id="n-run">Run 40 nights</button></div>
+    <div class="lb">
+      <div class="side bars"><canvas id="n-chart" aria-label="Hours lost on each of 40 nights, sorted"></canvas></div>
+      <div class="side"><div class="out" id="n-out" aria-live="polite"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="proof">
+  <span class="num">07 · Proof</span>
+  <h2>The same place gives the same answer. Every time.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>We worked out six game nights before publishing and wrote down a fingerprint of each answer. Your device can work them out again now. If one number differs, the fingerprint won't match.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Deterministic by design.</b> The engine is Rust compiled to WebAssembly with its own random numbers and its own maths functions. It never reads a clock. The fingerprint is the first 48 bits of a SHA-256 over the hours lost and the traffic on every road, for all nine hours.</p>
+      <p>The same check runs in our tests on every change.</p>
+      <span class="src">public/atlas/js/code.js · receipts.js</span></div>
+  </div>
+  <div class="lab" id="lab-proof">
+    <div class="lh"><span class="t"><i></i>Live lab: check our answers</span><span class="sp"></span><button class="lbtn pri" id="p-run">Work them out on this device</button></div>
+    <div class="side wide"><div class="out" id="p-out" aria-live="polite"></div></div>
+  </div>
+</section>
+
+<section class="part" id="safe">
+  <span class="num">08 · Security</span>
+  <h2>Try to break the engine.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Bad files are a common way into software. So Atlas checks every number in its maps before using it, and turns the file away if something is off.</p>
+      <p>The engine sits in a sealed box. It can't open files, use the internet or see the page.</p>
+      <p class="why">No account, no cookies, no tracking. What you try stays on your device. The page only asks our server for the weather and traffic of the city you are looking at.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <ul>
+        <li><b>Memory-safe core.</b> <code>unsafe</code> is denied everywhere except the thin WebAssembly boundary. Every size, index and number is range-checked on the way in.</li>
+        <li><b>No imports.</b> The module can only return numbers. Memory is capped at 256 MB, and the page stops the engine if it hangs.</li>
+        <li><b>Sealed files.</b> The engine and maps are fetched with SHA-256 integrity hashes, so a changed byte is refused by the browser.</li>
+        <li><b>Strict policy.</b> No inline scripts or styles, no third-party code, connections to this site only, and Trusted Types on script URLs.</li>
+        <li><b>Links are input too.</b> A shared link must match one exact pattern, and the stadium is moved to where it fits.</li>
+      </ul>
+      <span class="src">engine/src/bytes.rs · public/_headers · js/worker.js</span></div>
+  </div>
+  <div class="lab" id="lab-safe">
+    <div class="lh"><span class="t"><i></i>Live lab: damaged maps</span><span class="hint">Runs on a separate copy of the engine.</span><span class="sp"></span><button class="lbtn pri" id="s-run">Send 50 damaged files</button></div>
+    <div class="side wide"><div class="out" id="s-out" aria-live="polite"></div></div>
+  </div>
+</section>
+
+<section class="part" id="honest">
+  <span class="num">09 · What's real</span>
+  <h2>What's real and what isn't.</h2>
+  <div class="honest">
+    <div><h3>Real</h3><ul>
+      <li>The streets, buildings, stations, car parks, hospitals and traffic lights, from open map data</li>
+      <li>How many cars the main roads carry, from official counts</li>
+      <li>Tonight's weather</li>
+      <li>How slow the evening rush is, and how many fans take the train at the real stadium</li>
+      <li>The maths, run live on your device</li>
+    </ul></div>
+    <div><h3>Made up, or still missing</h3><ul>
+      <li>Where each driver is going. We know how many cars pass, not who is in them</li>
+      <li>How traffic changes from hour to hour, how full car parks are and when fans leave</li>
+      <li>The timing of the traffic lights, and how each driver behaves</li>
+      <li>Smaller streets. Atlas knows highways much better, and Chicago's streets are its weakest spot</li>
+      <li>Small changes in where fans park can move an answer by up to 10%</li>
+      <li>Each hour is worked out on its own, so a jam doesn't carry over to the next one</li>
+      <li>Buses, taxis and accidents are left out, and streets under the stadium stay open</li>
+      <li>Nobody should pick a real site from this. It would need a proper traffic study first</li>
+    </ul></div>
+  </div>
+  <p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>, <a href="https://overturemaps.org" rel="noopener">Overture Maps Foundation</a>. Traffic counts from the US Department of Transportation.</p>
+</section>
+
+<div class="end">
+  <a class="pillb" href="/atlas/">Open Atlas</a>
+  <a class="pillb ghost" href="/sentinel/how-its-built/">How Sentinel is built</a>
+  <a class="pillb ghost" href="/">Back to Fulcrum</a>
+</div>
+</div>
+</main>
+<script src="/js/build.js" defer></script>
+<script type="module" src="lab.js"></script>
+</body>
+</html>

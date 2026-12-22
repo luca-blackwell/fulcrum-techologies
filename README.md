@@ -22,6 +22,29 @@ Copy one `<article class="project">` block inside `#work`, swap the mock for a s
 
 `map.js` picks a graphics tier from the device and GPU name, then adapts the pixel ratio to measured frame times; add `?q=1`, `?q=2` or `?q=3` to force a tier when testing.
 
+## Atlas demo
+
+`public/atlas/` is another demo: a visitor puts a 40,000-seat stadium anywhere in central Atlanta, Denver or Chicago and sees what one game night does to the city: buildings that have to go, how fans travel, traffic hour by hour, who loses the most time, five fixes, the best of 100 or more places, and every single car around the stadium. `/atlas/report/#<code>` is the same night as a report to print or download. It is unlisted (`noindex`, no links to it) until launch. Streets, buildings, train stations, car parks and hospitals are real; traffic is simulated.
+
+Engine (`engine/`, Rust, no dependencies, compiled to `public/atlas/engine.wasm`):
+
+- `evening.rs` is the game night, and every invented number sits at its top. `roads.rs` settles traffic. `street.rs` drives single cars through the lights around the stadium. `places.rs` reads stations, car parks, hospitals, lights and water. `wasm.rs` is what the page calls. `bytes.rs` checks every map file.
+- After a change, rebuild and reseal, or the browser and the tests will refuse the file:
+  `cd engine && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/atlas_engine.wasm ../public/atlas/engine.wasm && node ../tools/atlas/seal.mjs`
+- If answers change on purpose, update `public/atlas/js/receipts.js` with the values the failing test prints.
+- `cargo run --release --example calibrate -- ../public/atlas/data/<city> /tmp/atlas-data/<city>/counts.bin <rush>` changes who drives where until the streets carry the official counts, and writes `check.json` with the roads it was never shown.
+- `cargo run --release --example study -- ../public/atlas/data/<city>` works out ordinary Friday traffic and saves `evening.bin` (under a minute). Needed after changing `roads.bin`, `roads.rs` or `EVERYDAY`.
+- Real numbers anchor it, each with a test: official traffic counts (US DOT, HPMS 2024), how much longer the evening rush takes than empty roads in each city (TomTom), and 20 to 30% of fans reach the real stadium by train (its owner, via the AJC).
+
+Page (`public/atlas/js/`): `main.js` starts everything, `story.js` tells the story, `say.js` puts words on screen, `city.js` draws the city and moves the camera, `layers.js` draws what goes on top, `engine.js` shares work between a few copies of `worker.js`, which run the engine through `core.js`. `facts.js` turns answers into streets, neighborhoods, dollars and carbon, for the story and the report. `/atlas/#stadium-841--4393` puts the stadium at those metres; `-s70` after it means 70,000 seats, `-f3` adds up fixes `-c845` closes a road and `-t90` is 90% of the usual traffic (`code.js`). `denver-…` and `chicago-…` are the other cities (`cities.js`).
+
+- Tests: `cd engine && cargo test --release`, and `node --test tools/atlas/test/*.test.mjs`. Both run on GitHub for every change to Atlas.
+- `tools/atlas/` rebuilds a city: `fetch.py` and `counts.py` download, then `build_city.py`, `build_places.py` and `build_roads.py`, then `calibrate` and `study` above, then `seal.mjs`. All take a data folder and a city from `cities.py`. To add a city, add it there and in `public/atlas/js/cities.js`, and only keep it if `check.json` explains at least 70% (a test checks).
+- `src/atlas.js` serves `/api/atlas/weather` (National Weather Service, no key) and `/api/atlas/traffic` (TomTom). Live traffic stays off until a free TomTom key is saved in Cloudflare as the secret `TOMTOM_KEY`; never put the key in this repository. `js/live.js` asks for both.
+- `?q=1..3` forces a graphics tier. `?debug` exposes `window.__atlas` and stops the clock so tests can step it.
+
+`public/atlas/data/` is derived from [Overture Maps](https://overturemaps.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) and is available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+
 ## Lineshaft demo
 
 `public/lineshaft/` is a third demo: a pump factory you can break. Vanilla JS modules, no build step; it uses the three.js copy in `public/sentinel/js/vendor/`. `js/session.js` is the week as a list of acts (what broke, what was picked): pure, so the server can replay it. `js/engine.js` simulates the factory (machines, people, lots, calendar), `planner.js` searches for the cheapest plan and computes a lower bound, `plan-pool.js` + `plan-worker.js` run one option per Web Worker, `trace.js` does recalls, `policy.js` is the approval gate and `ledger.js` the signed log. `audit.js` checks any plan against the factory's rules. `scene.js` draws the floor from `(plan, time)`. Models and the floor texture are built in code; `bake()` merges whatever never moves. `own.js` loads a visitor's own orders: `csv.js` reads the rows (any column names, European numbers, title and total rows), `xlsx.js` opens Excel files, and the week is fitted so it starts on time with little slack. Those orders never leave the browser. `events.js` defines everything that can happen (`clean()` checks it, `happen()` applies it, `describe()` words it). `read.js` turns a written message into such an event, `inbox.js` writes the week's messages, `messages.js` shows them and `notes.js` drafts the replies after a decision. New modules the first screen needs also get a `modulepreload` line in `index.html`. The screens in the menu (`p-*.js`) are loaded when they are opened, and their slow sums go through `bench.js` to `bench-worker.js`: `quote.js` (dates for a new order), `whatif.js` (a copy of the factory with changes), `service.js` (when to repair) and `lists.js` (moving jobs by hand, odds, safer plans). `health.js` holds the wear, the readings and the forecast; the forecast must only ever use the readings. `numbers.js` adds up machine time and explains waits, `export.js` writes the CSV and calendar files. `orders.js` holds the order book and the starting plan; if you change orders, routes or run times, search for a new `PRIO`.
@@ -34,4 +57,4 @@ Run `node --test "test/**/*.test.mjs"` after any change; GitHub runs it on every
 
 ## How it's built pages
 
-`public/demo/how-its-built/`, `public/sentinel/how-its-built/` and `public/lineshaft/how-its-built/` explain each demo in plain words and engineering detail. They share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.
+`public/demo/how-its-built/`, `public/sentinel/how-its-built/`, `public/lineshaft/how-its-built/` and `public/atlas/how-its-built/` explain each demo in plain words and engineering detail. They share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.

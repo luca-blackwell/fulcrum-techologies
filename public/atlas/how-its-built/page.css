@@ -1,0 +1,7 @@
+.lab .side.wide,.lab .side.bars{border-left:0}
+.lab .side.bars canvas{width:100%;height:320px}
+.out p+p{margin-top:8px}
+.eng a,.credit a{text-decoration:underline;text-underline-offset:3px}
+.credit{margin-top:18px;font-size:13px;color:var(--mute)}
+.lbtn[aria-pressed=true]{background:#fff;color:#000}
+@media (max-width:700px){#p-out .row{flex-direction:column;gap:2px}#p-out .row span:last-child{text-align:left}}

@@ -19,6 +19,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { check } from '../public/demo/js/guard.js';
 import { APPROVAL } from './approvals.js';
+import { ATLAS, atlas } from './atlas.js';
 
 export { Approvals } from './approvals.js';
 
@@ -51,6 +52,12 @@ export default {
       if (!originOk(req, url)) return text('Forbidden', 403);
       if (!(await limit(env, req, 'approve', 60, 600))) return text('Too many requests, try again in a few minutes', 429);
       return env.APPROVALS.get(env.APPROVALS.idFromName(a[1])).fetch(req);
+    }
+    if (ATLAS.test(url.pathname)) { // Atlas: tonight's weather and traffic, see atlas.js
+      if (req.method !== 'GET') return text('Method not allowed', 405);
+      if (!(await limit(env, req, 'atlas', 60, 600))) return text('Too many requests, try again in a few minutes', 429);
+      const [answer, status, keep] = await atlas(url, env);
+      return Response.json(answer, { status, headers: { ...API_HEADERS, ...(keep && { 'cache-control': `public, max-age=${keep}` }) } });
     }
     if (url.pathname === '/api/contact') return contact(req, env);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
@@ -205,7 +212,7 @@ export class Limiter extends DurableObject {
     if (now - w.start > windowSec * 1000) w = { start: now, n: 0 };
     w.n++;
     await this.ctx.storage.put(k, w);
-    await this.ctx.storage.setAlarm(now + 2 * 3600 * 1000);
+    await this.ctx.storage.setAlarm(now + Math.max(2 * 3600, windowSec) * 1000);
     return w.n <= max;
   }
   async alarm() { await this.ctx.storage.deleteAll(); }

@@ -143,3 +143,4 @@ textarea.json{width:100%;min-height:190px;resize:vertical;background:#050609;bor
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.cols>*{min-width:0}.eng .math{overflow-x:auto}
