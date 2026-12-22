@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How Lineshaft is built · Fulcrum Technologies</title>
-<meta name="description" content="How Lineshaft works: a factory engine that tracks every part, a planner that tests thousands of weeks and proves a minimum cost, one-second recalls, and an approval gate no text can talk around. With live labs.">
+<meta name="description" content="How Lineshaft works: a factory engine that tracks every part, a planner that tests thousands of weeks and proves a minimum cost, one-second recalls, and approvals the server checks itself. With live labs.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -16,7 +16,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fulcrum Technologies">
 <meta property="og:title" content="How Lineshaft is built · Fulcrum">
-<meta property="og:description" content="A factory engine, a planner with a proof, and a gate that can’t be talked around. All live in your browser. Try each one.">
+<meta property="og:description" content="A factory engine, a planner with a proof, and approvals the server checks itself. Try each one.">
 <meta property="og:url" content="https://www.fulcrum.contact/lineshaft/how-its-built/">
 <meta property="og:image" content="https://www.fulcrum.contact/img/og-lineshaft.jpg">
 <meta property="og:image:width" content="1200">
@@ -128,13 +128,13 @@
 
 <section class="part" id="gate">
   <span class="num">05 · Security</span>
-  <h2>Assume the AI gets fooled.</h2>
+  <h2>Every decision goes through one gate.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
-      <p>An email can trick an AI. So the AI is given no power: it can read and suggest. Every action goes through one gate with fixed rules, and the gate never reads the email.</p>
+      <p>Anything that spends money or changes a record is checked against the same fixed rules, whoever asks. Some things are always refused, like skipping a pressure test.</p>
       <p>Spending over $2,500 needs two people, and nobody can approve their own request.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Capability control, not prompt filtering.</b> <code>decide(who, action)</code> is a small pure function with an allowlist of actions. Prompt injection can change what the assistant asks for. It can't change who is asking. The demo's assistant is a deliberately gullible stand-in that acts on everything it reads, which is the worst case.</p>
+      <p><b>One small pure function.</b> <code>decide(who, action)</code> starts from an allowlist: an unknown person or an unknown action is refused before anything else is looked at. Then come the spending limits and the second signature. The planner only suggests. It can't approve its own plan.</p>
       <p>The same function runs on the server, in the next section. The pages also ship a strict content security policy: no inline scripts, no third parties.</p>
       <span class="src">public/lineshaft/js/policy.js, public/_headers</span></div>
   </div>
@@ -202,7 +202,7 @@
   <h2>What's real and what isn't.</h2>
   <div class="honest">
     <div><h3>Real</h3><ul><li>The simulation, the planner and the minimum cost</li><li>Part tracing, down to each serial number</li><li>The approval rules, the signed log and the server's own check when you sign on a phone</li><li>Shaft strength, from standard formulas and typical material values</li></ul></div>
-    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>The AI is a simple stand-in, not a live model</li><li>No sign-in: you play both managers, and whoever scans the code is Robert</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
+    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>No sign-in: you play both managers, and whoever scans the code is Robert</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
   </div>
 </section>
 <div class="end">
