@@ -12,14 +12,14 @@ import { evacRun, carsAt } from './evac.js';
 import { SATS, look, toLocal } from './sat.js';
 import { SATPASS } from './engine.js';
 import { restoreTech, trackName } from './panels2.js';
-import { CHAPTERS, chapterAt, textOf, readTime } from './story.js';
+import { CHAPTERS, chapterAt, textOf, readTime, TOUR, TOUR_STEP_MS, val } from './story.js';
 import { whatWasClicked, nameFor, explainHtml, INTRO } from './guide.js';
 
 export const S = {
   t: 0, playing: false, speed: 1, actions: [], role: 'officer', panel: 'overview', sel: null,
   layers: { roads: true, sensors: true, tracks: true, fire: true, odds: false, wind: true, grid: false, comms: false, coverage: false, airspace: false, contours: true },
   ens: null, ensProg: null, evacPlan: 'split', guided: true, chap: -1, hold: null,
-  whatif: null, cov: null, covBusy: false, unmasked: false, audit: [], drawing: null, feed: 'C-3', story: true, intro: true, seen: 0,
+  whatif: null, cov: null, covBusy: false, unmasked: false, audit: [], drawing: null, feed: 'C-3', story: true, intro: true, seen: 0, tour: null,
 };
 export const can = what => ROLES.find(r => r.id === S.role).can.includes(what);
 export const roleName = () => ROLES.find(r => r.id === S.role).name;
@@ -63,13 +63,18 @@ let dirty = true;
   $('#loading').classList.add('gone');
   initGuide();
   M.onPick(onPick);
-  $('#go').onclick = () => { closeIntro(); S.story = true; S.guided = true; $('#story').checked = true; S.playing = true; S.chap = -1; setPlayIcon(); };
-  $('#explore').onclick = () => { closeIntro(); S.guided = false; seek(96); M.flyTo(0.2, -1.8, 9, 0.85); };
+  $('#go').onclick = () => { closeIntro(); startTour(); };
+  $('#explore').onclick = () => { closeIntro(); exploreMode(); };
+  $('#tourb').onclick = () => { if (S.intro) closeIntro(); endTour(); startTour(); };
+  $('#tryit').onclick = () => { endTour(); exploreMode(); };
+  $('#fullstory').onclick = () => { endTour(); fullStory(); };
+  bindTour();
   $('#guideb').onclick = () => { S.guided = !S.guided; S.chap = -1; S.hold = null; S.userMoved = false; dirty = true; };
   bindChapter();
   $('#hoodb').onclick = () => toggleHood();
   addEventListener('keydown', e => {
     if (e.target.closest('input,select,textarea')) return;
+    if (tourKey(e)) return;
     if (e.key === ' ') { e.preventDefault(); togglePlay(); }
     if (e.key === 'Escape') { select(null); $('#hood').hidden = true; S.drawing = null; $('#map').classList.remove('picking'); }
     if (e.key === 'ArrowRight') seek(S.t + 5);
@@ -78,6 +83,94 @@ let dirty = true;
   $$('.views3d button').forEach(b => b.onclick = () => view(b.dataset.v));
   requestAnimationFrame(loop);
 })();
+
+function exploreMode() { S.guided = false; S.chap = -1; S.hold = null; S.playing = false; setPlayIcon(); seek(96); lastEvT = S.t; M.flyTo(0.2, -1.8, 9, 0.85); if (innerWidth >= 820 && !S.panel) setPanel('overview'); if (innerWidth < 820) { $('#guide').classList.add('min'); $('#gmin').textContent = '+'; } }
+function fullStory() { S.story = true; S.guided = true; $('#story').checked = true; S.t = 0; lastEvT = 0; S.playing = true; S.chap = -1; S.hold = null; S.userMoved = 0; setPlayIcon(); dirty = true; }
+
+// ---------------- 60-second tour ----------------
+// Six steps. Each one plays the real simulation from t0 to t1 while the
+// camera holds on the subject. Everything else is hidden or dimmed.
+function startTour() {
+  S.story = true; $('#story').checked = true; S.guided = false; S.playing = false; setPlayIcon();
+  S.tour = { k: -1, start: 0, paused: false, pausedAt: 0 };
+  document.body.classList.add('touring');
+  $('#tourend').hidden = true;
+  tourGo(0);
+}
+function tourGo(k) {
+  if (k >= TOUR.length) { finishTour(); return; }
+  k = Math.max(0, k);
+  const st = TOUR[k];
+  S.tour.k = k; S.tour.start = performance.now(); S.tour.paused = false;
+  S.t = st.t0; lastEvT = S.t; dirty = true;
+  const [x, y, d, tilt, az] = st.shot, off = (innerWidth < 820 ? 0.22 : 0.08) * d * Math.sin(tilt);
+  M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, d, tilt, az);
+  for (const [k2, on] of Object.entries(st.layers || {})) if (S.layers[k2] !== on) setLayer(k2, on);
+  document.body.classList.toggle('tourprops', !!st.props);
+  renderTour(true);
+}
+function tourElapsed() { const T = S.tour; return T.paused ? T.pausedAt - T.start : performance.now() - T.start; }
+function tourPause(p = !S.tour.paused) {
+  const T = S.tour; if (p === T.paused) return;
+  if (p) T.pausedAt = performance.now(); else T.start += performance.now() - T.pausedAt;
+  T.paused = p; renderTour(true);
+}
+function stepTour() {
+  const T = S.tour; if (!T || T.k < 0) return;
+  const st = TOUR[T.k], u = Math.min(1, tourElapsed() / TOUR_STEP_MS);
+  S.t = st.t0 + (st.t1 - st.t0) * u;
+  if (u >= 1 && !T.paused) tourGo(T.k + 1);
+  else renderTour();
+}
+function renderTour(force) {
+  const el = $('#tourbar'), T = S.tour;
+  if (!T || T.k < 0) { el.hidden = true; return; }
+  el.hidden = false;
+  if (force || el.dataset.k !== String(T.k)) {
+    const st = TOUR[T.k];
+    el.dataset.k = T.k;
+    el.innerHTML = `<div class="tb-top"><span class="tb-n">${T.k + 1}/${TOUR.length}</span><span class="sp"></span>
+      <button data-tb="prev" ${T.k ? '' : 'disabled'}>← Back</button><button data-tb="pause">${T.paused ? 'Play' : 'Pause'}</button><button data-tb="next">${T.k === TOUR.length - 1 ? 'Finish' : 'Next →'}</button><button data-tb="exit" class="tb-x" aria-label="Exit tour">×</button></div>
+      <h3>${esc(st.title)}</h3><p>${esc(val(st.line))}</p><p class="tb-why">${esc(val(st.why))}</p><div class="tb-bar"><i></i></div>`;
+    el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
+  } else {
+    const b = el.querySelector('[data-tb="pause"]'); if (b && b.textContent !== (T.paused ? 'Play' : 'Pause')) b.textContent = T.paused ? 'Play' : 'Pause';
+  }
+  const bar = el.querySelector('.tb-bar i');
+  if (bar) bar.style.width = (Math.min(1, tourElapsed() / TOUR_STEP_MS) * 100).toFixed(1) + '%';
+}
+function bindTour() {
+  $('#tourbar').addEventListener('click', e => {
+    const b = e.target.closest('[data-tb]'); if (!b) return;
+    const v = b.dataset.tb;
+    if (v === 'pause') tourPause();
+    else if (v === 'next') tourGo(S.tour.k + 1);
+    else if (v === 'prev') tourGo(S.tour.k - 1);
+    else if (v === 'exit') { endTour(); exploreMode(); }
+  });
+}
+function tourKey(e) {
+  if (!S.tour) return false;
+  if (S.tour.k < 0) { if (e.key === 'Escape') { endTour(); exploreMode(); return true; } return false; }
+  if (e.key === 'ArrowRight') tourGo(S.tour.k + 1);
+  else if (e.key === 'ArrowLeft') tourGo(S.tour.k - 1);
+  else if (e.key === ' ') { e.preventDefault(); tourPause(); }
+  else if (e.key === 'Escape') { endTour(); exploreMode(); }
+  else return false;
+  return true;
+}
+function finishTour() {
+  S.tour.k = -1; $('#tourbar').hidden = true;
+  document.body.classList.remove('tourprops');
+  view('all');
+  $('#tourend').hidden = false;
+}
+function endTour() {
+  S.tour = null; $('#tourbar').hidden = true; $('#tourend').hidden = true;
+  document.body.classList.remove('touring', 'tourprops');
+  M.unmark && M.unmark('spot');
+  dirty = true;
+}
 
 function closeIntro() { $('#intro').classList.add('gone'); S.intro = false; }
 
@@ -247,13 +340,16 @@ function renderProps() {
     const left = auto ? clamp((p.dt - S.t) / 4, 0, 1) : 0;
     const allowed = can('approve');
     return `<div class="prop" data-id="${p.id}">
-      <div class="k">${ICONS.ai}<span>Analyst suggests · ${p.case === 'both' ? 'both cases' : p.case}</span><span class="sp"></span><span class="t3">${clock(p.at, false)}</span></div>
+      <div class="k">${ICONS.ai}<span>System suggests · ${p.case === 'both' ? 'both cases' : p.case}</span><span class="sp"></span><span class="t3">${clock(p.at, false)}</span></div>
       <h4>${esc(p.title)}</h4><p>${esc(p.why)}</p>
-      <div class="acts">${allowed ? `<button class="btn pri sm" data-ok="${p.id}">Approve</button><button class="btn sm" data-no="${p.id}">Decline</button>` : `<span class="lockn">Only the watch officer can approve. You're signed in as ${esc(ROLES.find(r => r.id === S.role).title.toLowerCase())}.</span>`}<span class="sp"></span>${auto ? `<span class="lockn">Maya approves in ${Math.ceil(p.dt - S.t)}s</span>` : ''}</div>
-      ${auto ? `<div class="cd"><i style="width:${(1 - left) * 100}%"></i></div>` : ''}
+      <div class="acts">${allowed ? `<button class="btn pri sm" data-ok="${p.id}">Approve</button><button class="btn sm" data-no="${p.id}">Decline</button>` : `<span class="lockn">Only the watch officer can approve. You're signed in as ${esc(ROLES.find(r => r.id === S.role).title.toLowerCase())}.</span>`}<span class="sp"></span>${auto ? `<span class="lockn">Maya approves in <b class="cdn">${Math.ceil(p.dt - S.t)}</b>s</span>` : ''}</div>
+      ${auto ? `<div class="cd"><i data-w="${((1 - left) * 100).toFixed(1)}"></i></div>` : ''}
     </div>`;
   }).join('');
-  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  const sig = html.replace(/ data-w="[^"]*"/g, '').replace(/<b class="cdn">\d+<\/b>/g, '');
+  if (el.dataset.h !== sig) { el.innerHTML = html; el.dataset.h = sig; }
+  else { const ws = [...html.matchAll(/data-w="([^"]*)"/g)].map(m => m[1]); el.querySelectorAll('.cd i').forEach((i, n) => { i.style.width = (ws[n] || 0) + '%'; }); const cs = [...html.matchAll(/<b class="cdn">(\d+)<\/b>/g)].map(m => m[1]); el.querySelectorAll('.cdn').forEach((b, n) => { if (cs[n] && b.textContent !== cs[n]) b.textContent = cs[n]; }); }
+  el.querySelectorAll('.cd i').forEach(i => { if (!i.style.width) i.style.width = i.dataset.w + '%'; });
 }
 $('#props').addEventListener('click', e => {
   const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]');
@@ -365,7 +461,7 @@ function bindTimeline() {
   $('#reset').onclick = () => { S.actions = []; S.audit = []; S.t = 0; S.unmasked = false; S.story = true; $('#story').checked = true; S.whatif = null; rerun(); writeOverlay(); S.playing = true; setPlayIcon(); S.seen = 0; select(null); view('all'); S.chap = -1; S.hold = null; S.userMoved = false; };
   new ResizeObserver(drawTicks).observe(tr);
 }
-export function togglePlay() { if (S.t >= END) S.t = 0; S.playing = !S.playing; setPlayIcon(); if (S.intro) closeIntro(); }
+export function togglePlay() { if (S.tour) { if (S.tour.k >= 0) tourPause(); return; } if (S.t >= END) S.t = 0; S.playing = !S.playing; setPlayIcon(); if (S.intro) closeIntro(); }
 function setPlayIcon() { $('#playi').setAttribute('d', S.playing ? 'M4 2.5h3v11H4zM9 2.5h3v11H9z' : 'M4 2.5v11l9-5.5z'); }
 function drawTicks() {
   const cv = $('#ticks'), r = cv.getBoundingClientRect();
@@ -465,6 +561,12 @@ function initGuide() {
 }
 // Rings the thing the chapter is about.
 function spotlight(f) {
+  if (S.tour) {
+    if (S.tour.k < 0) return;
+    const p = TOUR[S.tour.k].spot(f);
+    if (p) { M.mark('spot', '<span class="ring"></span>', 'spot'); M.placeMark('spot', p[0], p[1], 30); }
+    return;
+  }
   if (S.chap < 0 || S.intro) return;
   const c = CHAPTERS[S.chap];
   const p = typeof c.spot === 'function' ? c.spot(f) : c.spot;
@@ -529,7 +631,7 @@ function mapUpdate(f) {
   if (L.tracks) {
     for (const tr of f.tracks) {
       const cls = tr.domain === 'air' ? 'hostile pulse' : tr.domain;
-      const label = tr.domain === 'air' ? `${trackName(tr, f)} · ${Math.round(tr.conf * 100)}% sure<small>${tr.id} · ${tr.alt} m up · ${Object.keys(tr.kinds).filter(k => tr.kinds[k] < 3).map(k => ({ radar: 'radar', rf: 'radio', cam: 'camera', drone: 'our drone' })[k] || k).join(' + ')}</small>`
+      const label = S.tour && tr.domain === 'air' ? trackName(tr, f) : tr.domain === 'air' ? `${trackName(tr, f)} · ${Math.round(tr.conf * 100)}% sure<small>${tr.id} · ${tr.alt} m up · ${Object.keys(tr.kinds).filter(k => tr.kinds[k] < 3).map(k => ({ radar: 'radar', rf: 'radio', cam: 'camera', drone: 'our drone' })[k] || k).join(' + ')}</small>`
         : tr.domain === 'ground' ? `${tr.tag ? 'SUV ' + tr.tag : 'Vehicle'}<small>${Math.round(tr.conf * 100)}% sure · ${esc(tr.cls)}</small>` : `${esc(tr.tag)}<small>${esc(tr.cls.split(' · ')[0])}</small>`;
       M.mark('tr-' + tr.id, `<span class="g"></span><span class="l">${label}</span>`, cls + (sel.id === tr.id ? ' sel' : ''));
       M.placeMark('tr-' + tr.id, tr.p[0], tr.p[1], tr.domain === 'air' ? tr.alt : 4);
@@ -636,15 +738,16 @@ function loop(now) {
     if (S.t >= END) { S.playing = false; setPlayIcon(); }
     dirty = true;
   }
+  if (S.tour) stepTour();
   const f = frame();
   mapUpdate(f);
-  M.setBusy(S.playing || dirty || !!S.hold);
+  M.setBusy(S.playing || dirty || !!S.hold || !!S.tour);
   M.render(now);
   stepChapter();
   if (!S.ens && S.ensProg == null && S.t >= 90) startEnsemble();
   // clock + scrubber
   $('#clk').textContent = clock(S.t);
-  $('#tplus').textContent = !S.playing ? 'Paused' : S.hold && guideOn() ? 'Slowed while you read' : `Replay ${S.speed}×`;
+  $('#tplus').textContent = S.tour ? '60-second tour' : !S.playing ? 'Paused' : S.hold && guideOn() ? 'Slowed while you read' : `Replay ${S.speed}×`;
   $('#fill').style.width = (S.t / END * 100) + '%';
   $('#knob').style.left = (S.t / END * 100) + '%';
   // toasts for events crossed while playing
