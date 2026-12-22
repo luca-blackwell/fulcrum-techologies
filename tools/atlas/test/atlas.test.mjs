@@ -5,13 +5,14 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fingerprint, readCode, writeCode } from '../../../public/atlas/js/code.js';
-import { Core } from '../../../public/atlas/js/core.js';
+import { Core, HOURS } from '../../../public/atlas/js/core.js';
 import { damage } from '../../../public/atlas/js/damage.js';
 import { RECEIPTS } from '../../../public/atlas/js/receipts.js';
 
 const file = (f) => { const b = readFileSync(new URL(`../../../public/atlas/${f}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
-const wasm = file('engine.wasm'), pipes = file('data/pipes.bin'), roads = file('data/roads.bin'), blocks = file('data/blocks.bin');
+const wasm = file('engine.wasm'), maps = ['roads', 'places', 'evening'].map((n) => file(`data/${n}.bin`));
 const code = new WebAssembly.Module(wasm);
+const ready = async () => { const c = await Core.load(wasm); assert.ok(c.open(...maps)); return c; };
 
 test('every file matches its seal', () => {
   execFileSync('node', [new URL('../seal.mjs', import.meta.url).pathname, '--check']);
@@ -28,27 +29,40 @@ test('memory has a ceiling', async () => {
 });
 
 test('published fingerprints still hold', async () => {
-  const core = await Core.load(wasm);
-  assert.ok(core.openPipes(pipes) && core.openRoads(roads, blocks));
-  for (const r of RECEIPTS) assert.equal(await fingerprint(core.solve(readCode(r.code))), r.print, r.code);
+  const core = await ready();
+  for (const r of RECEIPTS) {
+    const at = readCode(r.code), evening = Array.from({ length: HOURS }, (_, h) => core.hour({ at }, h));
+    assert.equal(Math.round(evening.reduce((s, h) => s + h.lost, 0)), r.hours);
+    assert.equal(await fingerprint(evening.flatMap((h) => [h.lost, ...h.with])), r.print, r.code);
+  }
 });
 
 test('nonsense requests are refused', async () => {
-  const core = await Core.load(wasm);
-  assert.equal(core.solve({ kind: 0, place: 1, seed: 1 }), null); // nothing open yet
-  const n = core.openPipes(pipes);
-  for (const b of [{ kind: 0, place: n, seed: 1 }, { kind: 1, place: 1, seed: 1 }, { kind: 9, place: 1, seed: 1 }, { kind: 0, place: -1, seed: 1 }]) assert.equal(core.solve(b), null);
+  const empty = await Core.load(wasm), at = [2000, -850];
+  assert.equal(empty.snap(at), null); // nothing open yet
+  assert.equal(empty.estimate({ at }), null);
+  const core = await ready();
+  for (const p of [[NaN, 0], [Infinity, 0], [0, -Infinity]]) assert.equal(core.snap(p), null);
+  for (const c of [{ at: [1e9, 0] }, { at: [NaN, 0] }, { at, seats: -5 }, { at, seats: NaN }, { at, seats: 1e12 }]) assert.equal(core.plan(c), null);
+  assert.equal(core.hour({ at }, 99), null);
+  assert.equal(core.hour({ at }, -1), null);
+  assert.equal(core.estimate({ at }, 1e6), null);
+});
+
+test('station names and stations line up', async () => {
+  const { stations } = JSON.parse(readFileSync(new URL('../../../public/atlas/data/transit.json', import.meta.url), 'utf8'));
+  assert.equal(new DataView(maps[1]).getUint32(0, true), stations.length);
 });
 
 test('a damaged map never gets past the engine', async () => {
-  const good = new Uint8Array(pipes);
+  const good = new Uint8Array(maps[0]);
   for (let seed = 1; seed <= 60; seed++) {
-    const core = new Core((await WebAssembly.instantiate(code, {})).exports);
-    if (core.openPipes(damage(good, seed).bytes)) core.solve({ kind: 0, place: seed, seed }, [80]);
+    const core = await Core.load(wasm);
+    if (core.open(damage(good, seed).bytes, maps[1], maps[2])) core.estimate({ at: core.snap([2000, -3000]) });
   }
 });
 
 test('links are read strictly', () => {
-  for (const c of ['pipe-12-99', 'road-3-4294967295', 'beat-road-3-7']) assert.equal(writeCode(readCode(`#${c}`)), c);
-  for (const c of ['', 'pipe', 'pipe-1', 'pipe--1-2', 'pipe-1-4294967296', 'pipe-1-2-3', 'tank-1-2', 'pipe-1-2\n', 'pipe-1e3-2', '<img src=x>', null, undefined]) assert.equal(readCode(c), null, String(c));
+  for (const c of ['stadium-841--4393', 'stadium--240-270', 'stadium-0-0']) assert.equal(writeCode(readCode(`#${c}`)), c);
+  for (const c of ['', 'stadium', 'stadium-1', 'stadium-1-2-3', 'stadium---1-2', 'stadium-12345-1', 'arena-1-2', 'stadium-1-2\n', 'stadium-1e3-2', '<img src=x>', null, undefined]) assert.equal(readCode(c), null, String(c));
 });

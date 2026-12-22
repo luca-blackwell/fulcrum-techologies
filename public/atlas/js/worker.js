@@ -1,4 +1,4 @@
-// Runs the engine off the main thread.
+// Runs the engine off the main thread. The page starts a few of these.
 import { Core } from './core.js';
 import { damage } from './damage.js';
 import { SEALS } from './seals.js';
@@ -10,29 +10,29 @@ async function file(name) {
   return r.arrayBuffer();
 }
 
-let core, counts;
+let core, files;
+const load = () => (files ??= Promise.all(['engine.wasm', 'data/roads.bin', 'data/places.bin', 'data/evening.bin'].map(file)));
+
 async function open() {
-  const [code, pipes, roads, blocks] = await Promise.all(['engine.wasm', 'data/pipes.bin', 'data/roads.bin', 'data/blocks.bin'].map(file));
+  const [code, ...maps] = await load();
   core = await Core.load(code);
-  counts = [core.openPipes(pipes), core.openRoads(roads, blocks)];
-  if (!counts[0] || !counts[1]) throw new Error('map refused');
-  return { maps: counts.map((n, kind) => core.map(kind, n)), roads };
+  const corners = core.open(...maps);
+  if (!corners) throw new Error('map refused');
+  return { corners, spots: core.spots(), places: core.places(), roads: maps[0] };
 }
 
-let target;
 /**
- * Damage a map file at random and hand it to a separate copy of the engine.
- * 'refused', 'safe' (accepted, and a burst still runs to the end) or 'stopped'
- * (the engine halted itself; the page and the real copy are untouched).
+ * Damage the road map at random and hand it to a separate copy of the engine.
+ * 'refused', 'safe' (accepted, and an hour of traffic still runs to the end) or
+ * 'stopped' (the engine halted itself; the page and the real copy are untouched).
  */
 async function attack({ seed }) {
-  target ??= await Promise.all([file('engine.wasm').then((c) => WebAssembly.compile(c)), file('data/pipes.bin')]);
-  const [code, good] = target;
+  const [code, good, places, evening] = await load();
   const { how, bytes } = damage(new Uint8Array(good), seed);
   try {
-    const trial = new Core((await WebAssembly.instantiate(code, {})).exports);
-    if (!trial.openPipes(bytes)) return { how, result: 'refused' };
-    trial.solve({ kind: 0, place: seed % 1000, seed }, [80]);
+    const trial = await Core.load(code);
+    if (!trial.open(bytes, places, evening)) return { how, result: 'refused' };
+    trial.estimate({ at: trial.snap([2000, -3000]) });
     return { how, result: 'safe' };
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) return { how, result: 'stopped' };
@@ -40,14 +40,15 @@ async function attack({ seed }) {
   }
 }
 
+const must = (v) => { if (v === null) throw new Error('refused'); return v; };
 const DO = {
   open,
-  solve: ({ kind, place, seed }) => {
-    const c = core.solve({ kind, place, seed });
-    if (!c) throw new Error('break refused');
-    return c;
-  },
   attack,
+  snap: ({ at }) => core.snap(at),
+  plan: ({ choice }) => must(core.plan(choice)),
+  hour: ({ choice, hour }) => must(core.hour(choice, hour)),
+  ambulance: ({ choice, hour }) => must(core.ambulance(choice, hour)),
+  estimate: ({ choice, night }) => must(core.estimate(choice, night)),
 };
 
 onmessage = async ({ data }) => {

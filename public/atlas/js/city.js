@@ -1,9 +1,10 @@
-// Draws the city. Nothing here affects what Atlas decides.
+// Draws the city and moves the camera. Nothing here affects the numbers.
 import * as THREE from '/sentinel/js/vendor/three.module.min.js';
+import { Heat, Marks, Rails, Shift, Stadium, Streams } from './layers.js';
 
 const U = 0.25; // metres per stored unit
 const NIGHT = new THREE.Color(0x070a12);
-const uniforms = { uTime: { value: 0 }, uDim: { value: 0 }, uFog: { value: NIGHT }, uFar: { value: 9000 }, uPx: { value: 1 } };
+const uniforms = { uTime: { value: 0 }, uDim: { value: 0 }, uFog: { value: NIGHT }, uFar: { value: 9000 }, uPx: { value: 1 }, uFlat: { value: 0 } };
 
 const FOG = `uniform vec3 uFog; uniform float uFar;
 vec3 fogged(vec3 c, float d){ return mix(c, uFog, smoothstep(.28, 1., d / uFar)); }`;
@@ -19,8 +20,23 @@ export async function loadCity(url, integrity) {
 
 export const sideways = () => (innerWidth > innerHeight * 1.2 ? -Math.PI / 2 : 0);
 
+/** Whether an outline and an oval overlap. */
+function touches(xy, [px, py], [a, b]) {
+  let inside = false;
+  for (let i = 0, j = xy.length - 2; i < xy.length; j = i, i += 2) {
+    // Squash the map so the oval becomes a circle of size 1 around 0,0.
+    const x0 = (xy[j] * U - px) / a, y0 = (xy[j + 1] * U - py) / b, x1 = (xy[i] * U - px) / a, y1 = (xy[i + 1] * U - py) / b;
+    const dx = x1 - x0, dy = y1 - y0, t = Math.min(1, Math.max(0, -(x0 * dx + y0 * dy) / (dx * dx + dy * dy || 1)));
+    if (Math.hypot(x0 + t * dx, y0 + t * dy) < 1) return true;
+    if ((y0 > 0) !== (y1 > 0) && x0 - y0 * dx / dy > 0) inside = !inside;
+  }
+  return inside;
+}
+
 export class City {
-  constructor(canvas, data, roads) {
+  layers = [];
+
+  constructor(canvas, data, roads, transit) {
     this.canvas = canvas;
     const forced = +new URLSearchParams(location.search).get('q');
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -33,15 +49,25 @@ export class City {
     this.dpr = this.dprMax;
     this.scene = new THREE.Scene();
     this.scene.background = NIGHT;
-    this.cam = new THREE.PerspectiveCamera(38, 1, 10, 24000);
+    this.cam = new THREE.PerspectiveCamera(38, 1, 20, 45000);
     this.cam.up.set(0, 0, 1);
     this.frames = [];
     const next = this.buildings(data, [9000, 16000, 1e9][this.tier - 1]);
     this.roads(data, next);
     this.ground();
-    this.addShift(new DataView(roads));
-    this.addBurst();
-    this.addGlow();
+    const add = (Layer, ...args) => {
+      const l = new Layer(uniforms, ...args);
+      this.scene.add(l.object);
+      this.layers.push(l);
+      return l;
+    };
+    this.shift = add(Shift, new DataView(roads));
+    this.heat = add(Heat);
+    this.rails = add(Rails, transit);
+    this.streams = add(Streams);
+    this.marks = add(Marks);
+    this.stadium = add(Stadium);
+    this.ghost = add(Stadium, true);
     this.resize();
   }
 
@@ -49,12 +75,17 @@ export class City {
     let o = 4;
     const count = v.getUint32(0, true);
     const pos = [], nor = [], wall = [], idx = [], ring = [];
+    this.centres = new Float32Array(count * 2); // metres
+    this.rings = []; // the outline of each, in stored units, and where it starts in the mesh
     for (let b = 0; b < count; b++) {
       const n = v.getUint8(o), h = v.getUint8(o + 1) * 5; // 1.25 m steps in quarter metres
       o += 2;
       ring.length = 0;
       let x = 0, y = 0;
       for (let i = 0; i < n; i++, o += 4) { x += v.getInt16(o, true); y += v.getInt16(o + 2, true); ring.push(new THREE.Vector2(x, y)); }
+      const cx = Math.round(ring.reduce((s, p) => s + p.x, 0) / n), cy = Math.round(ring.reduce((s, p) => s + p.y, 0) / n);
+      this.centres.set([cx * U, cy * U], 2 * b);
+      this.rings.push({ xy: Int16Array.from(ring.flatMap((p) => [p.x, p.y])), from: pos.length / 3, size: b < limit ? 5 * n : 0 });
       if (b >= limit) continue;
       const seed = (b * 73) % 127;
       for (let i = 0; i < n; i++) {
@@ -73,12 +104,17 @@ export class City {
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(pos), 3));
     g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(nor), 4));
     g.setAttribute('aW', new THREE.BufferAttribute(new Int16Array(wall), 2));
+    this.gone = new THREE.BufferAttribute(new Uint8Array(pos.length / 3), 1);
+    g.setAttribute('aGone', this.gone);
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
     const m = new THREE.ShaderMaterial({
       uniforms, defines: this.tier > 1 ? { WINDOWS: 1 } : {},
-      vertexShader: `attribute vec4 aN; attribute vec2 aW; varying vec3 vN; varying vec3 vW; varying float vZ, vD, vE; ${EDGE}
-        void main(){ vE = edge(position.xy * ${U}); vN = aN.xyz / 127.; vW = vec3(aW * ${U}, aN.w); vZ = position.z * ${U};
-          vec4 p = modelViewMatrix * vec4(position, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }`,
+      vertexShader: `attribute vec4 aN; attribute vec2 aW; attribute float aGone; uniform float uFlat; varying vec3 vN; varying vec3 vW; varying float vZ, vD, vE; ${EDGE}
+        void main(){ vE = edge(position.xy * ${U}); vN = aN.xyz / 127.; vW = vec3(aW * ${U}, aN.w); 
+          vec3 at = position; // buildings under the stadium come down
+          at.z = mix(at.z, -20., uFlat * aGone);
+          vZ = at.z * ${U};
+          vec4 p = modelViewMatrix * vec4(at, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }`,
       fragmentShader: `uniform float uDim; varying vec3 vN; varying vec3 vW; varying float vZ, vD, vE; ${FOG}
         float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
         void main(){
@@ -166,187 +202,12 @@ export class City {
     this.scene.add(mesh);
   }
 
-  /** Switch between the pipe map and the road map. */
-  useMap(map) {
-    if (this.map === map) return;
-    this.map = map;
-    for (const o of this.points || []) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-    this.points = [];
-    this.addDots(map.places);
-    this.addSensors(map.sensors);
-  }
-
-  /** Lights over places; `show` fades the lit set from one group to another. */
-  addDots(xy) {
-    const n = xy.length / 2, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) pos.set([xy[2 * i], xy[2 * i + 1], 10], 3 * i);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const lit = new THREE.BufferAttribute(new Float32Array(n * 2), 2);
-    g.setAttribute('aLit', lit);
-    const u = { ...uniforms, uMix: { value: 1 }, uWarm: { value: 0 } };
-    const m = new THREE.ShaderMaterial({
-      uniforms: u, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec2 aLit; uniform float uMix, uPx, uWarm; varying float vA;
-        void main(){ vA = mix(aLit.x, aLit.y, uMix); vec4 p = modelViewMatrix * vec4(position, 1.);
-          gl_Position = projectionMatrix * p; gl_PointSize = clamp((42. + 30. * uWarm) * 1000. / -p.z, 8. + 5. * uWarm, 60.) * uPx;
-          if (vA < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
-      fragmentShader: `uniform float uWarm; varying float vA;
-        void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = exp(-d * d * 5.) * .75 + smoothstep(.34, .2, d);
-          gl_FragColor = vec4(mix(vec3(.36, .56, 1.), vec3(1., .74, .38), uWarm) * a * vA, 1.); }`,
-    });
-    this.addPoints(g, m);
-    let from = 0, dur = 1;
-    this.dots = {
-      show: (set, warm, time = 700) => {
-        for (let i = 0; i < n; i++) lit.array[2 * i] += (lit.array[2 * i + 1] - lit.array[2 * i]) * u.uMix.value;
-        for (let i = 0; i < n; i++) lit.array[2 * i + 1] = 0;
-        for (const i of set) lit.array[2 * i + 1] = 1;
-        lit.needsUpdate = true; from = this.now; dur = time; this.warmTo = warm; u.uMix.value = 0;
-      },
-      tick: (dt) => {
-        u.uMix.value = Math.min(1, (this.now - from) / dur);
-        u.uWarm.value += ((this.warmTo || 0) - u.uWarm.value) * Math.min(1, dt / 350);
-      },
-    };
-  }
-
-  addPoints(g, m) {
-    const p = new THREE.Points(g, m);
-    p.frustumCulled = false;
-    this.scene.add(p);
-    this.points.push(p);
-  }
-
-  /** Sensors: a ring goes out when one reports. */
-  addSensors(xy) {
-    const n = xy.length / 2, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) pos.set([xy[2 * i], xy[2 * i + 1], 12], 3 * i);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const at = new THREE.BufferAttribute(new Float32Array(n).fill(-99), 1);
-    g.setAttribute('aT', at);
-    const m = new THREE.ShaderMaterial({
-      uniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute float aT; uniform float uTime, uPx; varying float vT;
-        void main(){ vT = uTime - aT; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p;
-          gl_PointSize = 90. * uPx; if (vT > 1.4 || vT < 0.) gl_Position = vec4(2., 2., 2., 1.); }`,
-      fragmentShader: `varying float vT; void main(){ float d = length(gl_PointCoord - .5) * 2., r = vT / 1.4;
-          float ring = smoothstep(.07, .0, abs(d - r * .92)) * (1. - r), core = smoothstep(.13, .07, d) * (1. - r * r);
-          gl_FragColor = vec4(vec3(.9, .95, 1.) * (ring + core), 1.); }`,
-    });
-    this.addPoints(g, m);
-    this.ping = (i, delay) => { at.array[i] = (this.now + delay) / 1000; at.needsUpdate = true; };
-  }
-
-  /** Water where the pipe burst: rings on the ground and a spray. */
-  addBurst() {
-    const u = { ...uniforms, uOn: { value: 0 }, uRoad: { value: 0 } };
-    const flood = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.ShaderMaterial({
-      uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'varying vec2 vP; void main(){ vP = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float uTime, uOn, uRoad; varying vec2 vP; void main(){ float d = length(vP);
-        float w = pow(.5 + .5 * sin(d * 26. - uTime * 6.), 5.) * smoothstep(1., .1, d);
-        gl_FragColor = vec4((mix(vec3(.14, .5, 1.), vec3(1., .22, .12), uRoad) * w * .55 + mix(vec3(.3, .65, 1.), vec3(1., .3, .2), uRoad) * exp(-d * d * 26.)) * uOn, 1.); }`,
-    }));
-    const n = 420, seed = new Float32Array(n * 3).map(() => Math.random());
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(seed, 3));
-    const spray = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-      vertexShader: `uniform float uTime, uOn, uPx; varying float vA; void main(){
-        float t = fract(uTime * (.42 + .1 * position.z) + position.x), a = position.y * 6.283, s = 10. + 34. * position.z;
-        vec3 q = vec3(cos(a) * s * t, sin(a) * s * t, (150. + 90. * position.z) * t * (1. - t) * 1.6);
-        vA = uOn * (1. - t); vec4 p = modelViewMatrix * vec4(q, 1.); gl_Position = projectionMatrix * p; gl_PointSize = clamp(9000. / -p.z, 2., 16.) * uPx; }`,
-      fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(.5, .8, 1.) * smoothstep(1., .1, d) * vA * .5, 1.); }',
-    }));
-    spray.frustumCulled = false;
-    const group = new THREE.Group();
-    group.add(flood, spray);
-    this.scene.add(group);
-    this.burst = { u, group, to: 0, set: (p, on, kind = 0) => { if (p) { group.position.set(p[0], p[1], 3); u.uRoad.value = kind; spray.visible = !kind; } this.burst.to = on; } };
-  }
-
-  /** Main roads coloured by how much busier or quieter they got. */
-  addShift(v) {
-    const n = v.getUint32(0, true), m = v.getUint32(4, true);
-    let o = 8 + 12 * n;
-    const pos = [], own = [], idx = [];
-    for (let r = 0; r < m; r++) {
-      const cls = v.getUint8(o + 4), k = v.getUint8(o + 6), w = [17, 13, 11, 9, 8][cls], pts = [];
-      o += 16;
-      for (let i = 0; i < k; i++, o += 4) pts.push([v.getInt16(o, true) / 2, v.getInt16(o + 2, true) / 2]);
-      for (let i = 0; i + 1 < k; i++) {
-        const [a, b] = [pts[i], pts[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, at = pos.length / 3;
-        const x = -(b[1] - a[1]) / len * w, y = (b[0] - a[0]) / len * w;
-        pos.push(a[0] - x, a[1] - y, 2, a[0] + x, a[1] + y, 2, b[0] + x, b[1] + y, 2, b[0] - x, b[1] - y, 2);
-        own.push(r, r, r, r);
-        idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
-      }
-    }
-    const g = new THREE.BufferGeometry(), val = new THREE.BufferAttribute(new Float32Array(own.length), 1);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('aV', val);
-    g.setIndex(idx);
-    const u = { uOn: { value: 0 } };
-    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: 'attribute float aV; varying float vV; void main(){ vV = aV; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float uOn; varying float vV; void main(){ float a = smoothstep(.06, .7, abs(vV));
-        gl_FragColor = vec4((vV > 0. ? vec3(1., .12, .06) : vec3(.08, .3, .75)) * a * uOn, 1.); }`,
-    }));
-    mesh.frustumCulled = false;
-    mesh.visible = false;
-    this.scene.add(mesh);
-    this.shift = { u, mesh, to: 0 };
-    /** change = vehicles an hour per road, or null to fade out. */
-    this.traffic = (change) => {
-      this.shift.to = change ? 1 : 0;
-      if (!change) return;
-      for (let i = 0; i < own.length; i++) val.array[i] = Math.max(-1, Math.min(1, change[own[i]] / 700));
-      val.needsUpdate = true;
-    };
-  }
-
-  /** Circles on sensors, sized 0 to 1, for "Your turn". */
-  addGlow() {
-    const g = new THREE.BufferGeometry(), max = 12;
-    const pos = new THREE.BufferAttribute(new Float32Array(max * 3), 3), size = new THREE.BufferAttribute(new Float32Array(max), 1);
-    g.setAttribute('position', pos);
-    g.setAttribute('aS', size);
-    g.setDrawRange(0, 0);
-    const p = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'attribute float aS; uniform float uPx; varying float vS; void main(){ vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = (14. + 84. * aS) * uPx; }',
-      fragmentShader: `uniform float uTime; varying float vS; void main(){ float d = length(gl_PointCoord - .5) * 2.;
-        float a = smoothstep(1., .92, d) * (.16 + .5 * smoothstep(.82, .95, d)) * (.82 + .18 * sin(uTime * 3.));
-        gl_FragColor = vec4(vec3(1., .74, .38) * a, 1.); }`,
-    }));
-    p.frustumCulled = false;
-    this.scene.add(p);
-    this.glow = (list) => {
-      list.slice(0, max).forEach(([q, s], i) => { pos.setXYZ(i, q[0], q[1], 14); size.setX(i, s); });
-      pos.needsUpdate = size.needsUpdate = true;
-      g.setDrawRange(0, Math.min(max, list.length));
-    };
-  }
-
   turn(az, pitch) {
     this.view.az += az;
     this.view.pitch = Math.min(1.35, Math.max(0.3, this.view.pitch + pitch));
   }
 
   zoom(by) { this.view.dist = Math.min(6500, Math.max(700, this.view.dist * by)); }
-
-  /** Straight lines from points to one spot (used for "How did it know?"). */
-  rays(from, to) {
-    if (this.ray) { this.scene.remove(this.ray); this.ray.geometry.dispose(); this.ray = null; }
-    if (!from) return;
-    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(from.flatMap((p) => [p[0], p[1], 14, to[0], to[1], 14]), 3));
-    this.ray = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffbd61, transparent: true, opacity: 0.75, depthTest: false }));
-    this.ray.frustumCulled = false;
-    this.scene.add(this.ray);
-  }
 
   now = 0;
   dimTo = 0;
@@ -378,17 +239,25 @@ export class City {
     } else if (this.drift) this.view.az += dt * 0.000018;
     uniforms.uTime.value = this.now / 1000;
     uniforms.uDim.value += (this.dimTo - uniforms.uDim.value) * Math.min(1, dt / 420);
-    if (this.burst) {
-      const o = this.burst.u.uOn;
-      o.value += (this.burst.to - o.value) * Math.min(1, dt / 260);
-      this.burst.group.visible = o.value > 0.01;
-    }
-    const s = this.shift;
-    s.u.uOn.value += (s.to - s.u.uOn.value) * Math.min(1, dt / 500);
-    s.mesh.visible = s.u.uOn.value > 0.01;
-    if (this.dots) this.dots.tick(dt);
+    for (const l of this.layers) l.tick(dt, this.now);
+    uniforms.uFlat.value = this.stadium.up;
     this.place();
     this.r.render(this.scene, this.cam);
+  }
+
+  /** Stand the stadium at p, or take it away. Returns how many buildings make room for it. */
+  build(p, size) {
+    this.stadium.show(p);
+    if (!p) return 0;
+    let n = 0;
+    this.gone.array.fill(0);
+    for (const { xy, from, size: corners } of this.rings) {
+      if (!touches(xy, p, [size[0] + 12, size[1] + 12])) continue;
+      this.gone.array.fill(1, from, from + corners);
+      n++;
+    }
+    this.gone.needsUpdate = true;
+    return n;
   }
 
   /** Lower the resolution when frames are slow, raise it again when there is room. */

@@ -24,21 +24,21 @@ Copy one `<article class="project">` block inside `#work`, swap the mock for a s
 
 ## Atlas demo
 
-`public/atlas/` is another demo: a visitor bursts a pipe or blocks a road in central Atlanta and Atlas finds it from 80 simulated sensors. "Can you beat it?" gives the visitor the same clues. It is unlisted (`noindex`, no links to it) until launch. Streets and buildings are real; the pipes, traffic, demand and sensors are invented.
+`public/atlas/` is another demo: a visitor puts a 40,000-seat stadium anywhere in central Atlanta and sees what one game night does to the city: buildings that have to go, how fans travel, traffic hour by hour, ambulances, two fixes and the best of 125 places. It is unlisted (`noindex`, no links to it) until launch. Streets, buildings, train stations, car parks and hospitals are real; traffic is simulated.
 
 Engine (`engine/`, Rust, no dependencies, compiled to `public/atlas/engine.wasm`):
 
-- `search.rs` is the search. It only receives sensor readings. `pipes.rs` + `water.rs` and `blocks.rs` + `roads.rs` are the two cities it searches. `wasm.rs` is what the page calls. `bytes.rs` checks every map file.
+- `evening.rs` is the game night, and every invented number sits at its top. `roads.rs` settles traffic. `places.rs` reads stations, car parks and hospitals. `wasm.rs` is what the page calls. `bytes.rs` checks every map file.
 - After a change, rebuild and reseal, or the browser and the tests will refuse the file:
   `cd engine && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/atlas_engine.wasm ../public/atlas/engine.wasm && node ../tools/atlas/seal.mjs`
-- If answers change on purpose, update the fingerprints in `public/atlas/js/receipts.js`.
-- `cargo run --release --example measure -- pipe ../public/atlas/data 900000 1200` (or `road … 900000 500`) hides breaks and counts how often Atlas is right. The scores on the site come from these two runs. Tune `TRUST` on other seeds, never on these.
-- `cargo run --release --example study -- <roads.bin> <blocks.bin>` redoes the ahead-of-time study of every blocked road (about 6 minutes). Needed after changing `roads.bin`.
+- If answers change on purpose, update `public/atlas/js/receipts.js` with the values the failing test prints.
+- `cargo run --release --example study -- ../public/atlas/data` works out ordinary Friday traffic and saves `evening.bin` (about a minute). Needed after changing `roads.bin`, `roads.rs` or `EVERYDAY`.
+- Two real numbers anchor it, each with a test: the evening rush takes 95.8% longer than empty roads (TomTom), and 20 to 30% of fans reach the real stadium by train (its owner, via the AJC).
 
-Page (`public/atlas/js/`): `main.js` starts everything, `story.js` tells the story, `say.js` puts words on screen, `city.js` draws, `engine.js` talks to `worker.js`, which runs the engine through `core.js`. `code.js` reads and writes links: `/atlas/#pipe-1204-2026` replays that break, `/atlas/#beat-road-120-7` asks the visitor to find it.
+Page (`public/atlas/js/`): `main.js` starts everything, `story.js` tells the story, `say.js` puts words on screen, `city.js` draws the city and moves the camera, `layers.js` draws what goes on top, `engine.js` shares work between a few copies of `worker.js`, which run the engine through `core.js`. `/atlas/#stadium-841--4393` puts the stadium at those metres.
 
 - Tests: `cd engine && cargo test --release`, and `node --test tools/atlas/test/*.test.mjs`. Both run on GitHub for every change to Atlas.
-- `tools/atlas/` rebuilds the map files: `fetch.py`, then `build_city.py`, `build_pipes.py` and `build_roads.py`, then `seal.mjs`.
+- `tools/atlas/` rebuilds the map files: `fetch.py`, then `build_city.py`, `build_roads.py` and `build_places.py`, then the study above, then `seal.mjs`.
 - `?q=1..3` forces a graphics tier. `?debug` exposes `window.__atlas` and stops the clock so tests can step it.
 
 `public/atlas/data/` is derived from [Overture Maps](https://overturemaps.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) and is available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).

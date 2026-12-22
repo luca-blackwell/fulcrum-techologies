@@ -1,6 +1,5 @@
 // Starts everything and connects the pointer. The story itself is in story.js.
 import { City, loadCity } from './city.js';
-import { readCode } from './code.js';
 import { Engine } from './engine.js';
 import { Say } from './say.js';
 import { SEALS } from './seals.js';
@@ -15,7 +14,7 @@ function pointer(city, story, say) {
   c.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, moved: false }; c.setPointerCapture(e.pointerId); });
   c.addEventListener('pointermove', (e) => {
     story.lastTouch = city.now;
-    if (!down) return;
+    if (!down) { if (e.pointerType === 'mouse') story.hover(city.pick(e.clientX, e.clientY)); return; }
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) < 7) return;
     down = { x: e.clientX, y: e.clientY, moved: true };
@@ -27,6 +26,7 @@ function pointer(city, story, say) {
     if (p) story.touchGround(p);
   });
   c.addEventListener('pointercancel', () => { down = null; });
+  c.addEventListener('pointerleave', () => story.hover(null));
   c.addEventListener('wheel', (e) => { e.preventDefault(); if (free()) city.zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
 }
 
@@ -38,13 +38,19 @@ function stop(err) {
   document.getElementById('labels').replaceChildren();
 }
 
+async function names() {
+  const r = await fetch('data/transit.json', { integrity: SEALS['data/transit.json'] });
+  if (!r.ok) throw new Error(`transit: ${r.status}`);
+  return r.json();
+}
+
 async function main() {
   const engine = new Engine();
-  const [data, { maps, roads }] = await Promise.all([loadCity('data/city.bin', SEALS['data/city.bin']), engine.open()]);
-  const city = new City(document.getElementById('city'), data, roads);
+  const [data, map, transit] = await Promise.all([loadCity('data/city.bin', SEALS['data/city.bin']), engine.open(), names()]);
+  const city = new City(document.getElementById('city'), data, map.roads, transit);
   const wait = (ms) => new Promise((done) => timers.push({ t: city.now + ms, done }));
   const say = new Say(city, wait);
-  const story = new Story({ city, say, engine, maps, wait });
+  const story = new Story({ city, say, engine, map, transit, wait });
 
   const advance = (dt) => {
     city.draw(dt);
@@ -68,15 +74,8 @@ async function main() {
   }
 
   pointer(city, story, say);
-  const start = () => {
-    const code = readCode(location.hash);
-    if (!code || !story.valid(code)) return false;
-    story.busy = false;
-    if (code.beat) story.duel(code); else story.play(code, false);
-    return true;
-  };
-  addEventListener('hashchange', () => { if (!story.busy || say.resting) start(); });
-  if (!start()) story.ask();
+  addEventListener('hashchange', () => { if (!story.busy || say.resting) story.replay(location.hash); });
+  if (!await story.replay(location.hash)) story.ask();
 }
 
 main().catch(stop);

@@ -1,13 +1,11 @@
 // The labs on this page run the same engine as the demo.
-import { fingerprint, newSeed, readCode } from '../js/code.js';
+import { fingerprint, readCode } from '../js/code.js';
 import { Engine } from '../js/engine.js';
 import { RECEIPTS } from '../js/receipts.js';
 
 const $ = (id) => document.getElementById(id);
-const HEARING = 300; // metres; must match engine/src/search.rs
-const WORDS = [['burst', 'bursts'], ['blocked road', 'blocked roads']];
-const pct = (n, of) => `${Math.round((100 * n) / of)}%`;
-const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+const num = (n) => Math.round(n).toLocaleString('en-US');
+const total = (list) => list.reduce((s, h) => s + h.lost, 0);
 
 function rows(el, list, note = '') {
   el.replaceChildren(...list.map(([name, value, cls]) => {
@@ -22,107 +20,123 @@ function rows(el, list, note = '') {
   if (note) el.append(Object.assign(document.createElement('p'), { textContent: note, className: 'ms' }));
 }
 
-/** Only one lab at a time: they share the engine. */
-function lab(buttons, run, out) {
-  for (const [id, arg] of buttons) $(id).addEventListener('click', async () => {
-    document.querySelectorAll('.lbtn').forEach((b) => { b.disabled = true; });
-    try { await run(arg); } catch (err) {
-      console.error(err);
-      rows($(out), [['Stopped', 'Reload the page to try again', 'bad']]);
-    }
-    document.querySelectorAll('.lbtn').forEach((b) => { b.disabled = false; });
+/** values = [height, label under the bar, label above it]. */
+function bars(canvas, values, top) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(2, devicePixelRatio || 1), g = canvas.getContext('2d');
+  canvas.width = w * px;
+  canvas.height = h * px;
+  g.scale(px, px);
+  g.textAlign = 'center';
+  const step = w / values.length, high = h - 52;
+  values.forEach(([v, below, above], i) => {
+    const x = step * (i + 0.5), tall = v === null ? 0 : Math.max(2, v / top * high), bar = Math.min(44, step * 0.62);
+    g.fillStyle = v === null ? '#1a1e2a' : '#ff6b6b';
+    g.beginPath();
+    g.roundRect(x - bar / 2, h - 26 - (tall || 2), bar, tall || 2, Math.min(5, bar / 3));
+    g.fill();
+    g.font = '12px Inter, system-ui, sans-serif';
+    g.fillStyle = '#8b90a0';
+    if (below) g.fillText(below, x, h - 8);
+    g.fillStyle = '#f2f3f5';
+    if (above && v !== null) g.fillText(above, x, h - 33 - tall);
   });
 }
 
-let engine, maps;
-const ready = () => (maps ? null : (engine = new Engine()).open().then((r) => { maps = r.maps; }));
-const at = (list, i) => [list[2 * i], list[2 * i + 1]];
-const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const engine = new Engine();
+let opened = null;
+const ready = () => (opened ??= engine.open());
 
-// ---- hide and seek
-
-const seen = [[], []];
-let kind = 0;
-
-function draw() {
-  const c = $('f-map'), w = c.clientWidth, h = c.clientHeight, px = Math.min(2, devicePixelRatio || 1), g = c.getContext('2d');
-  c.width = w * px;
-  c.height = h * px;
-  g.scale(px, px);
-  if (!maps) return;
-  const { places, sensors } = maps[kind];
-  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (let i = 0; i < places.length; i += 2) {
-    x0 = Math.min(x0, places[i]); x1 = Math.max(x1, places[i]);
-    y0 = Math.min(y0, places[i + 1]); y1 = Math.max(y1, places[i + 1]);
-  }
-  const k = Math.min((w - 40) / (x1 - x0), (h - 40) / (y1 - y0));
-  const to = ([x, y]) => [w / 2 + (x - (x0 + x1) / 2) * k, h / 2 - (y - (y0 + y1) / 2) * k];
-  const dot = (p, r, fill) => { const [x, y] = to(p); g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-  for (let i = 0; i < places.length / 2; i++) dot(at(places, i), 1, '#262d40');
-  for (let i = 0; i < sensors.length / 2; i++) dot(at(sensors, i), 2.4, '#4d5f8f');
-  for (const r of seen[kind]) {
-    g.strokeStyle = 'rgba(255,255,255,.5)';
-    g.beginPath(); g.moveTo(...to(r.spot)); g.lineTo(...to(r.guess)); g.stroke();
-    dot(r.spot, 4.5, '#ff6b6b');
-    dot(r.guess, 2.5, '#fff');
-  }
+function fail(out, err) {
+  console.error(err);
+  rows($(out), [['Stopped', 'Reload the page to try again', 'bad']]);
 }
 
-function tally(left) {
-  const s = seen[kind], n = s.length, [one, many] = WORDS[kind];
-  const count = (f) => s.filter(f).length;
-  rows($('f-out'), [
-    [`${n === 1 ? one : many} hidden so far`, String(n)],
-    ['Found within three guesses', `${count((r) => r.hit >= 0)} of ${n}`, 'good'],
-    ['Found on the first guess', `${count((r) => r.hit === 0)} of ${n}`],
-    ['Right when 90% sure', pct(count((r) => r.sure), n)],
-    ['Places left after 5 sensors', String(Math.round(mean(s.map((r) => r.left[0]))))],
-    ['Places left after all 80', String(Math.round(mean(s.map((r) => r.left[1]))))],
-    ['Time to make each break', `${Math.round(mean(s.map((r) => r.city)))} ms`],
-    ['Time to think, per step', `${mean(s.map((r) => r.think)).toFixed(1)} ms`],
-  ], left ? `${left} to go` : 'With this few tests the scores jump around. Press again to add more.');
-}
+/** A button that runs one lab and can't be pressed twice. */
+const button = (id, out, run) => $(id).addEventListener('click', async () => {
+  $(id).disabled = true;
+  try { await ready(); await run(); } catch (err) { fail(out, err); }
+  $(id).disabled = false;
+});
 
-lab([['f-pipe', [0, 20]], ['f-road', [1, 10]]], async ([k, n]) => {
-  kind = k;
-  rows($('f-out'), [['Loading the engine', '…']]);
+// ---- one game night
+
+const PLACES = [['Midtown', [2560, -900]], ['Near Georgia State', [2000, -4770]], ["Next to the real one", [880, -4210]], ['West side', [-240, 270]]];
+let place = PLACES[0][1], run = 0, waiting = 0;
+const choice = () => ({ at: place, seats: +$('e-seats').value, moreTrains: $('e-trains').checked, linger: $('e-linger').checked });
+
+async function evening() {
+  const mine = ++run, want = choice(), lost = Array(8).fill(null);
+  $('e-seatsv').textContent = num(want.seats);
+  const draw = () => {
+    const top = Math.max(300, ...lost.map((v) => v || 0));
+    bars($('e-chart'), lost.map((v, h) => [v, `${h + 4} PM`, v === null ? '' : num(v)]), top);
+  };
   await ready();
-  const map = maps[kind], barred = new Set(map.barred), count = map.places.length / 2;
-  for (let i = 1; i <= n; i++) {
-    let place;
-    do place = newSeed() % count; while (barred.has(place));
-    const a = await engine.solve({ kind, place, seed: newSeed() });
-    const spot = at(map.places, place), last = a.beats.at(-1).likely;
-    seen[kind].push({
-      spot, guess: at(map.places, a.stops[0]),
-      hit: [...a.stops].findIndex((v) => far(at(map.places, v), spot) <= HEARING),
-      sure: last.includes(place), left: [a.beats[0].likely.length, last.length], city: a.cityMs, think: a.thinkMs,
-    });
-    draw();
-    tally(n - i);
-  }
-}, 'f-out');
-rows($('f-out'), [['Press a button to start', '']]);
-addEventListener('resize', draw);
+  want.at = [...await engine.snap(want.at)];
+  const plan = await engine.plan(want);
+  if (mine !== run) return;
+  const list = await Promise.all(engine.evening(want).map((p, h) => p.then((v) => { lost[h] = v.lost; if (mine === run) draw(); return v; })));
+  if (mine !== run) return;
+  rows($('e-out'), [
+    ['Hours lost by other drivers', num(total(list)), 'bad'],
+    ['Fans on the train', `${Math.round(plan.train * 100)}%`],
+    ['Cars', num(plan.cars)],
+    ['Average walk from the car', `${Math.round(plan.parkWalk)} minutes`],
+    ['Time anyone could still save by switching', `${(100 * Math.max(...list.map((h) => h.gap))).toFixed(2)}%`],
+  ]);
+}
+const again = () => { clearTimeout(waiting); $('e-seatsv').textContent = num(+$('e-seats').value); waiting = setTimeout(() => evening().catch((e) => fail('e-out', e)), 200); };
+
+for (const [name, at] of PLACES) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lbtn', textContent: name });
+  b.setAttribute('aria-pressed', at === place);
+  b.addEventListener('click', () => {
+    place = at;
+    for (const o of $('e-places').children) o.setAttribute('aria-pressed', o === b);
+    again();
+  });
+  $('e-places').append(b);
+}
+for (const id of ['e-seats', 'e-trains', 'e-linger']) $(id).addEventListener('input', again);
+
+// Start when it comes into view, not before.
+new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); again(); } }).observe($('lab-evening'));
+
+// ---- 40 nights
+
+button('n-run', 'n-out', async () => {
+  const want = choice();
+  want.at = [...await engine.snap(want.at)];
+  const got = [];
+  await Promise.all(Array.from({ length: 40 }, (_, n) => engine.estimate(want, n + 1).then((v) => {
+    got.push(v);
+    const s = [...got].sort((a, b) => a - b);
+    bars($('n-chart'), s.map((x) => [x, '', '']), s.at(-1));
+    rows($('n-out'), [
+      ['Nights so far', String(s.length)],
+      ['Easiest night', `${num(s[0])} hours`, 'good'],
+      ['Middle night', `${num(s[s.length >> 1])} hours`],
+      ['Worst night', `${num(s.at(-1))} hours`, 'bad'],
+    ]);
+  })));
+});
+rows($('n-out'), [['Press the button to start', '']]);
 
 // ---- check our answers
 
-lab([['p-run', null]], async () => {
+button('p-run', 'p-out', async () => {
   const list = RECEIPTS.map((r) => [r.code, `ours ${r.print}`]);
-  const show = (note) => rows($('p-out'), list, note);
-  show('Working…');
-  await ready();
+  rows($('p-out'), list, 'Working…');
   let same = 0;
-  for (const [i, r] of RECEIPTS.entries()) {
-    const mine = await fingerprint(await engine.solve(readCode(r.code)));
-    const ok = mine === r.print;
+  await Promise.all(RECEIPTS.map(async (r, i) => {
+    const hours = await Promise.all(engine.evening({ at: readCode(r.code) }));
+    const mine = await fingerprint(hours.flatMap((h) => [h.lost, ...h.with])), ok = mine === r.print;
     same += ok;
-    list[i] = [r.code, `ours ${r.print} · yours ${mine} · ${ok ? 'same' : 'different'}`, ok ? 'good' : 'bad'];
-    show('Working…');
-  }
-  show(`${same} of ${RECEIPTS.length} match on this device.`);
-}, 'p-out');
+    list[i] = [`${r.code} · ${num(total(hours))} hours`, `ours ${r.print} · yours ${mine} · ${ok ? 'same' : 'different'}`, ok ? 'good' : 'bad'];
+    rows($('p-out'), list, 'Working…');
+  }));
+  rows($('p-out'), list, `${same} of ${RECEIPTS.length} match on this device.`);
+});
 rows($('p-out'), RECEIPTS.map((r) => [r.code, `ours ${r.print}`]));
 
 // ---- damaged maps
@@ -132,16 +146,12 @@ function report(last) {
   rows($('s-out'), [
     ['Damaged files sent', String(sent.refused + sent.safe + sent.stopped)],
     ['Refused', String(sent.refused), 'good'],
-    ['Accepted, because the damage left every number in range. The search still ran', String(sent.safe)],
+    ['Accepted, because the damage left every number in range. The traffic still ran', String(sent.safe)],
     ['Engine crashed', String(sent.stopped), sent.stopped ? 'bad' : 'good'],
   ], last);
 }
-lab([['s-run', null]], async () => {
-  await ready();
-  for (let i = 0; i < 50; i++) {
-    const { how, result } = await engine.attack(newSeed());
-    sent[result]++;
-    report(`Last one: ${how}`);
-  }
-}, 's-out');
+button('s-run', 's-out', () => Promise.all(Array.from(crypto.getRandomValues(new Uint32Array(50)), (seed) => engine.attack(seed).then(({ how, result }) => {
+  sent[result]++;
+  report(`Last one: ${how}`);
+}))));
 report();

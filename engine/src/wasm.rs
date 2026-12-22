@@ -3,44 +3,26 @@
 //!
 //! Every argument is checked: a wrong one gives 0 or an empty answer, not a crash.
 
-use crate::blocks::{self, Blocks, Study};
-use crate::pipes::{self, Pipes};
-use crate::roads::Roads;
-use crate::search::{Belief, Evidence, Search};
-use crate::water::Net;
+use crate::evening::{Choice, City, Hour, Night, Plan};
 use std::cell::RefCell;
 
 const BIGGEST_FILE: usize = 4 << 20;
-const STOPS: usize = 3;
+const MOST_NIGHTS: u32 = 1000;
 
 #[derive(Default)]
 struct Desk {
     input: Vec<u8>,
-    pipes: Option<Pipes>,
-    blocks: Option<Blocks>,
-    /// The break being looked for: which kind, and what the sensors saw.
-    open: Option<(u32, Evidence)>,
-    belief: Option<Belief>,
-    floats: Vec<f32>,
-    ints: Vec<u32>,
+    city: Option<City>,
+    plan: Option<Plan>,
+    hour: Option<Hour>,
+    out: Vec<f32>,
 }
 
 impl Desk {
-    /// Kind 0 is burst pipes, kind 1 is blocked roads.
-    fn search(&self, kind: u32) -> Option<&Search> {
-        match kind {
-            0 => self.pipes.as_ref().map(|p| &p.search),
-            1 => self.blocks.as_ref().map(|b| &b.search),
-            _ => None,
-        }
-    }
-    fn case(&self) -> Option<(&Search, &Evidence)> {
-        let (kind, e) = self.open.as_ref()?;
-        Some((self.search(*kind)?, e))
-    }
-    fn give(&mut self, v: Option<Vec<f32>>) -> *const f32 {
-        self.floats = v.unwrap_or_default();
-        self.floats.as_ptr()
+    /// Put an answer where the page can read it. Returns its length.
+    fn give(&mut self, v: Option<Vec<f32>>) -> usize {
+        self.out = v.unwrap_or_default();
+        self.out.len()
     }
 }
 
@@ -63,134 +45,107 @@ pub extern "C" fn input(len: usize) -> *mut u8 {
     })
 }
 
-/// Read pipes.bin from `input`. Returns how many places can burst, 0 if refused.
+/// The last answer. Every function below that returns a length leaves its answer here.
 #[no_mangle]
-pub extern "C" fn open_pipes() -> usize {
+pub extern "C" fn answer() -> *const f32 {
+    with(|d| d.out.as_ptr())
+}
+
+/// Read roads.bin, places.bin and evening.bin, one after the other in `input`.
+/// Answers x,y of every corner. 0 means a file was refused.
+#[no_mangle]
+pub extern "C" fn open(roads: usize, places: usize) -> usize {
     with(|d| {
         let bytes = std::mem::take(&mut d.input);
-        let Some(net) = Net::parse(&bytes) else { return 0 };
-        let p = Pipes::new(net, pipes::TRUST);
-        let n = p.search.places.len();
-        (d.pipes, d.open, d.belief) = (Some(p), None, None);
-        n
-    })
-}
-
-/// Read roads.bin followed by blocks.bin, which starts at `split`.
-#[no_mangle]
-pub extern "C" fn open_roads(split: usize) -> usize {
-    with(|d| {
-        let bytes = std::mem::take(&mut d.input);
-        let Some((a, b)) = bytes.split_at_checked(split) else { return 0 };
-        let Some(net) = Roads::parse(a) else { return 0 };
-        let Some(study) = Study::parse(b, &net) else { return 0 };
-        let r = Blocks::new(net, study, blocks::TRUST);
-        let n = r.search.places.len();
-        (d.blocks, d.open, d.belief) = (Some(r), None, None);
-        n
-    })
-}
-
-/// x,y of every place that can break.
-#[no_mangle]
-pub extern "C" fn places(kind: u32) -> *const f32 {
-    with(|d| {
-        let v = d.search(kind).map(|s| s.places.concat());
+        (d.plan, d.hour) = (None, None);
+        d.city = bytes.split_at_checked(roads).and_then(|(a, rest)| {
+            let (b, c) = rest.split_at_checked(places)?;
+            City::parse(a, b, c)
+        });
+        let v = d.city.as_ref().map(|c| c.roads.xy.concat());
         d.give(v)
     })
 }
 
-/// 1 if this place can break.
+/// The nearest place to x,y where a stadium fits.
 #[no_mangle]
-pub extern "C" fn can_break(kind: u32, place: usize) -> u32 {
-    with(|d| u32::from(d.search(kind).and_then(|s| s.barred.get(place)) == Some(&false)))
-}
-
-/// x,y of every sensor, in the order they report.
-#[no_mangle]
-pub extern "C" fn sensors(kind: u32) -> *const f32 {
+pub extern "C" fn snap(x: f32, y: f32) -> usize {
     with(|d| {
-        let v = d.search(kind).map(|s| s.sensors.concat());
+        let v = d.city.as_ref().and_then(|c| c.snap([x, y])).map(|p| p.to_vec());
         d.give(v)
     })
 }
 
+/// x,y of places all over the city, for comparing.
 #[no_mangle]
-pub extern "C" fn sensor_count(kind: u32) -> usize {
-    with(|d| d.search(kind).map_or(0, |s| s.sensors.len()))
-}
-
-/// Break something and collect what the sensors saw. Returns 0 if refused.
-/// For a blocked road, returns 1 + the number of values behind `shift`.
-#[no_mangle]
-pub extern "C" fn break_it(kind: u32, place: u32, seed: u32) -> usize {
-    if can_break(kind, place as usize) == 0 {
-        return 0;
-    }
+pub extern "C" fn spots() -> usize {
     with(|d| {
-        d.belief = None;
-        d.floats = Vec::new();
-        let e = match kind {
-            0 => d.pipes.as_ref().map(|p| p.burst(place, seed)),
-            _ => {
-                let day = d.blocks.as_ref().map(|b| b.block(place, seed));
-                day.map(|day| {
-                    d.floats = day.shift;
-                    day.evidence
-                })
-            }
-        };
-        d.open = e.map(|e| (kind, e));
-        d.floats.len() + 1
-    })
-}
-
-/// Change in traffic on every road, straight after `break_it`.
-#[no_mangle]
-pub extern "C" fn shift() -> *const f32 {
-    with(|d| d.floats.as_ptr())
-}
-
-/// Think with the first `heard` sensors. Returns how many places are still likely.
-#[no_mangle]
-pub extern "C" fn think(heard: usize) -> usize {
-    with(|d| {
-        d.belief = d.case().map(|(s, e)| s.think(e, heard));
-        d.belief.as_ref().map_or(0, |b| b.likely.len())
-    })
-}
-
-/// The likely places from the last `think`, likeliest first.
-#[no_mangle]
-pub extern "C" fn likely() -> *const u32 {
-    with(|d| {
-        d.ints = d.belief.as_ref().map(|b| b.likely.clone()).unwrap_or_default();
-        d.ints.as_ptr()
-    })
-}
-
-/// Work out where the crew goes. Returns the number of stops behind `stops`.
-#[no_mangle]
-pub extern "C" fn plan() -> usize {
-    with(|d| {
-        d.ints = match (d.case(), &d.belief) {
-            (Some((s, _)), Some(b)) => s.route(b, STOPS),
-            _ => Vec::new(),
-        };
-        d.ints.len()
-    })
-}
-
-#[no_mangle]
-pub extern "C" fn stops() -> *const u32 {
-    with(|d| d.ints.as_ptr())
-}
-
-/// How unusual each sensor's reading is (1 = an ordinary day).
-#[no_mangle]
-pub extern "C" fn surprise() -> *const f32 {
-    with(|d| {
-        let v = d.case().map(|(s, e)| s.surprise(e));
+        let v = d.city.as_ref().map(|c| c.spots().concat());
         d.give(v)
+    })
+}
+
+/// x,y of every train station, then x,y of every car park, then x,y of every hospital.
+#[no_mangle]
+pub extern "C" fn places() -> usize {
+    with(|d| {
+        let v = d.city.as_ref().map(|c| {
+            let p = &c.places;
+            p.stations.iter().copied().chain(p.parks.iter().map(|q| q.0)).chain(p.hospitals.iter().copied()).flatten().collect()
+        });
+        d.give(v)
+    })
+}
+
+/// Put a stadium at x,y. Answers: station, metres from it on foot, share by train,
+/// cars, minutes from car to gate, then (car park, cars) for every one used.
+#[no_mangle]
+pub extern "C" fn build(x: f32, y: f32, seats: f64, more_trains: u32, linger: u32) -> usize {
+    with(|d| {
+        d.hour = None;
+        let choice = Choice { at: [x, y], seats, more_trains: more_trains != 0, linger: linger != 0 };
+        d.plan = d.city.as_ref().and_then(|c| c.plan(choice));
+        let v = d.plan.as_ref().map(|p| {
+            let head = [p.station as f64, p.station_walk, p.train_share, p.cars, p.park_walk];
+            head.into_iter().chain(p.parked.iter().flat_map(|&(i, n)| [i as f64, n])).map(|x| x as f32).collect()
+        });
+        d.give(v)
+    })
+}
+
+/// One hour of the usual evening, 0 to 7 from 4 PM. Answers: hours lost by other
+/// drivers, how settled the traffic is, then vehicles an hour on each road without
+/// the stadium, then with it.
+#[no_mangle]
+pub extern "C" fn hour(h: usize) -> usize {
+    with(|d| {
+        d.hour = d.city.as_ref().zip(d.plan.as_ref()).and_then(|(c, p)| c.usual_hour(p, h));
+        let v = d.city.as_ref().zip(d.hour.as_ref()).map(|(c, h)| {
+            let sum = |x: &[f64]| -> Vec<f32> {
+                c.roads.roads.iter().map(|r| r.lanes.iter().map(|&l| x[l as usize]).sum::<f64>() as f32).collect()
+            };
+            [vec![h.lost as f32, h.gap as f32], sum(&h.without), sum(&h.with)].concat()
+        });
+        d.give(v)
+    })
+}
+
+/// Minutes from the nearest hospital to every corner in the last `hour`: without the
+/// stadium, then with it.
+#[no_mangle]
+pub extern "C" fn ambulance() -> usize {
+    with(|d| {
+        let v = d.city.as_ref().zip(d.hour.as_ref()).map(|(c, h)| [c.ambulance(&h.without), c.ambulance(&h.with)].concat());
+        d.give(v)
+    })
+}
+
+/// Quick estimate of the hours lost over a whole evening. Night 0 is the usual one;
+/// the others differ in weather, crowd and traffic. -1 if refused.
+#[no_mangle]
+pub extern "C" fn estimate(night: u32) -> f64 {
+    with(|d| {
+        let ask = d.city.as_ref().zip(d.plan.as_ref()).filter(|_| night < MOST_NIGHTS);
+        ask.and_then(|(c, p)| c.estimate(p, Night::new(night))).unwrap_or(-1.0)
     })
 }

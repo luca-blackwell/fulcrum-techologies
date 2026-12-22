@@ -15,7 +15,7 @@
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss://fulcrum.contact wss://www.fulcrum.contact; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; worker-src 'self'; manifest-src 'self'
 
-# Atlas runs its search engine as WebAssembly on a background thread. 'wasm-unsafe-eval'
+# Atlas runs its simulation as WebAssembly on a background thread. 'wasm-unsafe-eval'
 # compiles WebAssembly only, not JavaScript. Everything else is tighter than the rest of
 # the site: no inline styles, no connections except to this site, no device access, and
 # script URLs only through the page's own Trusted Types policy.

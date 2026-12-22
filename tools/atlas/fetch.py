@@ -1,4 +1,4 @@
-"""Download central Atlanta streets and buildings from Overture Maps (public S3).
+"""Download central Atlanta streets, buildings, stations, car parks and hospitals from Overture Maps (public S3).
 
   python3 tools/atlas/fetch.py /tmp/atlas-data
 """
@@ -24,6 +24,8 @@ def inside(w, s, e, n):
 JOBS = {
     'seg': ('theme=transportation/type=segment/', ['geometry', 'class', 'subtype', 'connectors', 'speed_limits', 'names', 'access_restrictions'], (-84.62, 33.60, -84.20, 33.99)),
     'bld': ('theme=buildings/type=building/', ['geometry', 'height', 'num_floors'], (-84.42, 33.735, -84.355, 33.815)),
+    'infra': ('theme=base/type=infrastructure/', ['geometry', 'class', 'names'], (-84.43, 33.725, -84.345, 33.825)),
+    'land': ('theme=base/type=land_use/', ['geometry', 'class', 'names'], (-84.43, 33.725, -84.345, 33.825)),
 }
 for name, (path, columns, box) in JOBS.items():
     t = ds.dataset(RELEASE + path, filesystem=s3, format='parquet').to_table(columns=columns, filter=inside(*box))

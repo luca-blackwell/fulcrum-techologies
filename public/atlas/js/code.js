@@ -1,27 +1,17 @@
-// The short code that repeats a break exactly, such as pipe-1204-88123.
-// It arrives in the link, so nothing in it is trusted until it is checked here.
-export const KINDS = ['pipe', 'road'];
-const CODE = /^(?:(beat)-)?(pipe|road)-(\d{1,5})-(\d{1,10})$/;
-const MAX_SEED = 2 ** 32 - 1;
+// The short code in a link that puts the stadium in the same place, such as stadium-841--4393.
+// It arrives from outside, so nothing in it is trusted until it is checked here.
+const CODE = /^stadium-(-?\d{1,4})-(-?\d{1,4})$/;
 
-/** {kind, place, seed, beat}, or null if the code isn't one of ours. */
+/** [x, y] in metres, or null if the code isn't one of ours. */
 export function readCode(text) {
   const m = CODE.exec(String(text).replace(/^#/, ''));
-  if (!m) return null;
-  const [place, seed] = [Number(m[3]), Number(m[4])];
-  return seed <= MAX_SEED ? { kind: KINDS.indexOf(m[2]), place, seed, beat: Boolean(m[1]) } : null;
+  return m && [Number(m[1]), Number(m[2])];
 }
 
-export const writeCode = ({ kind, place, seed, beat }) => `${beat ? 'beat-' : ''}${KINDS[kind]}-${place}-${seed}`;
+export const writeCode = ([x, y]) => `stadium-${Math.round(x)}-${Math.round(y)}`;
 
-export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-
-/** Fingerprint of an answer: equal only if every reading and every guess is equal. */
-export async function fingerprint(c) {
-  const words = new Uint32Array([c.kind, c.place, c.seed, ...c.stops, ...c.beats.at(-1).likely]);
-  const bytes = new Uint8Array(words.byteLength + c.surprise.byteLength);
-  bytes.set(new Uint8Array(words.buffer));
-  bytes.set(new Uint8Array(c.surprise.buffer, c.surprise.byteOffset, c.surprise.byteLength), words.byteLength);
-  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+/** Fingerprint of a list of numbers: equal only if every one is equal, to the last bit. */
+export async function fingerprint(floats) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', Float32Array.from(floats)));
   return [...h.slice(0, 6)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }

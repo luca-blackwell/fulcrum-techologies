@@ -45,7 +45,7 @@ export class Say {
   /** The part of the screen free of words and buttons. */
   room(buttons = true) {
     const top = this.#box.getBoundingClientRect().bottom, foot = document.querySelector('footer').getBoundingClientRect().top;
-    const side = Math.max(56, innerWidth * 0.08);
+    const side = Math.max(26, innerWidth * 0.08);
     return { left: side, right: innerWidth - side, top: top + 70, bottom: (buttons ? $('acts').getBoundingClientRect().top : foot) - 50 };
   }
 
@@ -64,7 +64,7 @@ export class Say {
     const under = this.#labels.length ? this.#box.getBoundingClientRect().bottom : 0;
     for (const { p, el, below, half } of this.#labels) {
       const [x, y, front] = this.city.screen(p);
-      el.hidden = !front || y - (below ? 0 : 50) < under; // never on top of the words
+      el.hidden = !front || x < -30 || x > innerWidth + 30 || y > innerHeight || y - (below ? 0 : 50) < under; // never on top of the words
       const cx = Math.min(innerWidth - half - 8, Math.max(half + 8, x));
       el.style.transform = `translate(${cx}px,${y}px) translate(-50%,${below ? '22px' : 'calc(-100% - 22px)'})`;
     }
