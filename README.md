@@ -22,6 +22,19 @@ Copy one `<article class="project">` block inside `#work`, swap the mock for a s
 
 `map.js` picks a graphics tier from the device and GPU name, then adapts the pixel ratio to measured frame times; add `?q=1`, `?q=2` or `?q=3` to force a tier when testing.
 
+## Atlas demo
+
+`public/atlas/` is the third demo: a visitor bursts a pipe anywhere in central Atlanta and Atlas finds it from 80 simulated sensors. It is unlisted (`noindex`, no links to it) until launch. Streets and buildings are real; the pipes, demand and sensors are invented.
+
+- `engine/` is the search, in Rust with no dependencies, compiled to `public/atlas/engine.wasm`. `World` is the city with the hidden burst; `Detective` only receives readings. Rebuild after a change:
+  `cd engine && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/atlas_engine.wasm ../public/atlas/engine.wasm`
+- `cargo run --release --example measure -- ../public/atlas/data/pipes.bin 900000 1200` hides 1,200 bursts and counts how often Atlas is right. Tune `TRUST` on other seeds (1 to 600 were used), never on these. The "9 times out of 10" line in `main.js` comes from this run.
+- `js/worker.js` runs the engine on a background thread, `js/city.js` draws, `js/main.js` tells the story.
+- `tools/atlas/` rebuilds the map files: `fetch.py`, then `build_city.py` and `build_pipes.py`.
+- `?q=1..3` forces a graphics tier. `?debug` exposes `window.__atlas` and stops the clock so tests can step it.
+
+`public/atlas/data/` is derived from [Overture Maps](https://overturemaps.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) and is available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+
 ## How it's built pages
 
 `public/demo/how-its-built/` and `public/sentinel/how-its-built/` explain each demo in plain words and engineering detail. Both share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.

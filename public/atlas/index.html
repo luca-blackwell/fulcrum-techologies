@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070c">
+<title>Atlas · Built by Fulcrum</title>
+<meta name="description" content="Burst a pipe anywhere in Atlanta. Atlas isn't told where, and works it out from the sensors.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="atlas.css">
+<link rel="modulepreload" href="/sentinel/js/vendor/three.core.min.js">
+<link rel="modulepreload" href="/sentinel/js/vendor/three.module.min.js">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<canvas id="city" aria-label="Atlanta at night, seen from above"></canvas>
+<a class="home" href="/"><img src="/img/fulcrum-icon.png" alt="" width="20" height="20"><span>Built by <b>Fulcrum</b></span></a>
+<main>
+  <div class="say" aria-live="polite">
+    <h1 id="title">Break something.<br>Atlas will find it.</h1>
+    <p id="sub"></p>
+  </div>
+  <div id="labels" aria-hidden="true"></div>
+  <div class="acts" id="acts"></div>
+</main>
+<footer>Real Atlanta streets and buildings. The pipes and sensors are simulated. <span>Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>, <a href="https://overturemaps.org" rel="noopener">Overture Maps Foundation</a></span></footer>
+</body>
+</html>
