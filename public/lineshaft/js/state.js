@@ -11,7 +11,7 @@ export const START = T0 + 960 + 220;                  // Tuesday 9:40 AM
 export const FRIDAY = 18 * 1440 + 22 * 60 - 1;        // the last open minute of the week, on the clock
 
 export const app = {
-  s: null, t: START, playing: true, speed: 1, rush: 0, own: false, log: new Ledger(),
+  s: null, t: START, playing: true, speed: 1, rush: 0, own: null, log: new Ledger(),
   showAlt: false, events: [], late: new Set(), down: new Map(), away: new Map(),
   pending: null, job: 0, tour: false, storm: false, risk: null, sel: null, card: null, hover: null,
   scene: null, gantt: null,

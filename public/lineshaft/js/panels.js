@@ -8,7 +8,8 @@ import { recall } from './trace.js';
 import { MATERIALS, shaft, NEEDED } from './design.js';
 import { search } from './planner.js';
 import { advance } from './engine.js';
-import { parseCSV, toOrders, SAMPLE, LIMITS } from './csv.js';
+import { SAMPLE, LIMITS } from './csv.js';
+import { fromFile, fromText } from './own.js';
 import { esc, money, num, when, plural } from './util.js';
 
 const el = document.querySelector('#panel');
@@ -98,23 +99,36 @@ function pDesign() {
 const money2 = (n) => '$' + n.toFixed(2);
 
 // ---------------------------------------------------------------- your own orders
-function pOwn() {
-  el.innerHTML = head('Use your own orders', 'Drop in a spreadsheet and see your week in this factory.') + `<label class="drop" id="drop"><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv"><b>Drop a CSV file here</b><small>or click to choose one</small></label><p class="fine">It stays on this device. Nothing is uploaded.</p><div class="row"><button class="btn light" data-sample>Try a sample</button><button class="btn light" data-paste>Paste rows</button></div><div id="oout"></div>`;
-  const go = (text) => {
-    const r = toOrders(parseCSV(text), 14 * 1440), out = $('#oout');
-    if (r.error) { out.innerHTML = `<p class="say"><b class="red">That didn’t work.</b> ${esc(r.error)}</p>`; return; }
+function pOwn({ file }) {
+  el.innerHTML = head('Use your own orders', 'Drop in your order list and see your week in this factory.') + `<label class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.csv,.tsv,.txt"><b>Drop an Excel or CSV file here</b><small>or click to choose one</small></label>
+    <p class="fine">It stays on this device. Nothing is uploaded.</p>
+    <div class="row"><button class="btn light" data-sample>Try a sample</button><button class="btn light" data-paste>Paste rows</button></div><div id="oout" aria-live="polite"></div>`;
+  const mine = S, here = () => open === 'own' && mine === S;
+  // reading: a promise of what the list says. Whatever goes wrong, say so and keep the old week.
+  const go = async (reading) => {
+    $('#oout').innerHTML = '<p class="m">Planning your week…</p>';
+    let r; try { r = await reading; } catch { r = { error: 'I can’t open that file. Try again, or paste the rows.' }; }
+    await new Promise((res) => setTimeout(res, 30)); if (!here()) return;
+    if (r.error) { $('#oout').innerHTML = `<p class="say b"><b class="red">That didn’t work.</b> ${esc(r.error)}</p>`; return; }
     actions.reset(r, { keepPanel: true });
-    out.innerHTML = `<p class="say"><b>${plural(r.orders.length, 'order')} loaded.</b> ${plural(r.products.length, 'product')} matched to this factory’s routes.${r.scaled ? ' Quantities are scaled down to fit one week.' : ''}${r.skipped ? ` ${plural(r.skipped, 'row')} skipped.` : ''}</p><p class="m">Now close this and break a machine.</p>`;
+    const notes = [`Read from: ${Object.values(r.names).map(esc).join(', ')}.`, 'Dates and quantities are fitted to one week here. Late fees are a guess: 3% of the order per day.'];
+    if (r.over) notes.push(`This factory plans ${LIMITS.rows} orders at a time, so ${plural(r.over, 'later order')} ${r.over === 1 ? 'was' : 'were'} left out.`);
+    if (r.skipped) notes.push(`${plural(r.skipped, 'row')} without a quantity ${r.skipped === 1 ? 'was' : 'were'} skipped.`);
+    $('#oout').innerHTML = `<p class="say"><b>${plural(r.lines.length, 'order')} loaded.</b> ${app.late.size ? `${app.late.size} would be late already.` : 'They all ship on time.'}</p><button class="btn dark w" data-go>Now break a machine</button>${notes.map((n) => `<p class="fine">${n}</p>`).join('')}`;
   };
-  const read = async (f) => { if (!f) return; if (f.size > LIMITS.bytes) { $('#oout').innerHTML = '<p class="say"><b class="red">That file is too big.</b> Keep it under 500 KB.</p>'; return; } if (/\.xlsx?$/i.test(f.name)) { $('#oout').innerHTML = '<p class="say"><b class="red">That’s an Excel file.</b> Save it as CSV first.</p>'; return; } go(await f.text()); };
-  $('#file').onchange = (e) => read(e.target.files[0]);
-  const d = $('#drop'); d.ondragover = (e) => { e.preventDefault(); d.classList.add('on'); }; d.ondragleave = () => d.classList.remove('on'); d.ondrop = (e) => { e.preventDefault(); d.classList.remove('on'); read(e.dataTransfer.files[0]); };
+  $('#file').onchange = (e) => { const f = e.target.files[0]; if (f) go(fromFile(f)); e.target.value = ''; };
   el.onclick = (e) => {
-    if (e.target.closest('[data-sample]')) go(SAMPLE);
-    if (e.target.closest('[data-paste]')) { $('#oout').innerHTML = `<textarea id="pt" rows="7" placeholder="Customer, Product, Quantity, Due date" aria-label="Paste rows"></textarea><button class="btn dark w" data-run>Run my week</button>`; $('#pt').focus(); }
-    if (e.target.closest('[data-run]')) go($('#pt').value);
+    if (e.target.closest('[data-sample]')) go(fromText(SAMPLE));
+    if (e.target.closest('[data-paste]')) { $('#oout').innerHTML = `<textarea id="pt" rows="7" placeholder="Copy the rows in Excel and paste them here" aria-label="Paste rows"></textarea><button class="btn dark w" data-run>Plan my week</button>`; $('#pt').focus(); }
+    if (e.target.closest('[data-run]')) go(fromText($('#pt').value));
+    if (e.target.closest('[data-go]')) { closePanel(); document.querySelector('#hint').hidden = false; }
   };
+  if (file) go(fromFile(file));
 }
+// Drop a file anywhere. Without this the browser would leave the page to open it.
+addEventListener('dragover', (e) => { e.preventDefault(); el.querySelector('#drop')?.classList.add('on'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) el.querySelector('#drop')?.classList.remove('on'); });
+addEventListener('drop', (e) => { e.preventDefault(); el.querySelector('#drop')?.classList.remove('on'); const file = e.dataTransfer?.files[0]; if (file && !app.tour && !app.storm) { closeCard(); openPanel('own', { file }); } });
 
 // ---------------------------------------------------------------- the log
 async function pLog() {
