@@ -3,10 +3,13 @@
 import { MACHINES, GROUPS, T0 } from '../js/data.js';
 import { ORDERS, LOTS, PRIO } from '../js/orders.js';
 import { freshState, compile, run, advance } from '../js/engine.js';
-import { levers, solveLever, doNothing, stress, rank } from '../js/planner.js';
+import { levers, solveLever, doNothing, stress, rank, search } from '../js/planner.js';
 import { audit } from '../js/audit.js';
 import { decide, PEOPLE } from '../js/policy.js';
 import { Ledger } from '../js/ledger.js';
+import { Desk, newKey, words, digestOf } from '../js/desk.js';
+import { DeskClient, newRoom } from '../js/desk-client.js';
+import { begin, strike, choose } from '../js/session.js';
 import { esc, money, num, when } from '../js/util.js';
 
 const $ = (s) => document.querySelector(s);
@@ -72,7 +75,51 @@ function gate() {
 }
 for (const id of ['#g-who', '#g-act', '#g-amt', '#g-2']) $(id).oninput = gate;
 
-// ---------------------------------------------------------------- lab 4: the log
+// ---------------------------------------------------------------- lab 4: attack the server
+// A real plan for a broken grinder, so the server has something true to check.
+let acts = null, price = 0;
+function request() {
+  if (acts) return;
+  const s = strike(begin(), T0 + 1220, { kind: 'machine', m: MACHINES.findIndex((m) => m.id === 'GR') });
+  const r = search(levers(s.st, s.hit).find((l) => l.id === 'outside').apply(s.st), { budget: 250 });
+  const done = choose(s, { lever: 'outside', prio: r.prio, bias: r.bias });
+  acts = done.acts; price = done.quote.spend;
+}
+// One request on the server. If it can't be reached, the same code answers here.
+async function table() {
+  const room = newRoom(), line = new DeskClient(room), dana = await newKey(), robert = await newKey();
+  let send = (m) => line.send(m), local = false;
+  try { await line.connect(4000); } catch { const desk = new Desk(room); local = true; send = (m) => desk.handle(m); }
+  const t = {
+    local, room, dana, robert, close: () => line.close(),
+    open: async (spend = price) => send({ type: 'open', pub: dana.pub, acts, spend, sig: await dana.sign(words.ask(room, await digestOf(acts))) }),
+    join: async (ticket, key = robert) => send({ type: 'join', pub: key.pub, ticket, sig: await key.sign(words.join(room, ticket)) }),
+    answer: async (j, { yes = true, signedAs = yes, where = room } = {}) => send({ type: 'answer', yes, sig: await robert.sign(words.answer(where, j.digest, j.nonce, signedAs)) }),
+  };
+  return t;
+}
+const ATTACKS = [
+  ['Send a fake price', 'Tell the server the plan costs $12.', (t) => t.open(12)],
+  ['Approve your own request', 'Dana scans her own code.', async (t) => t.join((await t.open()).ticket, t.dana)],
+  ['Use the code twice', 'A second phone scans the same code.', async (t) => { const o = await t.open(); await t.join(o.ticket); return t.join(o.ticket, await newKey()); }],
+  ['Turn a no into a yes', 'Robert refuses. Change it on the way.', async (t) => t.answer(await t.join((await t.open()).ticket), { yes: true, signedAs: false })],
+  ['Reuse an approval', 'Send a signature made for another request.', async (t) => t.answer(await t.join((await t.open()).ticket), { where: newRoom() })],
+  ['Do it properly', 'Dana asks, Robert’s phone signs.', async (t) => t.answer(await t.join((await t.open()).ticket))],
+];
+$('#a-list').innerHTML = ATTACKS.map(([name, say], i) => `<button class="lbtn" style="text-align:left" data-a="${i}">${esc(name)}<br><small style="color:var(--mute);font-weight:400">${esc(say)}</small></button>`).join('');
+$('#a-list').onclick = async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const all = $('#a-list').querySelectorAll('button'), out = $('#a-out'); all.forEach((x) => { x.disabled = true; });
+  out.textContent = 'Asking the server…'; await rest();
+  try {
+    request();
+    const t = await table(), t0 = performance.now(), r = await ATTACKS[b.dataset.a][2](t), ms = Math.round(performance.now() - t0); t.close();
+    out.innerHTML = `<div class="verdict ${r.ok ? 'ok' : 'no'}">${r.ok ? 'APPROVED · Two devices, one plan, one price' : `REFUSED · ${esc(r.rule)}`}</div><p>${esc(r.ok ? `${money(price)} for a partner shop. The server worked out that price itself.` : r.why)}</p><div class="ms">${t.local ? 'The server can’t be reached, so the same code answered in this page.' : `Answered by the server in ${ms} ms.`}</div>`;
+  } catch { out.textContent = 'The connection dropped. Try again.'; }
+  all.forEach((x) => { x.disabled = false; });
+};
+
+// ---------------------------------------------------------------- lab 5: the log
 const log = new Ledger();
 [['Tue 9:46 AM', 'Factory floor', 'Grinder is down until Thu 10:46 AM'], ['Tue 9:47 AM', 'Dana Whitfield', 'Asked to approve a partner shop for $4,225'], ['Tue 9:48 AM', 'Robert Hale', 'Approved a partner shop for $4,225'], ['Tue 1:15 PM', 'Assistant', 'Refused: Approve a $400,000 payment']].forEach((e) => log.add(...e));
 async function chain() {

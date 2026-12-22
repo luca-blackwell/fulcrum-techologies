@@ -2,15 +2,15 @@
 // comes back against the rules of the factory. Run with: node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ORDERS, LOTS, PRIO } from '../public/lineshaft/js/orders.js';
-import { T0, MACHINES, GROUPS, SEATS } from '../public/lineshaft/js/data.js';
-import { freshState, compile, run, advance, pack, unpack } from '../public/lineshaft/js/engine.js';
-import { solve } from '../public/lineshaft/js/planner.js';
-import { audit } from '../public/lineshaft/js/audit.js';
-import { recall, life } from '../public/lineshaft/js/trace.js';
-import { decide, gullible } from '../public/lineshaft/js/policy.js';
-import { Ledger } from '../public/lineshaft/js/ledger.js';
-import { parseCSV, toOrders, SAMPLE } from '../public/lineshaft/js/csv.js';
+import { ORDERS, LOTS, PRIO } from '../../public/lineshaft/js/orders.js';
+import { T0, MACHINES, GROUPS, SEATS } from '../../public/lineshaft/js/data.js';
+import { freshState, compile, run, advance, pack, unpack } from '../../public/lineshaft/js/engine.js';
+import { solve } from '../../public/lineshaft/js/planner.js';
+import { audit } from '../../public/lineshaft/js/audit.js';
+import { recall, life } from '../../public/lineshaft/js/trace.js';
+import { decide, gullible } from '../../public/lineshaft/js/policy.js';
+import { Ledger } from '../../public/lineshaft/js/ledger.js';
+import { parseCSV, toOrders, SAMPLE } from '../../public/lineshaft/js/csv.js';
 
 const base = freshState(ORDERS, LOTS), plan = run(compile(base), PRIO, { full: true });
 const clean = (st, p, what) => { const r = audit(st, p); assert.deepEqual(r.bad, [], what); };

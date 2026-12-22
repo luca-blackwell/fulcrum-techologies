@@ -165,3 +165,23 @@ textarea{width:100%;border:1px solid rgba(0,0,0,.12);border-radius:14px;backgrou
 @media(max-width:700px){.gt-tt{font-size:16px}.gt-tl{font-size:14px}.gt-tw{font-size:12px}.gt-tbar{bottom:10px;padding:14px 14px 10px}.touring #stage{height:calc(100dvh - var(--top) - 210px)}.gt-tsent{font-size:17px}}
 .panel:not([hidden])~.hint{display:none}
 @media(min-width:761px){.touring .sheet{bottom:68px}}
+
+/* Weak spots */
+#labels .heat{text-shadow:none;font-weight:600;background:#fff;color:#55565c;box-shadow:0 1px 4px rgba(0,0,0,.14)}#labels .h1{background:#fbe4c4;color:#7a4300}#labels .h2{background:#f7a35c;color:#3d1c00}#labels .h3{background:var(--red);color:#fff}
+.wk{list-style:none}.wk button{display:block;width:100%;padding:6px 8px;border-radius:10px;text-align:left}.wk button:hover{background:rgba(0,0,0,.045)}
+.wk span{display:flex;justify-content:space-between;font-size:13px}.wk b{font-weight:550}.wk em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.wk u{display:block;position:relative;height:6px;border-radius:3px;background:rgba(0,0,0,.05);margin-top:4px;overflow:hidden}.wk i{position:absolute;left:0;top:0;height:100%;border-radius:3px;background:#ee8d90}.wk i.g{background:var(--green)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.dot.r{background:#ee8d90}.dot.g{background:var(--green)}
+
+/* Worst week */
+.versus{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.versus div{padding:12px 16px;border-radius:16px;background:rgba(0,0,0,.035)}.versus small{display:block;color:var(--mute);font-size:13px}.versus b{display:block;font-size:34px;font-weight:650;letter-spacing:-.04em;line-height:1.15;font-variant-numeric:tabular-nums}.versus b.good{color:var(--green)}.versus span{font-size:13px;color:var(--ink2)}
+.five{list-style:none;margin:12px 0;display:grid;gap:2px}.five li{display:flex;gap:11px;align-items:center;padding:5px 4px;animation:up .3s both}.five i{width:10px;height:10px;border-radius:50%;background:var(--red);flex:none}.five .ok i{background:var(--green)}.five .todo i{background:rgba(0,0,0,.14)}.five b{font-weight:550;font-size:13.5px;margin-right:8px}.five small{color:var(--mute);font-size:12.5px}
+.storm .row .btn{flex:none}
+
+/* Signing on a phone */
+.signs.three{grid-template-columns:repeat(3,1fr)}
+.phone{display:flex;gap:24px;align-items:center}.phone>svg{flex:none;border-radius:14px;box-shadow:0 0 0 1px var(--line)}.phone p{margin:8px 0;color:var(--ink2)}.phone .lk{padding-left:0}
+.wait{display:flex;align-items:center;gap:9px;font-weight:600}.wait i{width:9px;height:9px;border-radius:50%;background:var(--or);animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}
+.toast.dark{background:#0b0b0c;box-shadow:none}
+@media(max-width:760px){.signs.three{grid-template-columns:1fr}.phone{flex-direction:column;text-align:center}.wait{justify-content:center}.versus b{font-size:26px}.tools{overflow-x:auto;scrollbar-width:none}.tools button{flex:1 0 58px}#labels .heat:not(.h0):not(.h1){display:block!important;font-size:10px}.sheet.storm{max-height:calc(100% - 100px)}}
+@media(max-width:760px){.five small{display:block}}
