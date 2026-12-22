@@ -1,6 +1,8 @@
 //! The water network: steady flow through every pipe (Hazen–Williams), solved
 //! with Newton's method.
 
+use crate::bytes::{Reader, FAR};
+use crate::search::scatter;
 use crate::sparse::{Factor, Pattern};
 
 pub struct Net {
@@ -28,7 +30,27 @@ const DEMAND_PER_M: f64 = 6e-7;
 const INLETS: usize = 5;
 
 impl Net {
-    pub fn new(xy: Vec<[f32; 2]>, ends: Vec<(u32, u32)>, len: Vec<f64>, diam: Vec<f64>) -> Self {
+    /// pipes.bin: u32 junctions, u32 pipes, then f32 x,y per junction, then
+    /// u16 a, u16 b, f32 length (m), f32 diameter (m) per pipe. Little endian.
+    pub fn parse(bytes: &[u8]) -> Option<Self> {
+        let mut r = Reader(bytes);
+        let (n, m) = (r.count(20_000)?, r.count(40_000)?);
+        let mut xy = Vec::with_capacity(n);
+        for _ in 0..n {
+            xy.push([r.f32(-FAR, FAR)?, r.f32(-FAR, FAR)?]);
+        }
+        let (mut ends, mut len, mut diam) = (Vec::new(), Vec::new(), Vec::new());
+        for _ in 0..m {
+            ends.push((r.index(n)?, r.index(n)?));
+            len.push(f64::from(r.f32(0.0, FAR)?));
+            diam.push(f64::from(r.f32(0.05, 5.0)?));
+        }
+        r.done()?;
+        let big = diam.iter().filter(|&&d| d >= 0.24).count();
+        (big > INLETS && connected(n, &ends)).then(|| Net::new(xy, ends, len, diam))
+    }
+
+    fn new(xy: Vec<[f32; 2]>, ends: Vec<(u32, u32)>, len: Vec<f64>, diam: Vec<f64>) -> Self {
         let n = xy.len();
         let mut base = vec![0.0; n];
         for (k, &(a, b)) in ends.iter().enumerate() {
@@ -43,7 +65,7 @@ impl Net {
             .collect();
         big.sort_unstable();
         big.dedup();
-        let inlets = spread(&xy, &big, INLETS);
+        let inlets = scatter(&xy, &big, INLETS);
         let mut fixed = vec![false; n];
         for &v in &inlets {
             fixed[v as usize] = true;
@@ -99,22 +121,24 @@ impl Net {
     }
 }
 
-/// Pick `count` of `from`, each as far as possible from the ones already picked.
-pub fn spread(xy: &[[f32; 2]], from: &[u32], count: usize) -> Vec<u32> {
-    let mut out = vec![from[0]];
-    let mut near = vec![f32::MAX; from.len()];
-    while out.len() < count.min(from.len()) {
-        let last = xy[*out.last().unwrap() as usize];
-        let mut best = 0;
-        for (i, &v) in from.iter().enumerate() {
-            let p = xy[v as usize];
-            let d = (p[0] - last[0]).powi(2) + (p[1] - last[1]).powi(2);
-            near[i] = near[i].min(d);
-            if near[i] > near[best] {
-                best = i;
+/// Every junction must be reachable, or the equations have no answer.
+fn connected(n: usize, ends: &[(u32, u32)]) -> bool {
+    let mut near = vec![Vec::new(); n];
+    for &(a, b) in ends {
+        near[a as usize].push(b);
+        near[b as usize].push(a);
+    }
+    let mut seen = vec![false; n];
+    seen[0] = true;
+    let mut todo = vec![0u32];
+    let mut count = 0;
+    while let Some(v) = todo.pop() {
+        count += 1;
+        for &w in &near[v as usize] {
+            if !std::mem::replace(&mut seen[w as usize], true) {
+                todo.push(w);
             }
         }
-        out.push(from[best]);
     }
-    out
+    count == n
 }

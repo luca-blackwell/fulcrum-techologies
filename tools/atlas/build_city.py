@@ -9,13 +9,12 @@ city.bin is gzipped. Inside, little endian, 0.25 m units from the origin below:
       i16 x,y of the first corner, i16 dx,dy for the rest (counter-clockwise)
   u32 roads, then per road: u8 class (0 motorway .. 4 small), u8 points, same coordinates
 """
-import gzip, math, pathlib, struct, sys
+import gzip, pathlib, struct, sys
 import numpy as np, pyarrow.parquet as pq, shapely
+from streets import BOX, KX, KY, LAT, LON
 
 src = pathlib.Path(sys.argv[1])
-LON, LAT, U = -84.41, 33.795, 0.25
-KX, KY = 111320 * math.cos(math.radians(LAT)), 110900
-BOX = (-84.42, 33.735, -84.355, 33.815)
+U = 0.25
 CLASS = {'motorway': 0, 'trunk': 0, 'primary': 1, 'secondary': 2, 'tertiary': 3, 'residential': 4, 'unclassified': 4}
 
 

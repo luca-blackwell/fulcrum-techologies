@@ -10,15 +10,17 @@ vec3 fogged(vec3 c, float d){ return mix(c, uFog, smoothstep(.28, 1., d / uFar))
 // The data covers a rectangle; fade to night before its edges show.
 const EDGE = `float edge(vec2 p){ vec2 a = smoothstep(vec2(-950., -6700.), vec2(-500., -6250.), p) * smoothstep(vec2(5150., 2300.), vec2(4650., 1500.), p); return a.x * a.y; }`;
 
-export async function loadCity(url) {
-  const r = await fetch(url);
+export async function loadCity(url, integrity) {
+  const r = await fetch(url, { integrity });
   if (!r.ok) throw new Error(`city: ${r.status}`);
   const raw = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   return new DataView(raw);
 }
 
+export const sideways = () => (innerWidth > innerHeight * 1.2 ? -Math.PI / 2 : 0);
+
 export class City {
-  constructor(canvas, data) {
+  constructor(canvas, data, roads) {
     this.canvas = canvas;
     const forced = +new URLSearchParams(location.search).get('q');
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -37,6 +39,9 @@ export class City {
     const next = this.buildings(data, [9000, 16000, 1e9][this.tier - 1]);
     this.roads(data, next);
     this.ground();
+    this.addShift(new DataView(roads));
+    this.addBurst();
+    this.addGlow();
     this.resize();
   }
 
@@ -161,7 +166,17 @@ export class City {
     this.scene.add(mesh);
   }
 
-  /** Lights over junctions; `show` fades the lit set from one group to another. */
+  /** Switch between the pipe map and the road map. */
+  useMap(map) {
+    if (this.map === map) return;
+    this.map = map;
+    for (const o of this.points || []) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    this.points = [];
+    this.addDots(map.places);
+    this.addSensors(map.sensors);
+  }
+
+  /** Lights over places; `show` fades the lit set from one group to another. */
   addDots(xy) {
     const n = xy.length / 2, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) pos.set([xy[2 * i], xy[2 * i + 1], 10], 3 * i);
@@ -180,9 +195,7 @@ export class City {
         void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = exp(-d * d * 5.) * .75 + smoothstep(.34, .2, d);
           gl_FragColor = vec4(mix(vec3(.36, .56, 1.), vec3(1., .74, .38), uWarm) * a * vA, 1.); }`,
     });
-    const p = new THREE.Points(g, m);
-    p.frustumCulled = false;
-    this.scene.add(p);
+    this.addPoints(g, m);
     let from = 0, dur = 1;
     this.dots = {
       show: (set, warm, time = 700) => {
@@ -196,6 +209,13 @@ export class City {
         u.uWarm.value += ((this.warmTo || 0) - u.uWarm.value) * Math.min(1, dt / 350);
       },
     };
+  }
+
+  addPoints(g, m) {
+    const p = new THREE.Points(g, m);
+    p.frustumCulled = false;
+    this.scene.add(p);
+    this.points.push(p);
   }
 
   /** Sensors: a ring goes out when one reports. */
@@ -215,21 +235,19 @@ export class City {
           float ring = smoothstep(.07, .0, abs(d - r * .92)) * (1. - r), core = smoothstep(.13, .07, d) * (1. - r * r);
           gl_FragColor = vec4(vec3(.9, .95, 1.) * (ring + core), 1.); }`,
     });
-    const p = new THREE.Points(g, m);
-    p.frustumCulled = false;
-    this.scene.add(p);
+    this.addPoints(g, m);
     this.ping = (i, delay) => { at.array[i] = (this.now + delay) / 1000; at.needsUpdate = true; };
   }
 
   /** Water where the pipe burst: rings on the ground and a spray. */
   addBurst() {
-    const u = { ...uniforms, uOn: { value: 0 }, uAt: { value: new THREE.Vector3() } };
+    const u = { ...uniforms, uOn: { value: 0 }, uRoad: { value: 0 } };
     const flood = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.ShaderMaterial({
       uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec2 vP; void main(){ vP = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float uTime, uOn; varying vec2 vP; void main(){ float d = length(vP);
+      fragmentShader: `uniform float uTime, uOn, uRoad; varying vec2 vP; void main(){ float d = length(vP);
         float w = pow(.5 + .5 * sin(d * 26. - uTime * 6.), 5.) * smoothstep(1., .1, d);
-        gl_FragColor = vec4((vec3(.14, .5, 1.) * w * .55 + vec3(.3, .65, 1.) * exp(-d * d * 26.)) * uOn, 1.); }`,
+        gl_FragColor = vec4((mix(vec3(.14, .5, 1.), vec3(1., .22, .12), uRoad) * w * .55 + mix(vec3(.3, .65, 1.), vec3(1., .3, .2), uRoad) * exp(-d * d * 26.)) * uOn, 1.); }`,
     }));
     const n = 420, seed = new Float32Array(n * 3).map(() => Math.random());
     const g = new THREE.BufferGeometry();
@@ -246,8 +264,79 @@ export class City {
     const group = new THREE.Group();
     group.add(flood, spray);
     this.scene.add(group);
-    this.burst = { u, group, to: 0, set: (p, on) => { if (p) group.position.set(p[0], p[1], 3); this.burst.to = on; } };
+    this.burst = { u, group, to: 0, set: (p, on, kind = 0) => { if (p) { group.position.set(p[0], p[1], 3); u.uRoad.value = kind; spray.visible = !kind; } this.burst.to = on; } };
   }
+
+  /** Main roads coloured by how much busier or quieter they got. */
+  addShift(v) {
+    const n = v.getUint32(0, true), m = v.getUint32(4, true);
+    let o = 8 + 12 * n;
+    const pos = [], own = [], idx = [];
+    for (let r = 0; r < m; r++) {
+      const cls = v.getUint8(o + 4), k = v.getUint8(o + 6), w = [17, 13, 11, 9, 8][cls], pts = [];
+      o += 16;
+      for (let i = 0; i < k; i++, o += 4) pts.push([v.getInt16(o, true) / 2, v.getInt16(o + 2, true) / 2]);
+      for (let i = 0; i + 1 < k; i++) {
+        const [a, b] = [pts[i], pts[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, at = pos.length / 3;
+        const x = -(b[1] - a[1]) / len * w, y = (b[0] - a[0]) / len * w;
+        pos.push(a[0] - x, a[1] - y, 2, a[0] + x, a[1] + y, 2, b[0] + x, b[1] + y, 2, b[0] - x, b[1] - y, 2);
+        own.push(r, r, r, r);
+        idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
+      }
+    }
+    const g = new THREE.BufferGeometry(), val = new THREE.BufferAttribute(new Float32Array(own.length), 1);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aV', val);
+    g.setIndex(idx);
+    const u = { uOn: { value: 0 } };
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: 'attribute float aV; varying float vV; void main(){ vV = aV; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float uOn; varying float vV; void main(){ float a = smoothstep(.06, .7, abs(vV));
+        gl_FragColor = vec4((vV > 0. ? vec3(1., .12, .06) : vec3(.08, .3, .75)) * a * uOn, 1.); }`,
+    }));
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    this.scene.add(mesh);
+    this.shift = { u, mesh, to: 0 };
+    /** change = vehicles an hour per road, or null to fade out. */
+    this.traffic = (change) => {
+      this.shift.to = change ? 1 : 0;
+      if (!change) return;
+      for (let i = 0; i < own.length; i++) val.array[i] = Math.max(-1, Math.min(1, change[own[i]] / 700));
+      val.needsUpdate = true;
+    };
+  }
+
+  /** Circles on sensors, sized 0 to 1, for "Your turn". */
+  addGlow() {
+    const g = new THREE.BufferGeometry(), max = 12;
+    const pos = new THREE.BufferAttribute(new Float32Array(max * 3), 3), size = new THREE.BufferAttribute(new Float32Array(max), 1);
+    g.setAttribute('position', pos);
+    g.setAttribute('aS', size);
+    g.setDrawRange(0, 0);
+    const p = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'attribute float aS; uniform float uPx; varying float vS; void main(){ vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = (14. + 84. * aS) * uPx; }',
+      fragmentShader: `uniform float uTime; varying float vS; void main(){ float d = length(gl_PointCoord - .5) * 2.;
+        float a = smoothstep(1., .92, d) * (.16 + .5 * smoothstep(.82, .95, d)) * (.82 + .18 * sin(uTime * 3.));
+        gl_FragColor = vec4(vec3(1., .74, .38) * a, 1.); }`,
+    }));
+    p.frustumCulled = false;
+    this.scene.add(p);
+    this.glow = (list) => {
+      list.slice(0, max).forEach(([q, s], i) => { pos.setXYZ(i, q[0], q[1], 14); size.setX(i, s); });
+      pos.needsUpdate = size.needsUpdate = true;
+      g.setDrawRange(0, Math.min(max, list.length));
+    };
+  }
+
+  turn(az, pitch) {
+    this.view.az += az;
+    this.view.pitch = Math.min(1.35, Math.max(0.3, this.view.pitch + pitch));
+  }
+
+  zoom(by) { this.view.dist = Math.min(6500, Math.max(700, this.view.dist * by)); }
 
   /** Straight lines from points to one spot (used for "How did it know?"). */
   rays(from, to) {
@@ -294,6 +383,9 @@ export class City {
       o.value += (this.burst.to - o.value) * Math.min(1, dt / 260);
       this.burst.group.visible = o.value > 0.01;
     }
+    const s = this.shift;
+    s.u.uOn.value += (s.to - s.u.uOn.value) * Math.min(1, dt / 500);
+    s.mesh.visible = s.u.uOn.value > 0.01;
     if (this.dots) this.dots.tick(dt);
     this.place();
     this.r.render(this.scene, this.cam);
@@ -322,6 +414,28 @@ export class City {
   screen(p, z = 14) {
     const v = new THREE.Vector3(p[0], p[1], z).project(this.cam);
     return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1];
+  }
+
+  /** The view from almost straight above that fits every point inside a box of the screen, in pixels.
+   * The map is taller than it is wide, so a wide screen gets it turned on its side. */
+  frame(points, { left, top, right, bottom }, nearest = 1600) {
+    const now = this.view, az = sideways(), cos = Math.cos(az), sin = Math.sin(az);
+    const v = { x: points[0][0], y: points[0][1], az, pitch: 1.15, dist: 5000 };
+    this.view = v;
+    for (let i = 0; i < 12; i++) {
+      this.place();
+      const at = points.map((p) => this.screen(p));
+      const [xs, ys] = [0, 1].map((k) => at.map((q) => q[k]));
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const scale = (this.screen([v.x + 500 * cos, v.y + 500 * sin])[0] - this.screen([v.x - 500 * cos, v.y - 500 * sin])[0]) / 1000; // pixels a metre
+      const over = ((x0 + x1) - (left + right)) / 2 / scale, down = ((y0 + y1) - (top + bottom)) / 2 / scale;
+      v.x += over * cos + down * sin;
+      v.y += over * sin - down * cos;
+      v.dist = Math.min(11000, Math.max(nearest, v.dist * Math.max((x1 - x0) / (right - left), (y1 - y0) / (bottom - top), 0.4)));
+    }
+    this.view = now;
+    this.place();
+    return v;
   }
 
   /** Screen pixels -> point on the ground, or null above the horizon. */

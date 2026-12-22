@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Atlas is built · Fulcrum Technologies</title>
+<meta name="description" content="How Atlas finds a burst pipe or a blocked road from 80 sensors, with live labs that run the real engine.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#07080b">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/build.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<nav class="bnav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Atlas</span></a>
+    <div class="toc" id="toc"><a href="#find">Finding it</a><a href="#water">Water</a><a href="#traffic">Traffic</a><a href="#proof">Proof</a><a href="#safe">Security</a><a href="#honest">What's real</a></div>
+    <span class="sp"></span>
+    <a class="pillb" href="/atlas/">Open Atlas</a>
+  </div>
+</nav>
+
+<main>
+<header class="hero wrap">
+  <span class="kick">How it's built</span>
+  <h1>Atlas never sees what you broke.</h1>
+  <p class="lead">It only gets 80 numbers, one from each sensor. Everything else it has to work out. Test it yourself below.</p>
+  <div class="stats">
+    <div><b>9 in 10</b><span>found within three guesses, in 1,700 tests</span></div>
+    <div><b>80</b><span>sensors for all of central Atlanta</span></div>
+    <div><b>0</b><span>servers doing the maths. It runs on your device</span></div>
+    <div><b>0</b><span>outside libraries in the engine</span></div>
+  </div>
+  <div class="mode" role="group" aria-label="Detail level"><button class="on" data-mode="both">Plain words + engineering</button><button data-mode="plain">Plain words only</button></div>
+</header>
+
+<div class="wrap">
+<section class="part" id="find">
+  <span class="num">01 · Finding it</span>
+  <h2>Hide a break. See if Atlas gets it.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>When a pipe bursts, pressure drops a little all over town. It drops more in some places than others, and every street leaves its own pattern.</p>
+      <p>Atlas compares what the sensors saw with the pattern each street would leave. The closest match is its first guess.</p>
+      <p class="why">It also says how sure it is. When it says 90% sure, it should be right about 9 times in 10. The lab counts that too.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Bayesian search over every place at once.</b> One signature per place, compared with the readings under a full 80×80 covariance of ordinary jitter.</p>
+<div class="math">spread     Σ = jitter · shrink + (model error · change)²
+whiten     Σ = L Lᵀ,  z = L⁻¹ change,  s = L⁻¹ signature
+belief     p(place) ∝ exp(−‖z − â s‖² / 2w)
+answer     smallest set of places holding 90 % of p</div>
+      <p>For pipes, the size of the burst is unknown, so <code>â</code> is fitted for each place. For roads it is fixed at 1. The model error and the widening <code>w</code> were tuned on one set of breaks and measured on another, so the 90% is checked and not assumed.</p>
+      <span class="src">engine/src/search.rs</span></div>
+  </div>
+  <div class="lab" id="lab-find">
+    <div class="lh"><span class="t"><i></i>Live lab: hide and seek</span><span class="hint">New random places every time.</span><span class="sp"></span><button class="lbtn pri" id="f-pipe">Hide 20 bursts</button><button class="lbtn" id="f-road">Hide 10 blocked roads</button></div>
+    <div class="lb">
+      <div class="stage"><canvas id="f-map" aria-label="Map of hidden breaks and Atlas's guesses"></canvas></div>
+      <div class="side"><div class="out" id="f-out" aria-live="polite"></div>
+        <div class="legend"><span><i class="k-true"></i>what you hid</span><span><i class="k-guess"></i>first guess</span><span><i class="k-sensor"></i>sensor</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="water">
+  <span class="num">02 · Water</span>
+  <h2>3,500 junctions, one steady flow.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Real pipe maps are kept private, so Atlas lays invented pipes under the real streets. Then it works out how water moves through all of them.</p>
+      <p class="why">The city you break is not the one Atlas has in mind. Its pipes are rougher or smoother, and people use different amounts of water. Atlas doesn't know by how much.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Hazen-Williams head loss, solved with Newton's method.</b> Each step is a sparse symmetric system, factorised as LDLᵀ with a minimum-degree ordering.</p>
+      <p><b>Adjoint trick.</b> Simulating a burst at every junction would take thousands of solves. One solve per sensor gives how that sensor reacts to a burst anywhere, so 80 solves cover them all.</p>
+      <p>The hidden city perturbs every pipe's roughness (10%) and every demand (20%), then adds instrument noise.</p>
+      <span class="src">engine/src/water.rs · pipes.rs · sparse.rs</span></div>
+  </div>
+</section>
+
+<section class="part" id="traffic">
+  <span class="num">03 · Traffic</span>
+  <h2>62,000 drivers, all looking for the fastest way.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Block a road and drivers go around. That makes other roads slower, so more drivers change route, until nobody can save time by switching.</p>
+      <p class="why">Atlas isn't told which road is shut. It only sees how many cars pass 80 points.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>User equilibrium</b>, found with the bi-conjugate Frank-Wolfe method and Dijkstra over 80 zones.</p>
+      <p>Re-settling traffic for all 392 main roads takes minutes, so those signatures were computed ahead of time. The block you make is still simulated live, on a day the study never saw: every pair of zones varies by 15% and every counter is off by 3%.</p>
+      <span class="src">engine/src/roads.rs · blocks.rs</span></div>
+  </div>
+</section>
+
+<section class="part" id="proof">
+  <span class="num">04 · Proof</span>
+  <h2>The same break gives the same answer. Every time.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>We solved four breaks before publishing and wrote down a fingerprint of each answer. Your device can solve them again now. If one number differs, the fingerprint won't match.</p>
+      <p class="why">That's also why a link to a break replays it exactly.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Deterministic by design.</b> The engine is Rust compiled to WebAssembly with its own random numbers and its own maths functions. It never reads a clock. The fingerprint is the first 48 bits of a SHA-256 over the raw sensor readings, the 90% set and the stops.</p>
+      <p>The same check runs in our tests on every change.</p>
+      <span class="src">public/atlas/js/code.js · receipts.js</span></div>
+  </div>
+  <div class="lab" id="lab-proof">
+    <div class="lh"><span class="t"><i></i>Live lab: check our answers</span><span class="sp"></span><button class="lbtn pri" id="p-run">Solve them on this device</button></div>
+    <div class="side wide"><div class="out" id="p-out" aria-live="polite"></div></div>
+  </div>
+</section>
+
+<section class="part" id="safe">
+  <span class="num">05 · Security</span>
+  <h2>Try to break the engine.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Bad files are a common way into software. So Atlas checks every number in its maps before using it, and turns the file away if something is off.</p>
+      <p>The engine sits in a sealed box. It can't open files, use the internet or see the page.</p>
+      <p class="why">No account, no cookies, no tracking. Nothing you do here leaves your device.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <ul>
+        <li><b>Memory-safe core.</b> <code>unsafe</code> is denied everywhere except the thin WebAssembly boundary. Every size, index and number is range-checked on the way in.</li>
+        <li><b>No imports.</b> The module can only return numbers. Memory is capped at 256 MB, and the page stops the engine if it hangs.</li>
+        <li><b>Sealed files.</b> The engine and maps are fetched with SHA-256 integrity hashes, so a changed byte is refused by the browser.</li>
+        <li><b>Strict policy.</b> No inline scripts or styles, no third-party code, connections to this site only, and Trusted Types on script URLs.</li>
+        <li><b>Links are input too.</b> A shared link must match one exact pattern and point to a real place, or it's ignored.</li>
+      </ul>
+      <span class="src">engine/src/bytes.rs · public/_headers · js/worker.js</span></div>
+  </div>
+  <div class="lab" id="lab-safe">
+    <div class="lh"><span class="t"><i></i>Live lab: damaged maps</span><span class="hint">Runs on a separate copy of the engine.</span><span class="sp"></span><button class="lbtn pri" id="s-run">Send 50 damaged files</button></div>
+    <div class="side wide"><div class="out" id="s-out" aria-live="polite"></div></div>
+  </div>
+</section>
+
+<section class="part" id="honest">
+  <span class="num">06 · What's real</span>
+  <h2>What's real and what isn't.</h2>
+  <div class="honest">
+    <div><h3>Real</h3><ul>
+      <li>Atlanta's streets and buildings, from open map data</li>
+      <li>The water and traffic maths, run live on your device</li>
+      <li>The search. It gets the sensor readings and never the answer</li>
+      <li>The scores. 1,200 bursts: 90.5% within three guesses. 500 blocked roads: 91.2%</li>
+    </ul></div>
+    <div><h3>Made up, or still missing</h3><ul>
+      <li>The pipes, the traffic, the sensors and their readings</li>
+      <li>The hidden city follows the same physics Atlas uses, with different details. A real city would be harder</li>
+      <li>One break at a time, on main roads only for traffic</li>
+      <li>"Found" means a crew stops within 1,000 feet</li>
+      <li>On roads, "90% sure" was right 88.8% of the time, so it is slightly too confident</li>
+    </ul></div>
+  </div>
+  <p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>, <a href="https://overturemaps.org" rel="noopener">Overture Maps Foundation</a>.</p>
+</section>
+
+<div class="end">
+  <a class="pillb" href="/atlas/">Open Atlas</a>
+  <a class="pillb ghost" href="/sentinel/how-its-built/">How Sentinel is built</a>
+  <a class="pillb ghost" href="/">Back to Fulcrum</a>
+</div>
+</div>
+</main>
+<script src="/js/build.js" defer></script>
+<script type="module" src="lab.js"></script>
+</body>
+</html>

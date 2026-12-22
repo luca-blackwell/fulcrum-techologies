@@ -1,41 +1,61 @@
-// Runs the engine off the main thread. Only this file knows where the burst is;
-// the search inside engine.wasm is handed sensor readings and nothing else.
-let e;
-const floats = (ptr, n) => new Float32Array(e.memory.buffer, ptr, n).slice();
-const ints = (ptr, n) => new Uint32Array(e.memory.buffer, ptr, n).slice();
+// Runs the engine off the main thread.
+import { Core } from './core.js';
+import { damage } from './damage.js';
+import { SEALS } from './seals.js';
 
-async function boot() {
-  const [code, pipes] = await Promise.all(['../engine.wasm', '../data/pipes.bin'].map(async (f) => {
-    const r = await fetch(new URL(f, import.meta.url));
-    if (!r.ok) throw new Error(`${f}: ${r.status}`);
-    return r.arrayBuffer();
-  }));
-  e = (await WebAssembly.instantiate(code)).instance.exports;
-  const at = e.input(pipes.byteLength);
-  new Uint8Array(e.memory.buffer, at, pipes.byteLength).set(new Uint8Array(pipes));
-  const junctions = e.start();
-  const count = e.sensor_count();
-  const inlets = [];
-  for (let i = 0; i < junctions; i++) if (e.is_inlet(i)) inlets.push(i);
-  postMessage({ type: 'ready', sensors: floats(e.sensors(), count * 2), inlets });
+/** Fetch one of our own files. The browser refuses it if a single byte differs from the seal. */
+async function file(name) {
+  const r = await fetch(new URL(`../${name}`, import.meta.url), { integrity: SEALS[name] });
+  if (!r.ok) throw new Error(`${name}: ${r.status}`);
+  return r.arrayBuffer();
 }
 
-// How many sensors have reported at each beat of the story.
-const BEATS = [5, 10, 20, 30, 40, 60, 80];
-
-function investigate({ node, seed }) {
-  const t0 = performance.now();
-  e.burst(node, seed);
-  const t1 = performance.now();
-  const beats = BEATS.map((heard) => {
-    const n = e.think(heard);
-    return { heard, likely: ints(e.likely(), n) };
-  });
-  const thinkMs = (performance.now() - t1) / BEATS.length;
-  const stops = ints(e.stops(), 3);
-  const surprise = floats(e.surprise(), e.sensor_count());
-  postMessage({ type: 'case', node, seed, beats, stops, surprise, thinkMs, cityMs: t1 - t0 });
+let core, counts;
+async function open() {
+  const [code, pipes, roads, blocks] = await Promise.all(['engine.wasm', 'data/pipes.bin', 'data/roads.bin', 'data/blocks.bin'].map(file));
+  core = await Core.load(code);
+  counts = [core.openPipes(pipes), core.openRoads(roads, blocks)];
+  if (!counts[0] || !counts[1]) throw new Error('map refused');
+  return { maps: counts.map((n, kind) => core.map(kind, n)), roads };
 }
 
-const ready = boot().catch((err) => { postMessage({ type: 'error', message: String(err) }); throw err; });
-onmessage = ({ data }) => ready.then(() => investigate(data), () => {});
+let target;
+/**
+ * Damage a map file at random and hand it to a separate copy of the engine.
+ * 'refused', 'safe' (accepted, and a burst still runs to the end) or 'stopped'
+ * (the engine halted itself; the page and the real copy are untouched).
+ */
+async function attack({ seed }) {
+  target ??= await Promise.all([file('engine.wasm').then((c) => WebAssembly.compile(c)), file('data/pipes.bin')]);
+  const [code, good] = target;
+  const { how, bytes } = damage(new Uint8Array(good), seed);
+  try {
+    const trial = new Core((await WebAssembly.instantiate(code, {})).exports);
+    if (!trial.openPipes(bytes)) return { how, result: 'refused' };
+    trial.solve({ kind: 0, place: seed % 1000, seed }, [80]);
+    return { how, result: 'safe' };
+  } catch (err) {
+    if (err instanceof WebAssembly.RuntimeError) return { how, result: 'stopped' };
+    throw err;
+  }
+}
+
+const DO = {
+  open,
+  solve: ({ kind, place, seed }) => {
+    const c = core.solve({ kind, place, seed });
+    if (!c) throw new Error('break refused');
+    return c;
+  },
+  attack,
+};
+
+onmessage = async ({ data }) => {
+  const { id, job, args } = data;
+  try {
+    if (!Object.hasOwn(DO, job)) throw new Error('unknown job');
+    postMessage({ id, ok: await DO[job](args) });
+  } catch (err) {
+    postMessage({ id, error: String(err.message || err) });
+  }
+};

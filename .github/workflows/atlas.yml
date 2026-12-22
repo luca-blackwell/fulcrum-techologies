@@ -1,0 +1,35 @@
+name: Atlas
+on:
+  push:
+    branches: [main]
+    paths: ['engine/**', 'public/atlas/**', 'tools/atlas/**', '.github/workflows/atlas.yml']
+  pull_request:
+    paths: ['engine/**', 'public/atlas/**', 'tools/atlas/**', '.github/workflows/atlas.yml']
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: rustup show # installs the version in rust-toolchain.toml
+      - run: cargo clippy --release --all-targets -- -D warnings
+      - run: cargo test --release
+      - name: The engine on the site is the one in this folder
+        run: |
+          cargo build --release --lib --target wasm32-unknown-unknown
+          cmp target/wasm32-unknown-unknown/release/atlas_engine.wasm ../public/atlas/engine.wasm
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test tools/atlas/test/*.test.mjs

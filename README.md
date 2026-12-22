@@ -24,17 +24,25 @@ Copy one `<article class="project">` block inside `#work`, swap the mock for a s
 
 ## Atlas demo
 
-`public/atlas/` is the third demo: a visitor bursts a pipe anywhere in central Atlanta and Atlas finds it from 80 simulated sensors. It is unlisted (`noindex`, no links to it) until launch. Streets and buildings are real; the pipes, demand and sensors are invented.
+`public/atlas/` is the third demo: a visitor bursts a pipe or blocks a road in central Atlanta and Atlas finds it from 80 simulated sensors. "Can you beat it?" gives the visitor the same clues. It is unlisted (`noindex`, no links to it) until launch. Streets and buildings are real; the pipes, traffic, demand and sensors are invented.
 
-- `engine/` is the search, in Rust with no dependencies, compiled to `public/atlas/engine.wasm`. `World` is the city with the hidden burst; `Detective` only receives readings. Rebuild after a change:
-  `cd engine && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/atlas_engine.wasm ../public/atlas/engine.wasm`
-- `cargo run --release --example measure -- ../public/atlas/data/pipes.bin 900000 1200` hides 1,200 bursts and counts how often Atlas is right. Tune `TRUST` on other seeds (1 to 600 were used), never on these. The "9 times out of 10" line in `main.js` comes from this run.
-- `js/worker.js` runs the engine on a background thread, `js/city.js` draws, `js/main.js` tells the story.
-- `tools/atlas/` rebuilds the map files: `fetch.py`, then `build_city.py` and `build_pipes.py`.
+Engine (`engine/`, Rust, no dependencies, compiled to `public/atlas/engine.wasm`):
+
+- `search.rs` is the search. It only receives sensor readings. `pipes.rs` + `water.rs` and `blocks.rs` + `roads.rs` are the two cities it searches. `wasm.rs` is what the page calls. `bytes.rs` checks every map file.
+- After a change, rebuild and reseal, or the browser and the tests will refuse the file:
+  `cd engine && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/atlas_engine.wasm ../public/atlas/engine.wasm && node ../tools/atlas/seal.mjs`
+- If answers change on purpose, update the fingerprints in `public/atlas/js/receipts.js`.
+- `cargo run --release --example measure -- pipe ../public/atlas/data 900000 1200` (or `road … 900000 500`) hides breaks and counts how often Atlas is right. The scores on the site come from these two runs. Tune `TRUST` on other seeds, never on these.
+- `cargo run --release --example study -- <roads.bin> <blocks.bin>` redoes the ahead-of-time study of every blocked road (about 6 minutes). Needed after changing `roads.bin`.
+
+Page (`public/atlas/js/`): `main.js` starts everything, `story.js` tells the story, `say.js` puts words on screen, `city.js` draws, `engine.js` talks to `worker.js`, which runs the engine through `core.js`. `code.js` reads and writes links: `/atlas/#pipe-1204-2026` replays that break, `/atlas/#beat-road-120-7` asks the visitor to find it.
+
+- Tests: `cd engine && cargo test --release`, and `node --test tools/atlas/test/*.test.mjs`. Both run on GitHub for every change to Atlas.
+- `tools/atlas/` rebuilds the map files: `fetch.py`, then `build_city.py`, `build_pipes.py` and `build_roads.py`, then `seal.mjs`.
 - `?q=1..3` forces a graphics tier. `?debug` exposes `window.__atlas` and stops the clock so tests can step it.
 
 `public/atlas/data/` is derived from [Overture Maps](https://overturemaps.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) and is available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ## How it's built pages
 
-`public/demo/how-its-built/` and `public/sentinel/how-its-built/` explain each demo in plain words and engineering detail. Both share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.
+`public/demo/how-its-built/`, `public/sentinel/how-its-built/` and `public/atlas/how-its-built/` explain each demo in plain words and engineering detail. They share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.

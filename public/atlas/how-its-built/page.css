@@ -1,0 +1,6 @@
+.lab .side.wide{border-left:0}
+.out p+p{margin-top:8px}
+.k-true{background:#ff6b6b}.k-guess{background:#fff}.k-sensor{background:#3d4a6b}
+.credit{margin-top:18px;font-size:13px;color:var(--mute)}
+.credit a{text-decoration:underline;text-underline-offset:3px}
+@media (max-width:700px){.lab .stage{min-height:320px}#p-out .row{flex-direction:column;gap:2px}#p-out .row span:last-child{text-align:left}}
