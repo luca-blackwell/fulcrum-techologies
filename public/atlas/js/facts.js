@@ -1,13 +1,12 @@
 // Turns the engine's answers into things people can read: streets, neighborhoods,
 // the trip home, money. Used by the story, the report and the tests.
+import { CITIES, HOME } from './cities.js';
 import { HOURS, SEATS } from './core.js';
 
 // Where each number comes from is on the "How it's built" page.
 const DOLLARS = 21.8 * 1.52; // an hour of one car's time: per person (US DOT) times people per car
 const KG_PER_KM = 0.4 / 1.60934; // EPA: 400 grams a mile
-const PER_TRAIN = 576; // six cars at MARTA's own limit
-const TRAINS_AN_HOUR = 24; // one every 5 minutes in each direction, as on 2026 World Cup days
-const MPH = 2.23694;
+export const MPH = 2.23694;
 
 export const FIXES = [
   ['later', 'Start an hour later', 'starting an hour later'],
@@ -35,12 +34,13 @@ export const nearest = (p, list) => list.reduce((b, q, i) => (far(p, q) < far(p,
 /** The roads in roads.bin, in order: how big, their shape in metres, and how long. */
 export function readRoads(buffer) {
   const v = new DataView(buffer), m = v.getUint32(4, true);
-  let o = 8 + 12 * v.getUint32(0, true);
+  let o = 12 + 8 * v.getUint32(0, true);
   return Array.from({ length: m }, () => {
     const cls = v.getUint8(o + 4), k = v.getUint8(o + 6), line = [];
+    const free = v.getFloat32(o + 12, true) / (v.getUint16(o + 10, true) / 3.6) + 4; // seconds when empty
     o += 16;
     for (let i = 0; i < k; i++, o += 4) line.push([v.getInt16(o, true) / 2, v.getInt16(o + 2, true) / 2]);
-    return { cls, line, metres: line.slice(1).reduce((s, p, i) => s + far(p, line[i]), 0) };
+    return { cls, line, free, metres: line.slice(1).reduce((s, p, i) => s + far(p, line[i]), 0) };
   });
 }
 
@@ -94,11 +94,11 @@ export function payers(evening, zones, names) {
 /** How the fans get home, in minutes, and what they burn inside the map. */
 export function trip(evening, plan, choice) {
   const after = evening.slice(rush(choice) + 3), sum = (k) => after.reduce((s, h) => s + h[k], 0);
-  const riders = (choice.seats ?? SEATS) * plan.train;
+  const riders = (choice.seats ?? SEATS) * plan.train, { train, trains } = CITIES[choice.city ?? HOME];
   return {
     drive: sum('driving') / plan.cars * 60,
     empty: sum('drivingEmpty') / plan.cars * 60,
-    queue: riders / (PER_TRAIN * TRAINS_AN_HOUR * (choice.moreTrains ? 1.5 : 1)) * 60,
+    queue: riders / (train * trains * (choice.moreTrains ? 1.5 : 1)) * 60,
     tons: evening.reduce((s, h) => s + h.km, 0) * KG_PER_KM / 1000,
   };
 }
@@ -111,6 +111,21 @@ export function plans(choice) {
 }
 
 export const withFixes = (choice, keys) => ({ ...choice, ...Object.fromEntries(keys.map((k) => [k, true])) });
+
+/** How much slower the main roads near some points are than when empty, on an ordinary Friday. Points are where the live traffic is measured. */
+export function slowness(hour, roads, at) {
+  let now = 0, free = 0;
+  for (const i of new Set(at.map((p) => roadAt(roads, p)).filter((i) => i >= 0))) { now += roads[i].metres / hour.speedWithout[i]; free += roads[i].free; }
+  return now / free;
+}
+
+/** How close Atlas comes on counted roads it was never shown. Rows are [road, cars counted, cars in Atlas]. */
+export function fit(rows) {
+  const mean = rows.reduce((s, r) => s + r[1], 0) / rows.length;
+  const off = rows.reduce((s, r) => s + (r[1] - r[2]) ** 2, 0), vary = rows.reduce((s, r) => s + (r[1] - mean) ** 2, 0);
+  const miss = rows.map((r) => Math.abs(r[1] - r[2]) / r[1]).sort((a, b) => a - b);
+  return { roads: rows.length, explained: 1 - off / vary, miss: miss[miss.length >> 1] };
+}
 
 /** What happens if our own guesses are wrong. The first range is the one the federal guide asks for. */
 export const GUESSES = [

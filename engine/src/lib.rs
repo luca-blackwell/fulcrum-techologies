@@ -10,6 +10,7 @@ pub mod geo;
 pub mod places;
 pub mod rng;
 pub mod roads;
+pub mod street;
 // Exporting a function by name counts as unsafe; nothing in it dereferences a pointer.
 #[allow(unsafe_code)]
 pub mod wasm;

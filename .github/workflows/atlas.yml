@@ -2,9 +2,9 @@ name: Atlas
 on:
   push:
     branches: [main]
-    paths: ['engine/**', 'public/atlas/**', 'tools/atlas/**', '.github/workflows/atlas.yml']
+    paths: ['engine/**', 'public/atlas/**', 'tools/atlas/**', 'src/atlas.js', '.github/workflows/atlas.yml']
   pull_request:
-    paths: ['engine/**', 'public/atlas/**', 'tools/atlas/**', '.github/workflows/atlas.yml']
+    paths: ['engine/**', 'public/atlas/**', 'tools/atlas/**', 'src/atlas.js', '.github/workflows/atlas.yml']
 permissions:
   contents: read
 jobs:

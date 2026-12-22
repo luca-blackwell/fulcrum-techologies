@@ -2,7 +2,7 @@
 //! (user equilibrium), found with the bi-conjugate Frank–Wolfe method.
 
 use crate::bytes::{Reader, FAR};
-use crate::geo::{apart, scatter, Point};
+use crate::geo::{apart, Point};
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
@@ -12,6 +12,10 @@ pub struct Road {
     pub line: Vec<Point>,
     /// One-way lanes that belong to it, as positions in `Roads::lanes`.
     pub lanes: Vec<u32>,
+    /// Traffic lanes each way.
+    pub wide: usize,
+    /// Only links two other roads.
+    pub ramp: bool,
 }
 
 pub struct Lane {
@@ -37,17 +41,15 @@ pub struct Roads {
     pub lanes: Vec<Lane>,
     /// lanes[first[v]..first[v + 1]] leave corner v.
     first: Vec<u32>,
+    /// How much longer a road takes when it is exactly full. The textbook 0.15 is for
+    /// open highways; streets with traffic lights lose far more. Set so that the evening
+    /// rush is as slow as it was measured in this city.
+    pub slow: f64,
     /// Everyday traffic in the busiest hour.
     pub everyday: Vec<Trips>,
 }
 
-const ZONES: usize = 80;
-/// Set so that the evening rush takes about twice as long as an empty road, which is
-/// what TomTom measured in Atlanta (95.8% longer).
-const TOTAL: f64 = 96_000.0;
-/// How much longer a road takes when it is exactly full. The textbook 0.15 is for
-/// open highways; streets with traffic lights lose far more.
-const SLOW: f64 = 0.6;
+const MOST_ZONES: usize = 200;
 /// Beyond this many times its capacity, a road slows in a straight line instead of
 /// with the fourth power, which was never meant for jams that bad.
 const JAM: f64 = 1.5;
@@ -73,33 +75,31 @@ pub const DRY: Day = Day { dry: 1.0, closed: Vec::new() };
 const SHUT: f64 = 1e5;
 
 /// Seconds to drive a lane carrying `x` vehicles an hour, and how fast that grows.
-fn drive(l: &Lane, x: f64, dry: f64) -> (f64, f64) {
+fn drive(l: &Lane, slow: f64, x: f64, dry: f64) -> (f64, f64) {
     let cap = l.cap * dry;
     let r = x / cap;
     let c = r.min(JAM);
-    let slope = 4.0 * SLOW * c * c * c;
-    (l.free * (1.0 + SLOW * (c * c) * (c * c) + slope * (r - c)), l.free * slope / cap)
+    let slope = 4.0 * slow * c * c * c;
+    (l.free * (1.0 + slow * (c * c) * (c * c) + slope * (r - c)), l.free * slope / cap)
 }
 
 impl Roads {
-    /// roads.bin: u32 corners, u32 roads; per corner f32 x, y, share of trips; per
-    /// road u16 a, u16 b, u8 class, i8 one-way, u8 points, u8 0, u16 capacity,
-    /// u16 km/h, f32 length, then i16 x,y per point in half metres.
+    /// roads.bin: u32 corners, u32 roads, u32 zones; per corner f32 x, y; per road
+    /// u16 a, u16 b, u8 class, i8 one-way, u8 points, u8 traffic lanes each way (plus 128
+    /// for a ramp), u16 cars an hour each way before it clogs, u16 km/h, f32 length, then
+    /// i16 x,y per point in half metres; per zone u16 corner; f32 `slow`; then f32 cars in the busiest
+    /// hour from each zone to each other.
     pub fn parse(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader(bytes);
-        let (n, m) = (r.count(20_000)?, r.count(40_000)?);
-        let (mut xy, mut pull) = (Vec::new(), Vec::new());
-        for _ in 0..n {
-            xy.push([r.f32(-FAR, FAR)?, r.f32(-FAR, FAR)?]);
-            pull.push(f64::from(r.f32(0.0, 1.0)?));
-        }
+        let (n, m, z) = (r.count(20_000)?, r.count(40_000)?, r.count(MOST_ZONES)?);
+        let xy = (0..n).map(|_| Some([r.f32(-FAR, FAR)?, r.f32(-FAR, FAR)?])).collect::<Option<Vec<Point>>>()?;
         let (mut roads, mut lanes) = (Vec::new(), Vec::new());
         for road in 0..m as u32 {
             let (a, b) = (r.index(n)?, r.index(n)?);
-            let (class, one, points, _) = (r.u8()?, r.u8()? as i8, r.u8()?, r.u8()?);
+            let (class, one, points, wide) = (r.u8()?, r.u8()? as i8, r.u8()?, r.u8()?);
             let (cap, speed) = (f64::from(r.u16()?), f64::from(r.u16()?));
             let len = f64::from(r.f32(0.0, FAR)?);
-            if points < 2 || cap < 1.0 || speed < 1.0 {
+            if points < 2 || cap < 1.0 || speed < 1.0 || !(1..=9).contains(&(wide & 127)) {
                 return None;
             }
             let mut line = Vec::new();
@@ -113,7 +113,14 @@ impl Roads {
             if one <= 0 {
                 lanes.push(Lane { a: b, b: a, free, cap, road });
             }
-            roads.push(Road { class, line, lanes: Vec::new() });
+            roads.push(Road { class, line, lanes: Vec::new(), wide: usize::from(wide & 127), ramp: wide > 127 });
+        }
+        let zones = (0..z).map(|_| r.index(n)).collect::<Option<Vec<_>>>()?;
+        let slow = f64::from(r.f32(0.05, 5.0)?);
+        let mut everyday = Vec::new();
+        for (i, &from) in zones.iter().enumerate() {
+            let to = zones.iter().map(|&v| Some((v, f64::from(r.f32(0.0, 1e5)?)))).collect::<Option<Vec<_>>>()?;
+            everyday.push(Trips { from, to: to.into_iter().enumerate().filter(|&(j, _)| j != i).map(|(_, t)| t).collect() });
         }
         r.done()?;
         lanes.sort_by_key(|l| l.a);
@@ -125,8 +132,7 @@ impl Roads {
         for v in 0..n {
             first[v + 1] += first[v];
         }
-        let mut net = Roads { xy, roads, lanes, first, everyday: Vec::new() };
-        net.everyday = net.trips(&pull);
+        let net = Roads { xy, roads, lanes, first, slow, everyday };
         // Every corner must be reachable from every zone.
         let free: Vec<f64> = net.lanes.iter().map(|l| l.free).collect();
         let mut tree = Tree::new(n);
@@ -134,25 +140,6 @@ impl Roads {
             tree.grow(&net, &[t.from], &free);
             tree.dist.iter().all(|d| d.is_finite())
         }).then_some(net)
-    }
-
-    /// Trips between zones: more between bigger places, fewer between distant ones.
-    fn trips(&self, pull: &[f64]) -> Vec<Trips> {
-        let mut order: Vec<u32> = (0..self.xy.len() as u32).collect();
-        order.sort_by(|&a, &b| pull[b as usize].total_cmp(&pull[a as usize]).then(a.cmp(&b)));
-        let zones = scatter(&self.xy, &order[..order.len() / 3 + 1], ZONES);
-        let at: Vec<Point> = zones.iter().map(|&z| self.xy[z as usize]).collect();
-        let mut weight = vec![0.0; zones.len()];
-        for (p, w) in self.xy.iter().zip(pull) {
-            weight[crate::geo::nearest(*p, &at).unwrap_or(0)] += w;
-        }
-        let share = |i: usize, j: usize| weight[i] * weight[j] * f64::from(-apart(at[i], at[j]) / 7000.0).exp();
-        let mut trips: Vec<Trips> = (0..zones.len())
-            .map(|i| Trips { from: zones[i], to: (0..zones.len()).filter(|&j| j != i).map(|j| (zones[j], share(i, j))).collect() })
-            .collect();
-        let sum: f64 = trips.iter().flat_map(|t| &t.to).map(|(_, n)| n).sum::<f64>().max(1e-12);
-        scale(&mut trips, TOTAL / sum);
-        trips
     }
 
     /// Trips ending minus trips starting at each corner.
@@ -169,7 +156,7 @@ impl Roads {
 
     /// Seconds to drive lane `i` when it carries `x`, and how fast that grows.
     fn drive(&self, i: usize, x: f64, day: &Day) -> (f64, f64) {
-        if day.closed.contains(&(i as u32)) { (SHUT, 0.0) } else { drive(&self.lanes[i], x, day.dry) }
+        if day.closed.contains(&(i as u32)) { (SHUT, 0.0) } else { drive(&self.lanes[i], self.slow, x, day.dry) }
     }
 
     /// Seconds to drive each lane when the city carries `x`.
@@ -319,6 +306,18 @@ impl PartialOrd for Next {
 }
 
 impl Tree {
+    /// Lanes on the route to `v`, last one first.
+    pub fn path<'a>(&'a self, net: &'a Roads, v: u32) -> impl Iterator<Item = usize> + 'a {
+        let mut at = v;
+        std::iter::from_fn(move || {
+            (self.dist[at as usize] > 0.0).then(|| {
+                let l = self.via[at as usize] as usize;
+                at = net.lanes[l].a;
+                l
+            })
+        })
+    }
+
     pub fn new(n: usize) -> Self {
         Tree { dist: vec![0.0; n], via: vec![0; n], order: Vec::new(), done: vec![false; n], heap: BinaryHeap::new() }
     }

@@ -16,15 +16,32 @@ export class Engine {
   #idle = [];
   #queue = [];
   #stopped = null;
+  #driver = null; // one more worker, for the single cars: it remembers where they are
 
-  async open() {
-    const all = Array.from({ length: this.#count }, () => new Worker(policy ? policy.createScriptURL(url) : url, { type: 'module' }));
-    const first = this.#give(all[0], { job: 'open' });
-    for (const w of all.slice(1)) this.#give(w, { job: 'open' }).catch(() => {}); // fewer helpers is fine
+  constructor(most = 4) { this.#count = Math.min(this.#count, most); }
+
+  #start() { return new Worker(policy ? policy.createScriptURL(url) : url, { type: 'module' }); }
+
+  async open(city) {
+    this.city = city;
+    const all = Array.from({ length: this.#count }, () => this.#start());
+    const first = this.#give(all[0], { job: 'open', args: { city } });
+    for (const w of all.slice(1)) this.#give(w, { job: 'open', args: { city } }).catch(() => {}); // fewer helpers is fine
     return first;
   }
 
-  #give(worker, { job, args }) {
+  /** Jobs for the driver run one after the other. */
+  #drives(job, args) {
+    if (!this.#driver) {
+      const worker = this.#start();
+      this.#driver = { worker, last: this.#give(worker, { job: 'open', args: { city: this.city } }, false) };
+    }
+    const d = this.#driver, mine = d.last.then(() => this.#give(d.worker, { job, args }, false));
+    d.last = mine.catch(() => {});
+    return mine;
+  }
+
+  #give(worker, { job, args }, shared = true) {
     return new Promise((ok, no) => {
       const end = (act, v) => { clearTimeout(timer); worker.onmessage = worker.onerror = null; act(v); };
       const lost = (why) => { worker.terminate(); this.#stopped = new Error(why); end(no, this.#stopped); for (const q of this.#queue.splice(0)) q.no(this.#stopped); };
@@ -32,7 +49,7 @@ export class Engine {
       worker.onerror = (e) => lost(e.message || 'engine stopped');
       worker.onmessage = ({ data }) => {
         if ('error' in data) end(no, new Error(data.error)); else end(ok, data.ok);
-        if (job !== 'open' || !('error' in data)) this.#next(worker);
+        if (shared && (job !== 'open' || !('error' in data))) this.#next(worker);
       };
       worker.postMessage({ id: 0, job, args });
     });
@@ -58,6 +75,8 @@ export class Engine {
   hour(choice, hour) { return this.#ask('hour', { choice, hour }); }
   ambulance(choice, hour) { return this.#ask('ambulance', { choice, hour }); }
   estimate(choice, night = 0) { return this.#ask('estimate', { choice, night }); }
+  street(choice, hour, game, smart) { return this.#drives('street', { choice, hour, game, smart }); }
+  drive(seconds) { return this.#drives('drive', { seconds }); }
   attack(seed) { return this.#ask('attack', { seed }); }
 
   /** Every hour of the evening, each as a promise so the story can start before the last is done. */

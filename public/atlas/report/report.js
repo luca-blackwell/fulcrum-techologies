@@ -1,8 +1,9 @@
 // The report for one game night. It is worked out here, on the reader's device, from the link alone.
+import { CITIES, HOME, cityOf } from '../js/cities.js';
 import { readCode, writeCode } from '../js/code.js';
 import { SEATS } from '../js/core.js';
 import { Engine } from '../js/engine.js';
-import { FIXES, GUESSES, clock, dollars, hours, minutes, nearest, num, pairs, payers, plans, readRoads, round, rush, slowest, streetOf, total, trip, withFixes } from '../js/facts.js';
+import { FIXES, GUESSES, clock, dollars, fit, hours, minutes, nearest, num, pairs, payers, plans, readRoads, round, rush, slowest, streetOf, total, trip, withFixes } from '../js/facts.js';
 import { SEALS } from '../js/seals.js';
 
 const $ = (id) => document.getElementById(id);
@@ -89,7 +90,7 @@ function download(name) {
 }
 
 function describe(choice, name) {
-  const list = [`${num(choice.seats ?? SEATS)} fans`, `kickoff at ${choice.later ? '8:30' : '7:30'}`];
+  const list = [`${num(choice.seats ?? SEATS)} fans`, `kickoff at ${choice.later ? '8:30' : '7:30'}`, ...(choice.rain ? ['rain'] : []), ...(choice.busy ? [`${Math.round(choice.busy * 100)}% of the usual traffic`] : [])];
   for (const [k, , words] of FIXES) if (k !== 'later' && choice[k]) list.push(words);
   if (choice.closed !== undefined) list.push(`${name || 'one street'} closed`);
   return upper(list.join(', '));
@@ -104,10 +105,11 @@ function earlier(code) {
 }
 
 async function main() {
-  const engine = new Engine();
-  const [open, names, transit] = await Promise.all([engine.open(), json('data/names.json'), json('data/transit.json')]);
+  const engine = new Engine(), city = cityOf(location.hash), { name: town } = CITIES[city], data = `data/${city}`;
+  $('map').ariaLabel = `Map of ${town}'s main roads. Roads with more traffic because of the game are red.`;
+  const [open, names, transit, check] = await Promise.all([engine.open(city), ...['names', 'transit', 'check'].map((f) => json(`${data}/${f}.json`))]);
   const roads = readRoads(open.roads), zones = pairs(open.zones), homes = names.hoods.map(([, x, y]) => [x, y]);
-  const asked = readCode(location.hash) || readCode(START);
+  const asked = readCode(location.hash) || (city === HOME ? readCode(START) : { at: [2000, -3000], city });
   const at = [...await engine.snap(asked.at)], choice = { ...asked, at };
   if (choice.closed !== undefined && !await engine.canClose(choice.closed)) delete choice.closed;
   const code = writeCode(choice), near = (p) => names.hoods[nearest(p, homes)][0];
@@ -116,7 +118,7 @@ async function main() {
   const [plan, evening] = await Promise.all([engine.plan(choice), Promise.all(engine.evening(choice))]);
   const lost = total(evening), h = rush(choice), way = trip(evening, plan, choice);
   $('where').textContent = `Atlas report · ${code}`;
-  $('title').textContent = `A stadium in ${near(at)} costs other drivers ${hours(lost)} a night.`;
+  $('title').textContent = `A stadium in ${town}'s ${near(at)} costs other drivers ${hours(lost)} a night.`;
   $('lead').textContent = `${describe(choice, choice.closed === undefined ? '' : streetOf(names, choice.closed))}.`;
   $('back').href = `../#${code}`;
   $('body').hidden = false;
@@ -173,10 +175,11 @@ async function main() {
       return { name, range, from: Math.min(lost, ...v), to: Math.max(lost, ...v) };
     }));
     got.sort((a, b) => (b.to - b.from) - (a.to - a.from));
-    $('surenote').textContent = `Some numbers behind this are our own guesses. This is how far the answer moves when each one is wrong. The first one matters most.`;
+    const { roads: n, explained, miss } = fit(check.held);
+    $('surenote').textContent = `The government counted ${num(check.used + n)} of these roads. We hid ${num(n)} of them from Atlas to check it. Its traffic explains ${Math.round(explained * 100)}% of the differences between them, and a typical road is ${Math.round(miss * 100)}% off. Some numbers behind this are our own guesses. This is how far the answer moves when each one is wrong. The first one matters most.`;
     table('sure', ['Our guess', 'If it is really', 'Hours lost'], got.map((g) => [g.name, g.range, `${num(round(g.from))} to ${num(round(g.to))}`]));
   })();
-  const old = earlier(code);
+  const old = earlier(code).filter((c) => cityOf(c) === city);
   const compare = (async () => {
     $('compare').hidden = !old.length;
     if (!old.length) return;

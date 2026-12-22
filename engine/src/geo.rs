@@ -18,6 +18,18 @@ pub fn from_line(p: Point, line: &[Point]) -> f32 {
         .fold(f32::MAX, f32::min)
 }
 
+/// Whether `p` is inside an outline.
+pub fn inside(p: Point, ring: &[Point]) -> bool {
+    let mut odd = false;
+    for (i, a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] {
+            odd = !odd;
+        }
+    }
+    odd
+}
+
 /// Position in `xy` of the point nearest to `p`.
 pub fn nearest(p: Point, xy: &[Point]) -> Option<usize> {
     (0..xy.len()).min_by(|&i, &j| apart(p, xy[i]).total_cmp(&apart(p, xy[j])))

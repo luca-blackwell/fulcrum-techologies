@@ -3,7 +3,7 @@ export const SIZE = [150, 120]; // half the stadium, metres; must match engine/s
 export const SEATS = 40000;
 export const HOURS = 9; // from 4 PM
 /** What can be switched on, in the order engine/src/wasm.rs numbers them. */
-export const CHANGES = ['moreTrains', 'linger', 'signs', 'fullCars', 'later'];
+export const CHANGES = ['moreTrains', 'linger', 'signs', 'fullCars', 'later', 'rain'];
 const key = (choice) => JSON.stringify(choice, Object.keys(choice).sort());
 
 export class Core {
@@ -33,16 +33,21 @@ export class Core {
 
   snap([x, y]) { return this.#read(this.e.snap(x, y)); }
   spots() { return this.#read(this.e.spots()); }
-  places() { return this.#read(this.e.places()); }
+  /** Stations, car parks and hospitals, each a list of x,y. */
+  places() {
+    const v = this.#read(this.e.places());
+    let o = 3;
+    return v && [v[0], v[1], v[2]].map((n) => v.slice(o, o += 2 * n));
+  }
 
   /** Whether the city holds together without this road. */
   canClose(road) { return this.e.can_close(road) === 1; }
 
   /** How fans get to a stadium at `at`. */
   plan(choice) {
-    const { at, seats = SEATS, closed = -1, perCar = 1, train = 1, spaces = 1 } = choice;
+    const { at, seats = SEATS, closed = -1, busy = 1, perCar = 1, train = 1, spaces = 1 } = choice;
     const changes = CHANGES.reduce((s, k, i) => s + (choice[k] ? 1 << i : 0), 0);
-    const v = this.#read(this.e.build(at[0], at[1], seats, changes, closed, perCar, train, spaces));
+    const v = this.#read(this.e.build(at[0], at[1], seats, changes, closed, busy, perCar, train, spaces));
     this.#built = v ? key(choice) : '';
     return v && { station: v[0], stationWalk: v[1], train: v[2], cars: v[3], parkWalk: v[4], parked: v.slice(5) };
   }
@@ -66,6 +71,21 @@ export class Core {
   ambulance(choice, h) {
     const v = this.hour(choice, h) && this.#read(this.e.ambulance());
     return v && { without: v.slice(0, v.length / 2), with: v.slice(v.length / 2) };
+  }
+
+  /**
+   * Drive single cars around the stadium in that hour, on a game night or an ordinary one, with
+   * lights that react or fixed ones. Answers how it went over ten minutes; `drive` goes on from there.
+   */
+  street(choice, h, game, smart) {
+    const v = this.hour(choice, h) && this.#read(this.e.street(game ? 1 : 0, smart ? 1 : 0));
+    return v && { speed: v[0], cars: v[1], lost: v[2] };
+  }
+
+  /** x, y, heading and speed of every car after some more seconds, and x, y, colour of every light. */
+  drive(seconds) {
+    const cars = this.#read(this.e.drive(seconds));
+    return cars && { cars, lights: this.#read(this.e.lights()) || new Float32Array() };
   }
 
   /** Quick estimate of the hours lost in the whole evening. */

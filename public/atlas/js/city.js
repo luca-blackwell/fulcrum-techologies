@@ -1,10 +1,10 @@
 // Draws the city and moves the camera. Nothing here affects the numbers.
 import * as THREE from '/sentinel/js/vendor/three.module.min.js';
-import { Heat, Marks, Rails, Shift, Stadium, Streams } from './layers.js';
+import { Cars, Heat, Marks, Rails, Shift, Stadium, Streams } from './layers.js';
 
 const U = 0.25; // metres per stored unit
 const NIGHT = new THREE.Color(0x070a12);
-const uniforms = { uTime: { value: 0 }, uDim: { value: 0 }, uFog: { value: NIGHT }, uFar: { value: 9000 }, uPx: { value: 1 }, uFlat: { value: 0 } };
+const uniforms = { uTime: { value: 0 }, uDim: { value: 0 }, uFog: { value: NIGHT }, uFar: { value: 9000 }, uPx: { value: 1 }, uFlat: { value: 0 }, uRun: { value: 1 } };
 
 const FOG = `uniform vec3 uFog; uniform float uFar;
 vec3 fogged(vec3 c, float d){ return mix(c, uFog, smoothstep(.28, 1., d / uFar)); }`;
@@ -52,8 +52,8 @@ export class City {
     this.cam = new THREE.PerspectiveCamera(38, 1, 20, 45000);
     this.cam.up.set(0, 0, 1);
     this.frames = [];
-    const next = this.buildings(data, [9000, 16000, 1e9][this.tier - 1]);
-    this.roads(data, next);
+    const streets = this.buildings(data, [9000, 16000, 1e9][this.tier - 1]);
+    this.water(data, this.roads(data, streets));
     this.ground();
     const add = (Layer, ...args) => {
       const l = new Layer(uniforms, ...args);
@@ -66,6 +66,7 @@ export class City {
     this.rails = add(Rails, transit);
     this.streams = add(Streams);
     this.marks = add(Marks);
+    this.cars = add(Cars);
     this.stadium = add(Stadium);
     this.ghost = add(Stadium, true);
     this.resize();
@@ -173,18 +174,43 @@ export class City {
       uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: `attribute vec3 aD; varying vec3 vD3; varying float vD, vE; ${EDGE}
         void main(){ vE = edge(position.xy); vD3 = aD; vec4 p = modelViewMatrix * vec4(position, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }`,
-      fragmentShader: `uniform float uTime, uDim, uFar; varying vec3 vD3; varying float vD, vE;
+      fragmentShader: `uniform float uTime, uDim, uFar, uRun; varying vec3 vD3; varying float vD, vE;
         void main(){
           float side = sign(vD3.y), e = 1. - abs(vD3.y);
           vec3 c = vec3(1., .66, .34) * vD3.z * (.10 + .34 * e * e);
           float run = fract((vD3.x * -side + uTime * (9. + 10. * vD3.z)) / mix(210., 80., vD3.z));
           float car = smoothstep(.0, .02, run) * smoothstep(.09, .02, run) * smoothstep(.0, .3, e) * smoothstep(.95, .5, e);
-          c += (side > 0. ? vec3(1., .9, .72) : vec3(1., .2, .13)) * car * step(.4, vD3.z) * 1.15;
+          c += (side > 0. ? vec3(1., .9, .72) : vec3(1., .2, .13)) * car * step(.4, vD3.z) * 1.15 * uRun;
           c = mix(c, vec3(.25, .42, 1.) * dot(c, vec3(.4)), uDim * .85) * (1. - .55 * uDim);
           gl_FragColor = vec4(c * (1. - smoothstep(.2, .9, vD / uFar)) * vE, 1.);
         }`,
     });
     const mesh = new THREE.Mesh(g, m);
+    mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    return o;
+  }
+
+  /** Lakes and rivers. */
+  water(v, o) {
+    const pos = [], idx = [], count = v.getUint32(o, true);
+    o += 4;
+    for (let w = 0; w < count; w++) {
+      const n = v.getUint16(o, true), ring = [], at = pos.length / 3;
+      o += 2;
+      for (let i = 0; i < n; i++, o += 4) ring.push(new THREE.Vector2(v.getInt16(o, true), v.getInt16(o + 2, true)));
+      for (const p of ring) pos.push(p.x, p.y, -0.5);
+      for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) idx.push(at + t[0], at + t[1], at + t[2]);
+    }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms, side: THREE.DoubleSide,
+      vertexShader: 'varying float vD; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }',
+      fragmentShader: `varying float vD; uniform float uDim; ${FOG} void main(){ gl_FragColor = vec4(fogged(vec3(.006, .017, .038) * (1. - .4 * uDim), vD), 1.);
+        #include <colorspace_fragment>
+      }`,
+    }));
     mesh.frustumCulled = false;
     this.scene.add(mesh);
   }
@@ -207,10 +233,11 @@ export class City {
     this.view.pitch = Math.min(1.35, Math.max(0.3, this.view.pitch + pitch));
   }
 
-  zoom(by) { this.view.dist = Math.min(6500, Math.max(700, this.view.dist * by)); }
+  zoom(by) { this.view.dist = Math.min(6500, Math.max(300, this.view.dist * by)); }
 
   now = 0;
   dimTo = 0;
+  runTo = 1; // the glints that stand for traffic, off when single cars are shown
   view = { x: 2150, y: -3500, dist: 3700, pitch: 0.46, az: -0.3 };
   flight = null;
 
@@ -239,6 +266,7 @@ export class City {
     } else if (this.drift) this.view.az += dt * 0.000018;
     uniforms.uTime.value = this.now / 1000;
     uniforms.uDim.value += (this.dimTo - uniforms.uDim.value) * Math.min(1, dt / 420);
+    uniforms.uRun.value += (this.runTo - uniforms.uRun.value) * Math.min(1, dt / 420);
     for (const l of this.layers) l.tick(dt, this.now);
     uniforms.uFlat.value = this.stadium.up;
     this.place();

@@ -271,3 +271,73 @@ export class Heat {
     this.object.visible = this.u.uOn.value > 0.01;
   }
 }
+
+/** Single cars and the lights they stop at. New positions arrive a second of traffic at a time and the cars glide between them. */
+export class Cars {
+  #to = 0;
+  #from = 0;
+  #ms = 1;
+  constructor(uniforms) {
+    const MOST = 4000, box = new THREE.BoxGeometry(1, 1, 1), g = new THREE.InstancedBufferGeometry();
+    g.index = box.index;
+    g.setAttribute('position', box.attributes.position);
+    this.was = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+    this.is = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+    g.setAttribute('aWas', this.was);
+    g.setAttribute('aIs', this.is);
+    g.instanceCount = 0;
+    this.u = { uOn: { value: 0 }, uMix: { value: 1 } };
+    const cars = mesh(THREE.Mesh, g, new THREE.ShaderMaterial({
+      uniforms: this.u,
+      vertexShader: `attribute vec4 aWas, aIs; uniform float uMix, uOn; varying vec3 vP; varying float vV;
+        void main(){
+          vec4 a = aWas.w < 0. || distance(aWas.xy, aIs.xy) > 60. ? aIs : aWas; // a car that just came in
+          float turn = mod(aIs.z - a.z + 9.42478, 6.28319) - 3.14159, h = a.z + turn * uMix;
+          vec2 at = mix(a.xy, aIs.xy, uMix), f = vec2(cos(h), sin(h));
+          vP = position; vV = mix(a.w, aIs.w, uMix);
+          vec3 p = position * vec3(5.4, 2.5, 1.7) * (aIs.w < 0. ? 0. : uOn); // a little bigger than life
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(at + f * (p.x - 2.3) + vec2(-f.y, f.x) * p.y, p.z + 2.6, 1.); }`,
+      fragmentShader: `varying vec3 vP; varying float vV; void main(){
+        float front = smoothstep(.1, .42, vP.x), back = smoothstep(-.18, -.44, vP.x), stop = 1. - smoothstep(.5, 4., vV);
+        vec3 c = vec3(.16, .18, .24) + vec3(1., .93, .78) * front + mix(vec3(.5, .05, .04), vec3(1.5, .1, .07), stop) * back;
+        gl_FragColor = vec4(c, 1.); }`,
+    }));
+    this.lights = points(uniforms, this.u, `attribute float aC; uniform float uPx; varying float vC; void main(){ vC = aC;
+      vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = clamp(9000. / -p.z, 6., 22.) * uPx; }`,
+    `uniform float uOn; varying float vC; void main(){ float d = length(gl_PointCoord - .5) * 2.;
+      vec3 c = vC < .5 ? vec3(1., .10, .08) : vC < 1.5 ? vec3(1., .66, .1) : vec3(.12, 1., .45);
+      gl_FragColor = vec4(c * (exp(-d * d * 5.) + smoothstep(.45, .3, d)) * uOn, 1.); }`, { position: 3, aC: 1 }, 1500);
+    this.lights.material.depthTest = true; // hidden behind buildings
+    cars.visible = this.lights.visible = true;
+    this.g = g;
+    this.object = new THREE.Group();
+    this.object.add(cars, this.lights);
+    this.object.visible = false;
+  }
+
+  /** cars = x, y, heading, speed for each, and lights = x, y, colour. They take `ms` to get there. */
+  show(next, now = 0, ms = 1000) {
+    this.#to = next ? 1 : 0;
+    if (!next) return;
+    this.was.array.set(this.is.array);
+    this.is.array.set(next.cars);
+    this.is.array.fill(-1, next.cars.length);
+    this.was.needsUpdate = this.is.needsUpdate = true;
+    this.g.instanceCount = next.cars.length / 4;
+    const { position: p, aC: c } = this.lights.geometry.attributes, n = Math.min(1500, next.lights.length / 3);
+    for (let i = 0; i < n; i++) { p.setXYZ(i, next.lights[3 * i], next.lights[3 * i + 1], 6); c.setX(i, next.lights[3 * i + 2]); }
+    p.needsUpdate = c.needsUpdate = true;
+    this.lights.geometry.setDrawRange(0, n);
+    this.#from = now;
+    this.#ms = ms;
+  }
+
+  /** Forget where the cars were, before showing other ones. */
+  clear() { this.is.array.fill(-1); }
+
+  tick(dt, now) {
+    this.u.uOn.value = ease(this.u.uOn.value, this.#to, dt, 300);
+    this.u.uMix.value = Math.min(1, (now - this.#from) / this.#ms);
+    this.object.visible = this.u.uOn.value > 0.01;
+  }
+}

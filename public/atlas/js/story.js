@@ -1,11 +1,14 @@
 // The story: you put a stadium somewhere and watch one Friday night. One thing on screen at a time.
+import { CITIES, HOME } from './cities.js';
 import { readCode, writeCode } from './code.js';
+import { forecast, traffic } from './live.js';
 import { SEATS, SIZE } from './core.js';
-import { FIXES, clock, dollars, far, hours, miles, minutes, num, pairs, payers, plans, roadAt, round, rush, slowest, streetOf, total, trip, withFixes } from './facts.js';
+import { FIXES, MPH, clock, dollars, far, hours, miles, minutes, num, pairs, payers, plans, roadAt, round, rush, slowest, slowness, streetOf, total, trip, withFixes } from './facts.js';
 
 const START = { x: 2150, y: -3500, dist: 3700, pitch: 0.46, az: -0.3 };
 const NIGHTS = 12; // other versions of the same night
-const FINALISTS = 3; // places checked hour by hour after the quick search
+const FAST = 3; // single cars move this many times faster than life
+const FINALISTS = 5; // places checked hour by hour after the quick search
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch = matchMedia('(pointer: coarse)').matches;
 /** What to say in each hour of a game that starts at 7:30. A later one moves it all by an hour. */
@@ -30,16 +33,15 @@ export class Story {
   #last = null; // the result before this one
   game = {}; // crowd and kickoff, kept from place to place
 
-  constructor({ city, say, engine, map, roads, transit, names, wait }) {
-    Object.assign(this, { city, say, engine, roads, names, wait });
+  constructor({ where, city, say, engine, map, roads, transit, names, wait }) {
+    Object.assign(this, { where, city, say, engine, roads, names, wait });
+    this.home = where === HOME ? {} : { city: where };
+    this.game = this.home;
     this.stops = transit.stations;
     this.corners = pairs(map.corners);
     this.spots = pairs(map.spots);
     this.zones = pairs(map.zones);
-    const all = pairs(map.places);
-    this.stations = all.slice(0, this.stops.length);
-    this.parks = all.slice(this.stops.length, -3);
-    this.hospitals = all.slice(-3);
+    [this.stations, this.parks, this.hospitals] = map.places.map(pairs);
     this.homes = this.#homes();
   }
 
@@ -72,6 +74,8 @@ export class Story {
     c.streams.show(null);
     c.rails.show(false);
     c.ghost.show(null);
+    c.cars.show(null);
+    c.runTo = 1;
     c.dimTo = 0;
     c.drift = false;
     c.canvas.classList.remove('pick');
@@ -93,7 +97,7 @@ export class Story {
       this.#fly(START, 1500);
       this.say.tell(`${touch ? 'Tap' : 'Click'} a new place.`, 'The same game, the same night.');
     }
-    this.say.buttons([['Pick a place for me', () => this.play(this.#somewhere())]], [], first ? `or ${touch ? 'tap' : 'click'} anywhere on the map` : '');
+    this.say.buttons([['Pick a place for me', () => this.play(this.#somewhere())]], first ? Object.entries(CITIES).filter(([k]) => k !== this.where).map(([, c]) => [c.name, () => { location.hash = c.code; }]) : [], first ? `or ${touch ? 'tap' : 'click'} anywhere on the map` : '');
   }
 
   /** A place that is comfortably on screen. */
@@ -128,7 +132,7 @@ export class Story {
   async replay(hash) {
     const c = readCode(hash), at = c && await this.engine.snap(c.at);
     if (!at || (c.closed !== undefined && !await this.engine.canClose(c.closed))) return false;
-    this.game = { ...(c.seats && { seats: c.seats }), ...(c.later && { later: true }) };
+    this.game = { ...this.home, ...(c.seats && { seats: c.seats }), ...(c.later && { later: true }) };
     this.play([...at], c);
     return true;
   }
@@ -254,6 +258,7 @@ export class Story {
     } else if (on === 'result') {
       this.say.buttons([best, move], [
         [costs[0][1], go(this.#pays)],
+        ['Down on the street', go(this.#down)],
         ['What would help?', go(this.#fix)],
         ['Change the game', go(this.#change)],
         ['Full report', () => { location.href = `report/#${writeCode(r.choice)}`; }],
@@ -314,6 +319,62 @@ export class Story {
     this.say.labels(rides ? [[station, `${name} station`]] : []);
     this.#rest(r, 'fans');
     await this.#frame(run, [...(rides ? [station] : []), r.at, [r.at[0] - 900, r.at[1] - 900], [r.at[0] + 900, r.at[1] + 900]]);
+  }
+
+  /** Single cars on the streets around the stadium, before or after the game. */
+  async #down(r, run, late = true, smart = false) {
+    this.#clear();
+    const h = rush(r.choice) + (late ? 4 : 0), city = this.city, ms = 1000 / FAST;
+    city.dimTo = 0.75;
+    city.runTo = 0;
+    city.cars.clear();
+    this.#fly({ x: r.at[0], y: r.at[1], dist: 900, pitch: 1.05, az: city.view.az }, 1800);
+    this.say.tell('Down on the street.', 'Working out where every car goes.');
+    const picks = [['When', ['Before the game', !late, () => this.#down(r, ++this.#run, false, smart)], ['After the game', late, () => this.#down(r, ++this.#run, true, smart)]],
+      ['Traffic lights', ['Usual lights', !smart, () => this.#down(r, ++this.#run, late, false)], ['Lights that react', smart, () => this.#down(r, ++this.#run, late, true)]]];
+    this.#rest(r, 'down', picks);
+    r.streets ??= new Map();
+    const ask = async (game, react) => {
+      const id = `${h}${game}${react}`;
+      if (!r.streets.has(id)) r.streets.set(id, await this.engine.street(r.choice, h, game, react));
+      return r.streets.get(id).speed * MPH;
+    };
+    const quiet = await ask(false, false), usual = await ask(true, false);
+    if (run !== this.#run) return;
+    // The last one asked for is the one that drives on, so ask for it again even if we know the answer.
+    r.streets.delete(`${h}true${smart}`);
+    const now = await ask(true, smart), [a, b, q] = [now, usual, quiet].map((v) => Math.round(v));
+    if (run !== this.#run) return;
+    if (smart) this.say.tell(`Lights that react: ${a} miles an hour.`, a > b ? `Green goes to the longer line. With the usual lights it was ${b}.` : `Green goes to the longer line. It doesn't help here: it was ${b} before.`);
+    else this.say.tell(a < q ? `Cars ${a < 12 ? 'crawl' : 'move'} at ${a} miles an hour.` : `Cars still move at ${a} miles an hour.`, `That is ${clock(h)}, around the stadium. On an ordinary Friday it is ${q}.`);
+    const first = await this.engine.drive(1);
+    if (run !== this.#run) return;
+    city.cars.show(first, city.now, ms);
+    r.jams ??= new Map(); // the same corner for both kinds of lights, to compare
+    if (!r.jams.has(h)) r.jams.set(h, this.#jam(first.cars, r));
+    const [x, y] = r.jams.get(h);
+    this.#fly({ x, y, dist: 470, pitch: 0.95 }, 1800);
+    while (run === this.#run) {
+      const [next] = await Promise.all([this.engine.drive(1), this.wait(ms)]);
+      if (run === this.#run) city.cars.show(next, city.now, ms);
+    }
+  }
+
+  /** Where most cars are standing, close to the stadium but not under it. */
+  #jam(cars, r) {
+    const count = new Map(), size = bulk(r.choice.seats) * SIZE[0];
+    let best = null;
+    for (let i = 0; i < cars.length; i += 4) {
+      const p = [cars[i], cars[i + 1]], d = far(p, r.at);
+      if (cars[i + 3] < 0 || d < size + 40 || d > 520) continue;
+      const k = p.map((v) => Math.floor(v / 90)).join(), c = count.get(k) || { n: 0, x: 0, y: 0 };
+      count.set(k, c);
+      c.n += cars[i + 3] < 2 ? 1 : 0.2;
+      c.x = p[0];
+      c.y = p[1];
+      if (!best || c.n > best.n) best = c;
+    }
+    return best ? [best.x, best.y] : r.at;
   }
 
   /** Once the buttons are up, fit these points in the space that is left. */
@@ -391,7 +452,7 @@ export class Story {
     if (this.on === 'fix') this.#traffic(evening[rush(withFixes(r.choice, [...on]))]);
   }
 
-  async #change(r) {
+  async #change(r, run) {
     this.#clear();
     this.city.dimTo = 0.4;
     this.#traffic(r.evening[rush(r.choice)]);
@@ -402,7 +463,24 @@ export class Story {
     const times = [[false, '7:30'], [true, '8:30']].map(([later, text]) => [`Starts at ${text}`, Boolean(r.choice.later) === later, Boolean(r.choice.later) === later ? () => {} : set({ later }, `starting at ${later ? '7:30' : '8:30'}`)]);
     const shut = r.choice.closed !== undefined;
     times.push([shut ? 'Open the street again' : 'Close a street', false, shut ? () => this.#again(r, { closed: undefined }, 'with it closed') : () => this.#shut(r)]);
-    this.#rest(r, 'change', [['Crowd', ...row], ['Start and streets', ...times]]);
+    const wet = Boolean(r.choice.rain), sky = [[false, 'Dry roads'], [true, 'Rain']].map(([rain, text]) => [text, wet === rain, wet === rain ? () => {} : () => this.#again(r, { rain }, wet ? 'in the rain' : 'on dry roads')]);
+    if (r.choice.busy) sky.push(['Usual traffic', false, () => this.#again(r, { busy: undefined }, 'with live traffic')]);
+    const show = () => this.#rest(r, 'change', [['Crowd', ...row], ['Start and streets', ...times], ['Weather and traffic', ...sky]]);
+    show();
+    const [weather, live] = await Promise.all([forecast(this.where), traffic(this.where)]);
+    if (run !== this.#run) return;
+    if (weather) {
+      this.say.sub(`Tonight in ${CITIES[this.where].name}: ${weather.text}, ${weather.degrees}°F.`);
+      sky[weather.rain ? 1 : 0][0] += ', like tonight';
+    }
+    if (live) {
+      const usual = slowness(await this.engine.hour(r.choice, live.hour), this.roads, live.at);
+      if (run !== this.#run) return;
+      // Roads slow with about the fourth power of the traffic on them.
+      const busy = Math.round(100 * Math.min(1.3, Math.max(0.7, (Math.max(0.01, live.slow - 1) / Math.max(0.01, usual - 1)) ** 0.25))) / 100;
+      sky.push(['Traffic like right now', r.choice.busy === busy, () => this.#again(r, { busy: busy === 1 ? undefined : busy }, 'with the usual traffic')]);
+    }
+    if (weather || live) show();
   }
 
   /** Waiting for the visitor to choose a street. */
@@ -425,7 +503,7 @@ export class Story {
   }
 
   /** Games that share a search: the best place depends on the crowd and the kickoff. */
-  #kind(r) { return JSON.stringify([r.choice.seats ?? SEATS, Boolean(r.choice.later)]); }
+  #kind(r) { return JSON.stringify([r.choice.seats ?? SEATS, Boolean(r.choice.later), Boolean(r.choice.rain), r.choice.busy ?? 1]); }
 
   async #search(r, run) {
     this.#clear();
@@ -436,13 +514,13 @@ export class Story {
     await this.wait(300);
     if (run !== this.#run) return;
     this.#fly(city.frame(this.spots, this.say.room(), 2600), 1700);
-    const game = { ...(r.choice.seats && { seats: r.choice.seats }), ...(r.choice.later && { later: true }) }, kind = this.#kind(r);
+    const { seats, later, rain, busy } = r.choice, game = { ...this.home, ...(seats && { seats }), ...(later && { later }), ...(rain && { rain }), ...(busy && { busy }) }, kind = this.#kind(r);
     if (!this.#found.has(kind)) this.#found.set(kind, { tries: this.spots.map((at) => this.engine.estimate({ ...game, at }).then((v) => [at, v])) });
     const found = this.#found.get(kind);
     const done = [];
-    // Tiles keep their colour as more come in, so the scale is fixed: with 40,000 seats at
-    // 7:30 the best is near 1,400 and bad is 2,800 or more. Bigger crowds cost more than their share.
-    const usual = 1400 * ((r.choice.seats ?? SEATS) / SEATS) ** 1.3 * (r.choice.later ? 0.6 : 1);
+    // Tiles keep their colour as more come in, so the scale is fixed: a very good place is green
+    // and one twice as bad is red. Bigger crowds cost more than their share.
+    const usual = CITIES[this.where].best * (rain ? 1.8 : 1) * (busy ?? 1) ** 4 * ((r.choice.seats ?? SEATS) / SEATS) ** 1.3 * (r.choice.later ? 0.6 : 1);
     const bad = (v) => Math.min(1, Math.max(0, v / usual - 1));
     await Promise.all(found.tries.map((t) => t.then((one) => {
       done.push(one);

@@ -1,4 +1,5 @@
 // Starts everything and connects the pointer. The story itself is in story.js.
+import { CITIES, cityOf } from './cities.js';
 import { City, loadCity } from './city.js';
 import { Engine } from './engine.js';
 import { readRoads } from './facts.js';
@@ -46,13 +47,16 @@ async function json(name) {
 }
 
 async function main() {
-  const engine = new Engine();
-  const [data, map, transit, names] = await Promise.all([loadCity('data/city.bin', SEALS['data/city.bin']), engine.open(), json('data/transit.json'), json('data/names.json')]);
+  const engine = new Engine(), where = cityOf(location.hash), at = `data/${where}`;
+  document.getElementById('title').textContent = `Put a stadium anywhere in ${CITIES[where].name}.`;
+  document.getElementById('where').textContent = CITIES[where].name;
+  document.getElementById('city').ariaLabel = `${CITIES[where].name} at night, seen from above`;
+  const [data, map, transit, names] = await Promise.all([loadCity(`${at}/city.bin`, SEALS[`${at}/city.bin`]), engine.open(where), json(`${at}/transit.json`), json(`${at}/names.json`)]);
   const roads = readRoads(map.roads);
   const city = new City(document.getElementById('city'), data, roads, transit);
   const wait = (ms) => new Promise((done) => timers.push({ t: city.now + ms, done }));
   const say = new Say(city, wait);
-  const story = new Story({ city, say, engine, map, roads, transit, names, wait });
+  const story = new Story({ where, city, say, engine, map, roads, transit, names, wait });
 
   const advance = (dt) => {
     city.draw(dt);
@@ -76,7 +80,7 @@ async function main() {
   }
 
   pointer(city, story, say);
-  addEventListener('hashchange', () => { if (!story.busy || say.resting) story.replay(location.hash); });
+  addEventListener('hashchange', () => { if (cityOf(location.hash) !== where) location.reload(); else if (!story.busy || say.resting) story.replay(location.hash); });
   if (!await story.replay(location.hash)) story.ask();
 }
 

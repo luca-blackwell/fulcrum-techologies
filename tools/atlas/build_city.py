@@ -1,17 +1,19 @@
-"""Build public/atlas/data/city.bin from Overture Maps (streets and buildings).
+"""Build city.bin from Overture Maps (streets and buildings).
 
   pip install pyarrow shapely numpy
-  python3 tools/atlas/fetch.py /tmp/atlas-data      # downloads the area
-  python3 tools/atlas/build_city.py /tmp/atlas-data
+  python3 tools/atlas/fetch.py /tmp/atlas-data atlanta   # downloads the area
+  python3 tools/atlas/build_city.py /tmp/atlas-data atlanta
 
 city.bin is gzipped. Inside, little endian, 0.25 m units from the origin below:
   u32 buildings, then per building: u8 corners, u8 height (1.25 m steps),
       i16 x,y of the first corner, i16 dx,dy for the rest (counter-clockwise)
   u32 roads, then per road: u8 class (0 motorway .. 4 small), u8 points, same coordinates
+  u32 waters, then per lake or river: u16 points, i16 x,y of each in whole metres
 """
 import gzip, pathlib, struct, sys
 import numpy as np, pyarrow.parquet as pq, shapely
-from streets import BOX, KX, KY, LAT, LON
+from waters import waters
+from streets import BOX, KX, KY, LAT, LON, OUT
 
 src = pathlib.Path(sys.argv[1])
 U = 0.25
@@ -58,6 +60,8 @@ for s in pq.read_table(src / 'seg.parquet').to_pylist():
         roads.append(struct.pack('<BB', CLASS[s['class']], len(part)) + packed(part))
 
 raw = struct.pack('<I', len(buildings)) + b''.join(b for _, b in buildings) + struct.pack('<I', len(roads)) + b''.join(roads)
-out = pathlib.Path(__file__).parents[2] / 'public/atlas/data/city.bin'
+wet = waters(src)
+raw += struct.pack('<I', len(wet)) + b''.join(struct.pack('<H', len(w)) + w.tobytes() for w in wet)
+out = OUT / 'city.bin'
 out.write_bytes(gzip.compress(raw, 9, mtime=0))
-print(len(buildings), 'buildings', len(roads), 'roads', len(raw), '->', out.stat().st_size, 'bytes')
+print(len(buildings), 'buildings', len(roads), 'roads', len(wet), 'waters', len(raw), '->', out.stat().st_size, 'bytes')

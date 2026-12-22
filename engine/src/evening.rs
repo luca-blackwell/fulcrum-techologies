@@ -4,10 +4,12 @@
 //! when they leave and how full the car parks are is invented, and listed here.
 
 use crate::bytes::Reader;
-use crate::geo::{apart, from_line, nearest, scatter, Point};
+use crate::geo::{apart, from_line, inside, nearest, scatter, Point};
 use crate::places::Places;
 use crate::rng::Rng;
 use crate::roads::{scale, Day, Flow, Roads, Tree, Trips, DRY};
+use std::collections::HashMap;
+use std::sync::Mutex;
 
 pub const HOURS: usize = 9;
 /// Everyday traffic by hour, as a share of the busiest one.
@@ -48,20 +50,29 @@ const SPACING: f32 = 450.0; // between the places tried
 /// An ambulance gets past about half of a jam.
 const SIREN: f64 = 0.5;
 
+const WET: f64 = 0.88;
+const WET_DRIVE: f64 = 1.1; // times as many fans drive when it rains
+
 const GAP: f64 = 1e-3;
 const ROUNDS: usize = 40;
 const QUICK_GAP: f64 = 2e-3;
 const QUICK_ROUNDS: usize = 8;
-/// The whole evening compared with its two worst hours (tests/engine.rs checks this holds).
-const COMING: f64 = 1.855;
-const GOING: f64 = 1.271;
 
 pub struct City {
     pub roads: Roads,
     pub places: Places,
     /// Traffic on an ordinary Friday, hour by hour.
     ordinary: Vec<Vec<f64>>,
+    /// The whole evening compared with its two worst hours, before the game and after
+    /// (tests/engine.rs checks this holds).
+    worth: [f64; 2],
+    /// Traffic without the stadium on other kinds of night, once worked out.
+    other: Mutex<HashMap<Kind, Vec<f64>>>,
 }
+
+/// Hour, everyday traffic, how much roads carry, and how exactly it was worked out.
+type Kind = (usize, u64, u64, u64);
+const MOST_KINDS: usize = 100;
 
 /// What can be changed about a stadium.
 #[derive(Clone, Copy)]
@@ -77,6 +88,10 @@ pub struct Choice {
     pub later: bool,
     /// A road nobody can use that evening.
     pub closed: Option<u32>,
+    /// Wet roads carry less, and more fans drive.
+    pub rain: bool,
+    /// Everyday traffic that night, 1 on an ordinary Friday.
+    pub busy: f64,
     pub guess: Guess,
 }
 
@@ -92,7 +107,12 @@ pub const USUAL: Guess = Guess { per_car: 1.0, train: 1.0, free_spaces: 1.0 };
 
 impl Choice {
     pub fn new(at: Point, seats: f64) -> Self {
-        Choice { at, seats, more_trains: false, linger: false, signs: false, full_cars: false, later: false, closed: None, guess: USUAL }
+        Choice { at, seats, more_trains: false, linger: false, signs: false, full_cars: false, later: false, closed: None, rain: false, busy: 1.0, guess: USUAL }
+    }
+
+    /// Share of their usual traffic roads can carry.
+    pub fn dry(&self) -> f64 {
+        if self.rain { WET } else { 1.0 }
     }
 }
 
@@ -131,7 +151,13 @@ impl Night {
         let everyday = (1.0 + 0.08 * r.gauss()).clamp(0.75, 1.25);
         let turnout = 0.7 + 0.3 * r.unit();
         let rain = r.unit() < 0.3; // roads carry less, and more people drive
-        Night { everyday, turnout, driving: if rain { 1.1 } else { 1.0 }, dry: if rain { 0.88 } else { 1.0 } }
+        Night { everyday, turnout, driving: if rain { WET_DRIVE } else { 1.0 }, dry: if rain { WET } else { 1.0 } }
+    }
+
+    /// The same night, with the weather and traffic someone chose.
+    fn chosen(self, c: &Choice) -> Self {
+        let wet = c.rain || self.dry < 1.0;
+        Night { everyday: self.everyday * c.busy, driving: if wet { WET_DRIVE } else { 1.0 }, dry: if wet { WET } else { 1.0 }, ..self }
     }
 }
 
@@ -148,7 +174,8 @@ pub struct Hour {
 }
 
 impl City {
-    /// evening.bin: u32 hours, u32 lanes, then f32 vehicles an hour per lane, hour by hour.
+    /// evening.bin: u32 hours, u32 lanes, f32 worth of the hour before the game and of
+    /// the hour after it, then f32 vehicles an hour per lane, hour by hour.
     pub fn parse(roads: &[u8], places: &[u8], evening: &[u8]) -> Option<Self> {
         let roads = Roads::parse(roads)?;
         let places = Places::parse(places)?;
@@ -157,11 +184,12 @@ impl City {
         if h != HOURS || m != roads.lanes.len() {
             return None;
         }
+        let worth = [f64::from(r.f32(0.0, 10.0)?), f64::from(r.f32(0.0, 10.0)?)];
         let ordinary = (0..h)
             .map(|_| (0..m).map(|_| r.f32(0.0, 1e6).map(f64::from)).collect::<Option<Vec<f64>>>())
             .collect::<Option<_>>()?;
         r.done()?;
-        Some(City { roads, places, ordinary })
+        Some(City { roads, places, ordinary, worth, other: Mutex::default() })
     }
 
     /// Work out one hour of evening.bin.
@@ -171,10 +199,11 @@ impl City {
 
     /// Whether a stadium fits here.
     pub fn fits(&self, p: Point) -> bool {
-        let inside = (0..2).all(|i| (EDGE[0][i]..=EDGE[1][i]).contains(&p[i]));
-        inside
+        let on_map = (0..2).all(|i| (EDGE[0][i]..=EDGE[1][i]).contains(&p[i]));
+        on_map
             && self.places.hospitals.iter().all(|&h| apart(h, p) > HOSPITAL_ROOM)
             && self.roads.roads.iter().filter(|r| r.class <= 1).all(|r| from_line(p, &r.line) > HIGHWAY_ROOM)
+            && !self.places.waters.iter().any(|w| inside(p, w) || from_line(p, w) < SIZE[1])
     }
 
     /// The nearest place where it fits.
@@ -212,7 +241,7 @@ impl City {
 
     pub fn plan(&self, choice: Choice) -> Option<Plan> {
         let guess = [choice.guess.per_car, choice.guess.train, choice.guess.free_spaces];
-        if !self.fits(choice.at) || !(1000.0..=100_000.0).contains(&choice.seats) || !guess.iter().all(|g| (0.5..=2.0).contains(g)) {
+        if !self.fits(choice.at) || !(1000.0..=100_000.0).contains(&choice.seats) || !guess.iter().all(|g| (0.5..=2.0).contains(g)) || !(0.5..=1.5).contains(&choice.busy) {
             return None;
         }
         if choice.closed.is_some_and(|r| !self.can_close(r)) {
@@ -308,6 +337,7 @@ impl City {
     /// One hour of the evening, with and without the stadium.
     pub fn hour(&self, plan: &Plan, hour: usize, night: Night, gap: f64, rounds: usize) -> Option<Hour> {
         let usual = self.ordinary.get(hour)?;
+        let night = night.chosen(&plan.choice);
         let roads = &self.roads;
         let people = everyday(roads, hour, night);
         let open = Day { dry: night.dry, closed: Vec::new() };
@@ -315,8 +345,21 @@ impl City {
         let without = if night.everyday == 1.0 && night.dry == 1.0 {
             usual.clone()
         } else {
-            let warm = usual.iter().map(|x| x * night.everyday).collect();
-            roads.settle(&people, &open, None, Some(warm), gap, rounds).x
+            let kind = (hour, night.everyday.to_bits(), night.dry.to_bits(), gap.to_bits() ^ rounds as u64);
+            let known = self.other.lock().ok()?.get(&kind).cloned();
+            match known {
+                Some(x) => x,
+                None => {
+                    let warm = usual.iter().map(|x| x * night.everyday).collect();
+                    let x = roads.settle(&people, &open, None, Some(warm), gap, rounds).x;
+                    let mut other = self.other.lock().ok()?;
+                    if other.len() >= MOST_KINDS {
+                        other.clear();
+                    }
+                    other.insert(kind, x.clone());
+                    x
+                }
+            }
         };
         let fans = self.fans(plan, hour, night);
         if fans.is_empty() && day.closed.is_empty() {
@@ -414,9 +457,15 @@ impl City {
     /// A quick estimate of the whole evening's lost hours, from the hour before kickoff
     /// and the hour everyone leaves. The other hours follow those two closely.
     pub fn estimate(&self, plan: &Plan, night: Night) -> Option<f64> {
+        let [come, go] = self.worst(plan, night)?;
+        Some(come * self.worth[0] + go * self.worth[1])
+    }
+
+    /// A quick look at the hours lost in the hour before the game and the one after.
+    pub fn worst(&self, plan: &Plan, night: Night) -> Option<[f64; 2]> {
         let shift = usize::from(plan.choice.later);
         let one = |h: usize| Some(self.hour(plan, h + shift, night, QUICK_GAP, QUICK_ROUNDS)?.lost);
-        Some(one(2)? * COMING + one(6)? * GOING)
+        Some([one(2)?, one(6)?])
     }
 
     pub fn usual_hour(&self, plan: &Plan, hour: usize) -> Option<Hour> {
@@ -424,9 +473,9 @@ impl City {
     }
 
     /// Minutes an ambulance needs from the nearest hospital to each corner.
-    pub fn ambulance(&self, x: &[f64]) -> Vec<f32> {
+    pub fn ambulance(&self, x: &[f64], day: &Day) -> Vec<f32> {
         let from: Vec<u32> = self.places.hospitals.iter().filter_map(|&h| nearest(h, &self.roads.xy)).map(|v| v as u32).collect();
-        let t: Vec<f64> = self.roads.times(x, &DRY).iter().zip(&self.roads.lanes).map(|(t, l)| l.free + SIREN * (t - l.free)).collect();
+        let t: Vec<f64> = self.roads.times(x, day).iter().zip(&self.roads.lanes).map(|(t, l)| l.free + SIREN * (t - l.free)).collect();
         let mut tree = Tree::new(self.roads.xy.len());
         tree.grow(&self.roads, &from, &t);
         tree.dist.iter().map(|d| (d / 60.0) as f32).collect()

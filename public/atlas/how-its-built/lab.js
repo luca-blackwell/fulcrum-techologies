@@ -1,9 +1,11 @@
 // The labs on this page run the same engine as the demo.
+import { CITIES, HOME, cityOf } from '../js/cities.js';
 import { fingerprint, readCode } from '../js/code.js';
 import { HOURS } from '../js/core.js';
 import { Engine } from '../js/engine.js';
-import { clock, num, total } from '../js/facts.js';
+import { clock, fit, num, readRoads, total } from '../js/facts.js';
 import { RECEIPTS } from '../js/receipts.js';
+import { SEALS } from '../js/seals.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -44,7 +46,7 @@ function bars(canvas, values, top) {
 
 const engine = new Engine();
 let opened = null;
-const ready = () => (opened ??= engine.open());
+const ready = () => (opened ??= engine.open(HOME));
 
 function fail(out, err) {
   console.error(err);
@@ -103,6 +105,114 @@ for (const id of ['e-seats', ...Object.keys(SWITCH)]) $(id).addEventListener('in
 // Start when it comes into view, not before.
 new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); again(); } }).observe($('lab-evening'));
 
+// ---- against the real counts
+
+async function sealed(name) {
+  const r = await fetch(`../${name}`, { integrity: SEALS[name] });
+  if (!r.ok) throw new Error(`${name}: ${r.status}`);
+  return r.arrayBuffer();
+}
+
+/** One dot a road: counted cars to the right, cars in Atlas upwards. */
+function scatter(canvas, held, roads) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(2, devicePixelRatio || 1), g = canvas.getContext('2d');
+  canvas.width = w * px;
+  canvas.height = h * px;
+  g.scale(px, px);
+  const lo = Math.log(50), hi = Math.log(Math.max(...held.flatMap((r) => [r[1], r[2]])) * 1.2), left = 58, foot = h - 44, top = 14, right = w - 14;
+  const at = (n) => (Math.log(Math.max(50, n)) - lo) / (hi - lo), x = (n) => left + at(n) * (right - left), y = (n) => foot - at(n) * (foot - top);
+  g.font = '12px Inter, system-ui, sans-serif';
+  for (const n of [100, 1000, 10000]) {
+    g.strokeStyle = '#1f2433';
+    g.beginPath();
+    g.moveTo(x(n), top); g.lineTo(x(n), foot); g.moveTo(left, y(n)); g.lineTo(right, y(n));
+    g.stroke();
+    g.fillStyle = '#8b90a0';
+    g.textAlign = 'center';
+    g.fillText(num(n), x(n), foot + 18);
+    g.textAlign = 'right';
+    g.fillText(num(n), left - 8, y(n) + 4);
+  }
+  g.textAlign = 'center';
+  g.fillText('Counted, cars in the busiest hour', (left + right) / 2, h - 6);
+  g.save();
+  g.translate(12, (top + foot) / 2);
+  g.rotate(-Math.PI / 2);
+  g.fillText('In Atlas', 0, 0);
+  g.restore();
+  g.strokeStyle = '#f2f3f5';
+  g.beginPath();
+  g.moveTo(x(50), y(50)); g.lineTo(right, top);
+  g.stroke();
+  for (const [i, real, ours] of held) {
+    g.fillStyle = roads[i].cls === 0 ? 'rgba(255,181,71,.85)' : 'rgba(110,160,255,.75)';
+    g.beginPath();
+    g.arc(x(real), y(ours), 3.2, 0, 7);
+    g.fill();
+  }
+}
+
+async function counts(city) {
+  const [check, map] = await Promise.all([sealed(`data/${city}/check.json`), sealed(`data/${city}/roads.bin`)]);
+  const { used, held } = JSON.parse(new TextDecoder().decode(check)), roads = readRoads(map), off = (v) => `${Math.round(v * 100)}%`;
+  const all = fit(held), street = fit(held.filter((r) => roads[r[0]].cls > 0)), geh = held.filter(([, a, b]) => Math.sqrt(2 * (a - b) ** 2 / (a + b)) < 5).length / held.length;
+  scatter($('c-chart'), held, roads);
+  rows($('c-out'), [
+    ['Counted roads used to set the traffic', num(used)],
+    ['Counted roads hidden from it, shown here', num(all.roads)],
+    ['How much of the difference between them Atlas explains', off(all.explained), 'good'],
+    ['The same without highways', off(Math.max(0, street.explained)), street.explained < 0.5 ? 'bad' : 'good'],
+    ['How far off a typical road is', off(all.miss)],
+    ['Roads that pass the test traffic engineers use (GEH under 5)', off(geh), 'bad'],
+  ], 'Orange dots are highways and their ramps, blue ones are streets. On the white line, Atlas and the count agree.');
+}
+for (const [city, { name }] of Object.entries(CITIES)) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lbtn', textContent: name });
+  b.setAttribute('aria-pressed', city === HOME);
+  b.addEventListener('click', () => {
+    for (const o of $('c-cities').children) o.setAttribute('aria-pressed', o === b);
+    counts(city).catch((e) => fail('c-out', e));
+  });
+  $('c-cities').append(b);
+}
+new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); counts(HOME).catch((e) => fail('c-out', e)); } }).observe($('lab-counts'));
+
+// ---- single cars
+
+let lastCars = 0;
+async function street(smart) {
+  const mine = ++lastCars, want = { at: [...await engine.snap(place)] }, c = $('m-chart'), g = c.getContext('2d');
+  for (const [id, on] of [['m-usual', !smart], ['m-smart', smart]]) $(id).setAttribute('aria-pressed', on);
+  rows($('m-out'), [['Working out where every car goes', '']]);
+  const quiet = await engine.street(want, 6, false, false), got = await engine.street(want, 6, true, smart);
+  if (mine !== lastCars) return;
+  rows($('m-out'), [
+    ['Cars on these streets now', num(got.cars)],
+    ['Average speed', `${Math.round(got.speed * 2.237)} mph`],
+    ['On an ordinary Friday', `${Math.round(quiet.speed * 2.237)} mph`],
+    ['Hours lost in ten minutes', num(got.lost), 'bad'],
+  ], 'Half a mile around the stadium above, at 10 PM. White cars move, red ones stand still.');
+  const frame = async () => {
+    if (mine !== lastCars || !c.isConnected) return;
+    if (document.hidden || c.getBoundingClientRect().bottom < 0 || c.getBoundingClientRect().top > innerHeight) { setTimeout(frame, 500); return; }
+    const { cars, lights } = await engine.drive(1), w = c.clientWidth, h = c.clientHeight, px = Math.min(2, devicePixelRatio || 1), k = Math.min(w, h) / 1700;
+    c.width = w * px;
+    c.height = h * px;
+    g.scale(px, px);
+    const dot = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(w / 2 + (x - want.at[0]) * k, h / 2 - (y - want.at[1]) * k, r, 0, 7); g.fill(); };
+    g.strokeStyle = '#f2f3f5';
+    g.beginPath();
+    g.ellipse(w / 2, h / 2, 150 * k, 120 * k, 0, 0, 7);
+    g.stroke();
+    for (let i = 0; i < lights.length; i += 3) dot(lights[i], lights[i + 1], 2.6, ['#ff4a3d', '#ffb547', '#3ddc84'][lights[i + 2]]);
+    for (let i = 0; i < cars.length; i += 4) if (cars[i + 3] >= 0) dot(cars[i], cars[i + 1], 1.5, cars[i + 3] < 1 ? '#ff6b6b' : '#e8ebf5');
+    setTimeout(frame, 160);
+  };
+  frame();
+}
+for (const [id, smart] of [['m-usual', false], ['m-smart', true]]) $(id).addEventListener('click', () => ready().then(() => street(smart)).catch((e) => fail('m-out', e)));
+rows($('m-out'), [['Pick the kind of lights to start', '']]);
+
 // ---- 40 nights
 
 button('n-run', 'n-out', async () => {
@@ -129,8 +239,10 @@ button('p-run', 'p-out', async () => {
   const list = RECEIPTS.map((r) => [r.code, `ours ${r.print}`]);
   rows($('p-out'), list, 'Working…');
   let same = 0;
+  const engines = { [HOME]: engine };
+  for (const c of new Set(RECEIPTS.map((r) => cityOf(r.code)))) if (!engines[c]) { engines[c] = new Engine(1); await engines[c].open(c); }
   await Promise.all(RECEIPTS.map(async (r, i) => {
-    const hours = await Promise.all(engine.evening(readCode(r.code)));
+    const hours = await Promise.all(engines[cityOf(r.code)].evening(readCode(r.code)));
     const mine = await fingerprint(hours.flatMap((h) => [h.lost, ...h.with])), ok = mine === r.print;
     same += ok;
     list[i] = [`${r.code} · ${num(total(hours))} hours`, `ours ${r.print} · yours ${mine} · ${ok ? 'same' : 'different'}`, ok ? 'good' : 'bad'];

@@ -3,9 +3,10 @@
 // node tools/atlas/seal.mjs --check  fail if they don't match
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { CITIES, FILES } from '../../public/atlas/js/cities.js';
 
 const root = new URL('../../public/atlas/', import.meta.url);
-const files = ['engine.wasm', 'data/roads.bin', 'data/places.bin', 'data/evening.bin', 'data/transit.json', 'data/names.json', 'data/city.bin'];
+const files = ['engine.wasm', ...Object.keys(CITIES).flatMap((c) => [...FILES, 'transit.json', 'names.json', 'city.bin', 'check.json'].map((f) => `data/${c}/${f}`))];
 const seal = (f) => `sha256-${createHash('sha256').update(readFileSync(new URL(f, root))).digest('base64')}`;
 const text = `// Written by tools/atlas/seal.mjs. The browser refuses a file that doesn't match.
 export const SEALS = {

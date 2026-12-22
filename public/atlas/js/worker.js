@@ -1,4 +1,5 @@
 // Runs the engine off the main thread. The page starts a few of these.
+import { CITIES, FILES } from './cities.js';
 import { Core } from './core.js';
 import { damage } from './damage.js';
 import { SEALS } from './seals.js';
@@ -11,10 +12,11 @@ async function file(name) {
 }
 
 let core, files;
-const load = () => (files ??= Promise.all(['engine.wasm', 'data/roads.bin', 'data/places.bin', 'data/evening.bin'].map(file)));
+const load = (city) => (files ??= Promise.all(['engine.wasm', ...FILES.map((f) => `data/${city}/${f}`)].map(file)));
 
-async function open() {
-  const [code, ...maps] = await load();
+async function open({ city }) {
+  if (!Object.hasOwn(CITIES, city)) throw new Error('unknown city');
+  const [code, ...maps] = await load(city);
   core = await Core.load(code);
   const corners = core.open(...maps);
   if (!corners) throw new Error('map refused');
@@ -49,6 +51,8 @@ const DO = {
   plan: ({ choice }) => must(core.plan(choice)),
   hour: ({ choice, hour }) => must(core.hour(choice, hour)),
   ambulance: ({ choice, hour }) => must(core.ambulance(choice, hour)),
+  street: ({ choice, hour, game, smart }) => must(core.street(choice, hour, game, smart)),
+  drive: ({ seconds }) => must(core.drive(seconds)),
   estimate: ({ choice, night }) => must(core.estimate(choice, night)),
 };
 
