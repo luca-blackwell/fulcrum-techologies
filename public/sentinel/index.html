@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05070a">
 <title>Sentinel · Calder County operations · Built by Fulcrum</title>
-<meta name="description" content="A live demo of one operations center protecting a coastal county: sensor fusion, camera AI, drones, field teams, a fire model on real terrain and an AI analyst that only suggests. Everything synthetic.">
+<meta name="description" content="A live demo of one operations center protecting a coastal county: sensor fusion, camera AI, drones, field teams, a fire model on real terrain and a system that suggests while a person decides. Everything synthetic.">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
@@ -33,6 +33,7 @@
   <div class="clock"><span id="clk">01:52:00</span><small id="tplus">Live replay</small></div>
   <div class="tr">
     <label class="who" title="Each role sees and can do different things"><span>Signed in as</span><select id="role" aria-label="Role"></select></label>
+    <button class="ghost" id="tourb">Watch the tour</button>
     <button class="ghost" id="hoodb" title="See how the system works as it runs">Under the hood</button>
     <a class="ghost hib" id="hib" href="how-its-built/">How it's built</a>
   </div>
@@ -69,11 +70,22 @@
   <div class="hood" id="hood" hidden></div>
   <div class="intro" id="intro">
     <div class="card">
-      <small>Live demo · every person, place, plate and feed is synthetic</small>
+      <small>Live demo · Built by Fulcrum · all data is made up</small>
       <h1>One night in Calder County.</h1>
-      <p>Three drones come in from the sea and a fire starts on the ridge. Watch how one system handles it all.</p>
-      <div class="ctas"><button class="btn pri" id="go"><span>▶ Play the night <small>Guided, about 4 minutes</small></span><span class="rec">Recommended</span></button><button class="btn" id="explore">or explore on my own</button></div>
-      <ul><li><b>Real terrain</b> and real math, live in your browser.</li><li><b>Change any decision</b> and the night plays out differently.</li><li><a href="how-its-built/">How it's built →</a></li></ul>
+      <p>A control room that spots drones and a wildfire, suggests what to do, and lets a person decide.</p>
+      <div class="ctas"><button class="btn pri" id="go">▶ Watch the 60-second tour</button><button class="btn link" id="explore">Explore on my own</button></div>
+    </div>
+  </div>
+  <div class="tourbar" id="tourbar" hidden></div>
+  <div class="tourend" id="tourend" hidden>
+    <div class="card">
+      <h2>You saw:</h2>
+      <ul>
+        <li>Drones caught, and their pilot found by radio alone</li>
+        <li>A fire spotted from space and forecast 100 times</li>
+        <li>A person approving every action</li>
+      </ul>
+      <div class="ctas"><button class="btn pri" id="tryit">Try it yourself</button><a class="btn link" href="how-its-built/">How it's built</a><button class="btn link" id="fullstory">Full story</button></div>
     </div>
   </div>
   <div class="loading" id="loading"><i></i><span>Loading terrain</span></div>
