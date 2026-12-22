@@ -8,7 +8,7 @@ import { RULES, SATPASS } from './engine.js';
 import { DRONES, TEAMS, ROADS } from './world.js';
 import { tech } from './panels2.js';
 import { esc, clock, dist, polyLength } from './util.js';
-import { threats, ZONES, zoneStatus as zoneAt, alertText, kpis, geojson as gj, kml as km, cot as ct, capXml as cap, download, fmtDur, realMin } from './opsdata.js';
+import { threats, ZONES, STATUS, zoneStatus as zoneAt, alertText, kpis, geojson as gj, kml as km, cot as ct, capXml as cap, download, fmtDur, realMin } from './opsdata.js';
 export { ZONES };
 const zoneStatus = () => zoneAt(S.t);
 const geojson = () => gj(S.t), kml = () => km(S.t), cot = () => ct(S.t), capXml = () => cap(S.t);
