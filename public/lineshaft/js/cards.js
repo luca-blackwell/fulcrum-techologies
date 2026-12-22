@@ -53,7 +53,7 @@ export function orderCard(k, unit = 0) {
   const pumps = Array.from({ length: o.qty }, (_, i) => `<option value="${i}"${i === unit ? ' selected' : ''}>${serial(o, i)}</option>`).join('');
   const steps = life(st, plan, k, unit, app.t).map((s) => `<li><span>${when(s.wall)}</span><b>${esc(s.part)}, ${esc(s.machine.toLowerCase())}</b>
     <small>${esc(s.who)}${s.lots.length ? ' · batch ' + s.lots.map((x) => esc(st.lots[x].id)).join(', ') : ''}</small></li>`).join('');
-  open('order', k, `<h2>${esc(o.customer)}</h2><p class="m">${o.qty} ${esc(o.product || MODELS[o.model].name)} · due ${when(o.due)}</p>
+  open('order', k, `<h2>${esc(o.customer)}</h2><p class="m">${num(o.asked ?? o.qty)} ${esc(o.product || MODELS[o.model].name)} · due ${when(o.due)}</p>${o.asked > o.qty ? `<p class="m">Simulated here as ${o.qty}.</p>` : ''}
     <p>${app.late.has(k) ? `<b class="red">Ready ${when(end)}.</b> Late fee ${money((end - o.due) / 1440 * o.pen)}.` : `Ready ${when(end)}.`}</p>
     <div class="ps"><label for="pn">Pump</label><select id="pn">${pumps}</select><small>Every pump keeps its own history.</small></div>
     <ol class="life">${steps || '<li><b>Not started yet</b></li>'}</ol>`);

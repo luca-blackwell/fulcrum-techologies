@@ -15,6 +15,38 @@
 <link rel="stylesheet" href="lineshaft.css">
 <link rel="modulepreload" href="/sentinel/js/vendor/three.core.min.js">
 <link rel="modulepreload" href="/sentinel/js/vendor/three.module.min.js">
+<link rel="modulepreload" href="/sentinel/js/vendor/OrbitControls.js">
+<link rel="modulepreload" href="js/data.js">
+<link rel="modulepreload" href="js/session.js">
+<link rel="modulepreload" href="js/orders.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/planner.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/own.js">
+<link rel="modulepreload" href="js/csv.js">
+<link rel="modulepreload" href="js/plan-pool.js">
+<link rel="modulepreload" href="js/ledger.js">
+<link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/paths.js">
+<link rel="modulepreload" href="js/gantt.js">
+<link rel="modulepreload" href="js/trace.js">
+<link rel="modulepreload" href="js/state.js">
+<link rel="modulepreload" href="js/cards.js">
+<link rel="modulepreload" href="js/sheet.js">
+<link rel="modulepreload" href="js/policy.js">
+<link rel="modulepreload" href="js/desk-client.js">
+<link rel="modulepreload" href="js/desk.js">
+<link rel="modulepreload" href="js/panels.js">
+<link rel="modulepreload" href="js/risk.js">
+<link rel="modulepreload" href="js/events.js">
+<link rel="modulepreload" href="js/messages.js">
+<link rel="modulepreload" href="js/inbox.js">
+<link rel="modulepreload" href="js/read.js">
+<link rel="modulepreload" href="js/notes.js">
+<link rel="modulepreload" href="js/design.js">
+<link rel="modulepreload" href="js/tour.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/storm.js">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fulcrum Technologies">
 <meta property="og:title" content="Lineshaft · a live demo built by Fulcrum">
@@ -45,6 +77,7 @@
   </section>
 
   <nav class="tools glass" id="tools" aria-label="Things to try">
+    <button data-tool="inbox"><svg viewBox="0 0 20 20"><path d="M3 4.5h14v9.5H9l-3.5 3V14H3z"/></svg><span>Messages</span><i id="unread" hidden></i></button>
     <button data-tool="weak"><svg viewBox="0 0 20 20"><path d="M10 3.2l7.2 12.6H2.8z"/><path d="M10 8v3.6M10 13.6v.1"/></svg><span>Weak spots</span></button>
     <button data-tool="storm"><svg viewBox="0 0 20 20"><path d="M11.2 2.5L4.8 11h4.4l-.9 6.5L15.2 9h-4.6z"/></svg><span>Worst week</span></button>
     <button data-tool="recall"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Find a bad part</span></button>
@@ -58,6 +91,7 @@
   <div class="card glass" id="card" hidden></div>
   <section class="sheet glass" id="sheet" hidden aria-live="polite"></section>
   <div class="hint" id="hint" hidden>Click any machine to break it</div>
+  <div class="ping glass" id="ping" hidden role="status"></div>
   <div class="toast" id="toast" hidden role="status"></div>
 </main>
 

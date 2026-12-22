@@ -222,9 +222,17 @@ export function advance(st, plan, t, hit = null) {
 export function lockFrom(st, plan) {
   const m = new Int16Array(st.ops.length), seq = Array.from({ length: NM + 1 }, () => []);
   const at = new Float64Array(st.ops.length);
-  st.ops.forEach((o, i) => { const src = o.cont != null && i >= plan.start.length ? o.cont : i; m[i] = plan.mach[src]; at[i] = src === i ? plan.start[i] : st.t; });
+  const jobs = new Array(NM).fill(0);
+  st.ops.forEach((o, i) => { if (!st.fixed[i] && i < plan.start.length) jobs[plan.mach[i]]++; });
+  st.ops.forEach((o, i) => {
+    const known = i < plan.start.length, src = !known && o.cont != null ? o.cont : i;
+    if (src < plan.start.length) { m[i] = plan.mach[src]; at[i] = src === i ? plan.start[i] : st.t; return; }
+    // Work nobody planned for goes to the end of the shortest list.
+    let to = -1; MACHINES.forEach((x, k) => { if (x.g === o.g && (to < 0 || jobs[k] < jobs[to])) to = k; });
+    m[i] = to; at[i] = Infinity; jobs[to]++;
+  });
   st.ops.forEach((o, i) => { if (!st.fixed[i]) seq[m[i]].push(i); });
-  seq.forEach((a) => a.sort((x, y) => at[x] - at[y]));
+  seq.forEach((a) => a.sort((x, y) => (at[x] === at[y] ? x - y : at[x] - at[y])));
   return { m, seq };
 }
 

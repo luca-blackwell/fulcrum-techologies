@@ -1,0 +1,59 @@
+/* Light pages that leave the control room: the resident's alert page and the printable report. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;color:#15171a;background:#f4f5f7;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:#1d5fd1}
+.btn{font:inherit;font-size:13px;font-weight:600;border:1px solid #c9ced6;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:#eef0f3}
+.loading{padding:40px 0;color:#666}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}
+.t2{color:#555}.t3{color:#7a7f86;font-size:13px}
+/* report */
+.report .bar{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:10px 20px;background:rgba(244,245,247,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e1e4e8;font-size:14px;z-index:2}
+.bar .sp{flex:1}
+.report main{max-width:860px;margin:24px auto 60px;background:#fff;border:1px solid #e1e4e8;border-radius:14px;padding:40px 44px}
+.report h1{font-size:26px;letter-spacing:-.01em}
+.report h2{font-size:17px;margin:30px 0 10px;padding-top:18px;border-top:1px solid #eceef1}
+.report .meta{color:#666;font-size:13px;margin-top:4px}
+.report .stamp{display:inline-block;margin-top:12px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#fff4e0;color:#8a5a00}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:18px}
+.cards div{border:1px solid #e6e8ec;border-radius:10px;padding:12px 14px}
+.cards b{display:block;font-size:22px}
+.cards span{font-size:12.5px;color:#666}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-weight:600;color:#666;font-size:12px;padding:6px 8px;border-bottom:1px solid #e1e4e8}
+td{padding:6px 8px;border-bottom:1px solid #f0f1f3;vertical-align:top}
+td.time{white-space:nowrap;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.5px;color:#555;width:1%}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;background:#eef0f3;color:#444;white-space:nowrap}
+.tag.red{background:#ffe9e7;color:#b3261e}.tag.amber{background:#fff4e0;color:#8a5a00}.tag.green{background:#e5f6ec;color:#1b7a46}.tag.blue{background:#e6f0ff;color:#1d5fd1}
+.sev-crit td:last-child{color:#b3261e}
+.foot{margin-top:30px;color:#7a7f86;font-size:12.5px}
+@media (max-width:640px){.report main{margin:0;border-radius:0;border:0;padding:24px 18px}}
+@media print{
+  body{background:#fff;font-size:12px}
+  .bar,.demo-note{display:none}
+  .report main{margin:0;border:0;padding:0;max-width:none}
+  h2{break-after:avoid}
+  tr{break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+}
+/* resident page */
+.resident{background:#fff}
+.demo-note{background:#15171a;color:#d7dade;font-size:12.5px;text-align:center;padding:7px 14px}
+.resident main{max-width:520px;margin:0 auto;padding:18px 18px 50px}
+.order{background:#b3261e;color:#fff;border-radius:14px;padding:16px 18px}
+.order small{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.order h1{font-size:26px;line-height:1.15;margin:4px 0 6px}
+.order p{font-size:15px}
+.order.warn{background:#8a5a00}.order.calm{background:#1b7a46}
+.resident h2{font-size:16px;margin:22px 0 8px}
+.steps{list-style:none;display:grid;gap:8px}
+.steps li{display:flex;gap:10px;align-items:flex-start;font-size:15.5px}
+.steps li b{flex:none;width:26px;height:26px;border-radius:50%;background:#15171a;color:#fff;display:grid;place-items:center;font-size:13px}
+.map{width:100%;height:auto;border-radius:12px;border:1px solid #e1e4e8;background:#f7f5ef;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#555;margin-top:6px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.shel{border:1px solid #e1e4e8;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.shel b{display:block}
+.langs{display:flex;gap:6px;margin:14px 0 0}
+.langs button{font:inherit;font-size:13px;border:1px solid #c9ced6;background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer}
+.langs button.on{background:#15171a;color:#fff;border-color:#15171a}

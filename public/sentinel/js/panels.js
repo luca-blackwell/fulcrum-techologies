@@ -8,6 +8,7 @@ import { esc, clock, minutes, fmtMin, fmtKm, compass, sha256, dist, polyLength, 
 import { drawGraph } from './graph.js';
 import { tracks as tracks2, sats, evacPanel, ensembleSection, plain } from './panels2.js';
 import { evacRun, carsAt } from './evac.js';
+import { threatsPanel, rulesPanel, zonesPanel, alertPanel, crewPanel, reportPanel } from './ops.js';
 
 const ic = d => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const ICONS = {
@@ -25,6 +26,12 @@ export const ICONS = {
   sats: ic('<path d="M7.5 7.5l5 5"/><rect x="2.5" y="5" width="5" height="3.2" rx=".8" transform="rotate(-45 5 6.6)"/><rect x="12.5" y="11.8" width="5" height="3.2" rx=".8" transform="rotate(-45 15 13.4)"/><circle cx="10" cy="10" r="2.2"/><path d="M14.5 2.5a3 3 0 013 3"/>'),
   evac: ic('<path d="M3 13.5h11.5l2-3.5H5z"/><circle cx="6" cy="15" r="1.4"/><circle cx="13" cy="15" r="1.4"/><path d="M10 3v4M7.5 5.5L10 3l2.5 2.5"/>'),
   ai: ic('<path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6z"/>'),
+  threats: ic('<path d="M10 2.5l7.5 13H2.5z"/><path d="M10 8v3.5M10 13.6v.2"/>'),
+  crew: ic('<rect x="6" y="2.5" width="8" height="15" rx="2"/><path d="M9 15h2"/>'),
+  zones: ic('<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><path d="M10 3v3.5"/>'),
+  alert: ic('<path d="M4 14.5h12l-1.5-2V9a4.5 4.5 0 00-9 0v3.5z"/><path d="M8.5 16.5a1.6 1.6 0 003 0"/>'),
+  rules: ic('<path d="M4 5h8M4 10h12M4 15h6"/><circle cx="15" cy="5" r="1.6"/><circle cx="13" cy="15" r="1.6"/>'),
+  report: ic('<path d="M5 2.5h7l3 3v12H5z"/><path d="M8 10h4M8 13h4M8 7h2"/>'),
 };
 
 const pill = (txt, c = '') => `<span class="pill ${c}"><i></i>${esc(txt)}</span>`;
@@ -403,4 +410,4 @@ function permTable(perms) {
   <p class="t3" style="margin-top:6px">Plant security lead sees plant cameras only.</p>`;
 }
 
-export const PANELS = { overview, tracks: tracks2, cams, drones, teams, sats, fire, evac: evacPanel, grid, devices, entities, cases, access };
+export const PANELS = { overview, threats: threatsPanel, tracks: tracks2, cams, drones, teams, crew: crewPanel, sats, fire, zones: zonesPanel, evac: evacPanel, alert: alertPanel, grid, devices, rules: rulesPanel, entities, cases, report: reportPanel, access };

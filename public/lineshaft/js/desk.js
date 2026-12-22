@@ -5,11 +5,10 @@
 // happened at the factory and which plan was picked. The desk runs that week
 // again and uses its own price. After that it only listens to two keys: the
 // one that asked, and the one that scanned the code. They can't be the same.
-import { MACHINES, ITEMS, COMPANY } from './data.js';
+import { COMPANY } from './data.js';
 import { replay } from './session.js';
 import { decide, PEOPLE } from './policy.js';
-import { personAt } from './trace.js';
-import { when } from './util.js';
+import { describe } from './events.js';
 
 export const LIFETIME = 10 * 60 * 1000; // a request is good for ten minutes
 const MAX_REFUSED = 20;                  // then the request closes for good
@@ -50,13 +49,6 @@ export const digestOf = (acts) => sha(JSON.stringify(acts));
 class Refused extends Error { constructor(rule, why) { super(why); this.rule = rule; } }
 const no = (rule, why) => { throw new Refused(rule, why); };
 
-function whatHappened(s) {
-  const { hit, st, until } = s;
-  if (hit.kind === 'machine') return `${MACHINES[hit.m].name} is down until ${when(until)}`;
-  if (hit.kind === 'person') return `${personAt(hit.s, st.cal.wall(st.t))} went home sick`;
-  return `The ${ITEMS[st.lots[hit.lot].item].name.toLowerCase()} delivery is two days late`;
-}
-
 export class Desk {
   // `state` is plain data, so the server can store it between messages.
   constructor(room, state = null, now = () => Date.now()) { this.room = room; this.state = state; this.now = now; }
@@ -91,7 +83,7 @@ export class Desk {
     const ticket = random(16);
     this.state = {
       status: 'waiting', digest, asker: pub, signer: null, ticket: await sha(ticket), nonce: random(16), refused: 0, expires: this.now() + LIFETIME,
-      summary: { company: COMPANY.name, by: PEOPLE.dana.name, title: whatHappened(s), option: q.name, spend: q.spend, late: q.late, fees: s.plan.fees, nothing: q.nothing },
+      summary: { company: COMPANY.name, by: PEOPLE.dana.name, title: describe(s), option: q.name, spend: q.spend, late: q.late, fees: s.plan.fees, nothing: q.nothing },
     };
     return { digest, ticket, summary: this.state.summary, expires: this.state.expires };
   }

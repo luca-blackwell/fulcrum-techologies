@@ -1,14 +1,14 @@
 // Lineshaft: starts the demo, runs the clock, and passes changes between the
 // factory (session.js), the 3D floor, the schedule and the panels.
-import { MACHINES, SEATS, T0, ITEMS, MODELS, COMPANY, seedLots } from './data.js';
-import { freshState } from './engine.js';
-import { search } from './planner.js';
+import { MACHINES, T0, ITEMS, MODELS, COMPANY } from './data.js';
 import { begin, strike } from './session.js';
+import { ownWeek } from './own.js';
 import { solveAll } from './plan-pool.js';
 import { Ledger } from './ledger.js';
 import { createScene } from './scene.js';
 import { Gantt } from './gantt.js';
-import { personAt } from './trace.js';
+import { describe } from './events.js';
+import { hush, notify, resetInbox } from './messages.js';
 import { app, actions, $, START, FRIDAY, shown, nowWall, stamp, totalCost, isDown } from './state.js';
 import { machineCard, itemCard, orderCard, closeCard } from './cards.js';
 import { thinking, progress, choices, closeSheet, ask, sign } from './sheet.js';
@@ -16,23 +16,21 @@ import { openPanel, closePanel, panelTick } from './panels.js';
 import { openingCard } from './tour.js';
 import { tour, TOUR_T } from './story.js';
 import { storm, stormAction } from './storm.js';
-import { esc, money, when, clock, dayName, clamp, plural } from './util.js';
+import { esc, money, num, when, clock, dayName, clamp, plural } from './util.js';
 
 const BUDGET = 1400; // weeks simulated for each way out
 const params = new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------- starting a week
-function ownWeek(own) {
-  const st = freshState(own.orders, seedLots(own.orders).map((l) => ({ ...l, wall: 14 * 1440 })));
-  st.t = T0;
-  return begin(st, search(st, { budget: 900 }).res);
-}
+// own: a visitor's order list, as read by own.js.
 function reset(own = null, { keepPanel = false } = {}) {
   app.job++;
   Object.assign(app, {
-    s: own ? ownWeek(own) : begin(), t: own ? T0 + 30 : START, own: !!own, log: new Ledger(),
+    s: own ? ownWeek(own) : begin(), t: own ? T0 + 30 : START, own, log: new Ledger(),
     events: [], showAlt: false, pending: null, storm: false, rush: 0, risk: null,
+    handled: new Set(), notes: null, undo: null,
   });
+  resetInbox();
   if (!keepPanel) closePanel();
   closeCard(); closeSheet(); $('#ab').hidden = true; mark(null);
   $('#where').textContent = own ? 'Your orders, our factory' : `${COMPANY.name}, ${COMPANY.city}`;
@@ -73,7 +71,7 @@ function orders() {
   const row = ({ o, k, end }) => {
     const l = app.late.has(k), d = end - o.due;
     const right = l ? '+' + (d >= 1440 ? (d / 1440).toFixed(1) + ' days' : Math.max(1, Math.round(d / 60)) + ' h') : `${dayName(o.due)} ${clock(o.due).replace(':00', '')}`;
-    return `<li><button data-o="${k}" class="${l ? 'late' : ''}${app.sel === k ? ' on' : ''}"><i></i><span><b>${esc(o.customer)}</b><small>${o.qty} ${esc(o.product || MODELS[o.model].name)}</small></span><em>${right}</em></button></li>`;
+    return `<li><button data-o="${k}" class="${l ? 'late' : ''}${app.sel === k ? ' on' : ''}"><i></i><span><b>${esc(o.customer)}</b><small>${num(o.asked ?? o.qty)} ${esc(o.product || MODELS[o.model].name)}</small></span><em>${right}</em></button></li>`;
   };
   $('#orders').innerHTML = `<div class="oh"><b>${app.own ? 'Your orders' : 'Orders'}</b><span>${late ? `<i class="r"></i>${late} late` : '<i></i>All on time'}</span></div><ul>${list.map(row).join('')}</ul>`;
 }
@@ -88,25 +86,22 @@ function toast(text, tone = '') {
 }
 
 // ---------------------------------------------------------------- things that go wrong
-// hit: { kind:'machine', m } | { kind:'person', s } | { kind:'delivery', lot }
+// hit: one of the events in events.js. from: who told us.
 // Apply a problem to the factory and show what it does. Returns what to call it.
-function land(hit) {
-  const wall = app.st.cal.wall(Math.max(app.t, app.st.t));
-  app.showAlt = false; app.risk = null;
+function land(hit, from = 'Factory floor') {
+  app.showAlt = false; app.risk = null; app.undo = app.s; app.notes = null; hush();
   app.s = strike(app.s, app.t, hit); app.t = app.st.t;
   app.events.push({ t: app.t, m: hit.kind === 'machine' ? hit.m : null, s: hit.kind === 'person' ? hit.s : null });
-  const title = hit.kind === 'machine' ? `${MACHINES[hit.m].name} is down until ${when(app.s.until)}`
-    : hit.kind === 'person' ? `${personAt(hit.s, wall)} went home sick`
-      : `The ${ITEMS[app.st.lots[hit.lot].item].name.toLowerCase()} delivery is two days late`;
-  app.log.add(stamp(), 'Factory floor', title);
+  const title = describe(app.s);
+  app.log.add(stamp(), from, title);
   app.pending = { title, nothing: app.plan, hit };
   show(true);
   return title;
 }
-async function disrupt(hit) {
+async function disrupt(hit, { from } = {}) {
   const job = ++app.job;
   $('#hint').hidden = true; closePanel(); closeCard();
-  land(hit);
+  land(hit, from);
   if (hit.kind === 'machine') scene.focusMachine(hit.m);
   setPlay(false); if (!app.tour) setSpeed(1);
   thinking();
@@ -126,6 +121,15 @@ function approved() {
   const avoided = app.s.alt.plan.fees - totalCost();
   if (avoided > 500 && !app.tour) toast(`${money(avoided)} saved. The factory is already following the new plan.`);
   scene.home(1500); setSpeed(app.tour ? 2 : 4); setPlay(true);
+  if (!app.tour) tell();
+}
+// The week is as it was before the customer asked.
+function declined() { show(true); scene.home(1500); setSpeed(1); setPlay(true); tell(); }
+// Offer the messages that should go out now. On a phone they wait behind a tap.
+function tell() {
+  if (!app.notes?.length) return;
+  const go = () => openPanel('inbox', { out: true });
+  if (innerWidth > 760) go(); else setTimeout(() => { if (app.notes && $('#panel').hidden) notify('Tell everyone', `${plural(app.notes.length, 'message')} ready to send`, go); }, 1500);
 }
 function setAB(v) {
   app.showAlt = v === 'without';
@@ -210,7 +214,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeCard(); closePanel(); }
 });
 
-Object.assign(actions, { reset, orders, mark, toast, land, disrupt, approved, setAB, setPlay, openPanel, closePanel, stormAction });
+Object.assign(actions, { reset, orders, mark, toast, land, disrupt, approved, declined, setAB, setPlay, openPanel, closePanel, stormAction });
 reset(); requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- the first visit
@@ -223,4 +227,4 @@ else openingCard({
   primary: 'Watch the 60-second tour', secondary: 'Break something myself',
   onPrimary: () => { remember(); tour(); }, onSecondary: () => { remember(); hint(); },
 });
-if (params.has('debug')) window.__lineshaft = { app, scene, gantt, disrupt, ask, sign, tour, storm, reset, openPanel, setAB, orderCard, machineCard, setSchedule };
+if (params.has('debug')) window.__lineshaft = { app, scene, gantt, disrupt, ask, sign, tour, storm, reset, openPanel, setAB, orderCard, machineCard, setSchedule, setPlay };

@@ -2,7 +2,8 @@
 // proves how much cheaper any other plan could possibly be.
 import { GROUPS, SEATS, MACHINES } from './data.js';
 import { compile, run, feeAt, calendar, NM, MOVE, lockFrom } from './engine.js';
-import { rng } from './util.js';
+import { asked, truckAfter } from './events.js';
+import { rng, soon } from './util.js';
 
 const DAY = 1440;
 
@@ -181,8 +182,8 @@ export function levers(st, hit) {
   });
   if (hit.kind === 'machine') {
     const g = GROUPS[MACHINES[hit.m].g];
-    list.push({
-      id: 'rush', name: 'Pay for a rush repair', say: `Fixed in ${g.rushH} hours instead of ${g.repair}.`, spend: g.rush,
+    if ((hit.hours ?? g.repair) > g.rushH) list.push({
+      id: 'rush', name: 'Pay for a rush repair', say: `Fixed in ${g.rushH} hours instead of ${hit.hours ?? g.repair}.`, spend: g.rush,
       apply: (s) => { const c = { ...s, machineUp: s.machineUp.slice() }; c.machineUp[hit.m] = Math.min(c.machineUp[hit.m], s.cal.work(wall + g.rushH * 60)); return c; },
     });
     list.push({
@@ -201,8 +202,20 @@ export function levers(st, hit) {
     id: 'temp', name: 'Bring in a temp', say: `A qualified ${['machinist', 'technician', 'assembler'][SEATS[hit.s].skill]} starts in four hours.`, spend: 2600,
     apply: (s) => { const c = { ...s, seatUp: s.seatUp.slice() }; c.seatUp[hit.s] = Math.min(c.seatUp[hit.s], s.cal.work(wall + 240)); return c; },
   });
+  // A customer asked for something: answer with the first date that hurts nobody else.
+  const k = asked(st, hit);
+  if (k >= 0) list.push({
+    id: 'later', name: 'Offer another date', say: 'The first date that makes nobody else late.', spend: 0,
+    apply: (s) => ({ ...s, orders: s.orders.map((o, i) => (i === k ? { ...o, due: o.was ?? o.due + 14 * DAY } : o)) }),
+    after: (s, plan) => {
+      const o = s.orders[k], first = truckAfter(s.cal.end(plan.fin[k])), due = o.was ? Math.min(o.was, first) : first;
+      return { st: { ...s, orders: s.orders.map((x, i) => (i === k ? { ...x, due } : x)) }, name: due === o.was ? 'Keep the old date' : `Offer ${soon(due, s.cal.wall(s.t))}` };
+    },
+  });
   return list;
 }
+// Some levers can only be named once the plan is known.
+export const pull = (lever, st, plan) => (lever.after ? lever.after(st, plan) : { st, name: lever.name });
 
 // Change opening hours from now on, keeping clock times of everything already known.
 export function recalendar(s, extra) {
@@ -228,9 +241,10 @@ export const doNothing = (st, plan) => run(compile(st), new Float64Array(st.ops.
 // already approved earlier, so it isn't charged or signed for twice.
 export function solveLever(st, lv, { budget = 1400, seed = 7, onStep = null, committed = 0 } = {}) {
   const s = lv.apply(st), r = search(s, { budget, seed, onStep }), extra = lv.spend - committed;
+  const { st: state, name } = pull(lv, s, r.res);
   return {
-    id: lv.id, name: lv.name, say: lv.say, tried: r.tried, lever: lv.spend, spend: r.res.outCost + extra, fees: r.res.fees, late: r.res.late,
-    total: r.res.cost + extra, floor: Math.min(r.res.cost, lowerBound(s)) + extra, state: s, plan: r.res, prio: r.prio, bias: r.bias,
+    id: lv.id, name, say: lv.say, tried: r.tried, lever: lv.spend, spend: r.res.outCost + extra, fees: r.res.fees, late: r.res.late,
+    total: r.res.cost + extra, floor: Math.min(r.res.cost, lowerBound(s)) + extra, state, plan: r.res, prio: r.prio, bias: r.bias,
   };
 }
 // Paying a partner shop and then sending it nothing is not a way out.

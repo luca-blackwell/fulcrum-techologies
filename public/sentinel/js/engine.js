@@ -78,6 +78,24 @@ export const PROPOSALS = {
   P8: { case: 'both', title: 'Close both cases and seal the evidence packs', why: 'Both incidents are over. Sealing locks every clip, track, decision and approval with a hash chain, ready for the Sheriff and the insurer.', icon: 'seal' },
 };
 
+// Rules: each suggestion comes from one named rule. A rule switched off is
+// written to the action log, and the whole night is replayed without it.
+export const RULES = [
+  { id: 'R1', props: ['P1', 'P2'], when: 'A drone is inside the plant fence and at least 90% sure', then: 'Suggest following it with our drone, and sending guards to the nearest gate' },
+  { id: 'R2', props: ['P3'], when: 'The pilot is found next to a vehicle seen by a plate camera', then: 'Suggest sharing the plate and live position with the Sheriff' },
+  { id: 'R3', props: ['P4'], when: 'A camera confirms a fire', then: 'Suggest a mapping drone to find the real fire edge' },
+  { id: 'R4', props: ['P5'], when: 'The forecast puts fire under a power line that feeds the hospital', then: 'Suggest the grid switch that feeds it from a second side' },
+  { id: 'R5', props: ['P6'], when: "A crew's route crosses where the fire will be within 15 minutes of them", then: 'Suggest the safest other route' },
+  { id: 'R6', props: ['P7'], when: 'The forecast reaches homes', then: 'Suggest an evacuation order, with the plan that clears people fastest' },
+  { id: 'R7', props: ['P8'], when: 'Both cases are resolved', then: 'Suggest closing the cases and sealing the evidence' },
+];
+export const ruleOf = pid => RULES.find(r => r.props.includes(pid));
+export const rulesOff = actions => {
+  const off = new Set();
+  for (const a of actions) if (a.type === 'rule') { if (a.on) off.delete(a.id); else off.add(a.id); }
+  return off;
+};
+
 // ---------- the run ----------
 export let SIM = null;
 let ARR = null;
@@ -98,8 +116,11 @@ export function run(actions = [], opts = {}) {
     for (const a of actions) if (a.type === 'mode' && a.t <= t) on = a.story;
     return on;
   };
+  const off = rulesOff(actions), skipped = {};
   const offer = (id, t) => {
     if (props[id]) return;
+    const rule = ruleOf(id);
+    if (rule && off.has(rule.id)) { if (!skipped[id]) { skipped[id] = t; ev(t, 'info', 'rule', `Rule ${rule.id} is off, so nothing was suggested: ${rule.then.charAt(0).toLowerCase() + rule.then.slice(1)}.`, { case: PROPOSALS[id].case === 'both' ? undefined : PROPOSALS[id].case }); } return; }
     props[id] = { id, ...PROPOSALS[id], at: t, status: 'pending' };
     const user = actions.find(a => a.type === 'decide' && a.id === id);
     if (user) Object.assign(props[id], { status: user.ok ? 'approved' : 'declined', by: user.by, dt: Math.max(t, user.t) });
@@ -436,7 +457,7 @@ export function run(actions = [], opts = {}) {
 
   events.sort((a, b) => a.t - b.t);
   msgs.sort((a, b) => a.t - b.t);
-  SIM = { frames, events, msgs, evidence, props, caseState, contained, landedAt, gridSwitched, vStopped, vGone, e41Blocked, linkedAt, arr, ms: performance.now() - t0, actions, fireMin, approved, storyAt };
+  SIM = { frames, events, msgs, evidence, props, skipped, rulesOff: off, caseState, contained, landedAt, gridSwitched, vStopped, vGone, e41Blocked, linkedAt, arr, ms: performance.now() - t0, actions, fireMin, approved, storyAt };
   return SIM;
 }
 

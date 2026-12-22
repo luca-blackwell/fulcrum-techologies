@@ -1,9 +1,12 @@
 // The sheet at the bottom: what went wrong, the ways out, and who signs.
+import { MODELS } from './data.js';
 import { app, actions, $, stamp, lateCount } from './state.js';
 import { decide, PEOPLE, TWO_PEOPLE_OVER } from './policy.js';
 import { DeskClient, newRoom } from './desk-client.js';
 import { newKey, words, digestOf } from './desk.js';
 import { choose } from './session.js';
+import { isAsk } from './events.js';
+import { notes, noThanks } from './notes.js';
 import { esc, money, num, plural } from './util.js';
 
 const el = $('#sheet');
@@ -15,7 +18,7 @@ function hangUp() { desk?.close(); desk = null; }
 export function thinking() {
   const { title, nothing } = app.pending, n = lateCount(app.st, nothing);
   hangUp(); el.hidden = false; el.className = 'sheet glass';
-  el.innerHTML = `<div class="sh"><div><h2>${esc(title)}</h2><p>${n ? `If nobody acts, <b class="red">${plural(n, 'order')} ${n === 1 ? 'is' : 'are'} late</b> and it costs <b class="red">${money(nothing.fees)}</b>.` : 'No order is affected yet.'}</p></div></div>
+  el.innerHTML = `<div class="sh"><div><h2>${esc(title)}</h2><p>${isAsk(app.pending.hit) ? 'Looking for room in the week.' : n ? `If nobody acts, <b class="red">${plural(n, 'order')} ${n === 1 ? 'is' : 'are'} late</b> and it costs <b class="red">${money(nothing.fees)}</b>.` : 'No order is affected yet.'}</p></div></div>
     <div class="think"><canvas id="spark" width="900" height="120"></canvas><div class="tl"><span id="tried">Trying other plans…</span><span id="bestn"></span></div></div>`;
 }
 
@@ -35,18 +38,19 @@ export function progress(x, history, worst) {
 export function choices() {
   const p = app.pending, top = p.options.slice(0, 3);
   hangUp();
-  if (!lateCount(app.st, p.nothing) && p.options[0].total < 1) {
+  const ask = isAsk(p.hit), value = p.hit.kind === 'order' ? p.hit.qty * MODELS[p.hit.model].price : 0;
+  if (!ask && !lateCount(app.st, p.nothing) && p.options[0].total < 1) {
     el.innerHTML = `<div class="sh"><div><h2>${esc(p.title)}</h2><p>No order is affected. This week’s plan already had room for it.</p></div><button class="btn dark" data-act="0">Carry on</button></div>`;
     return;
   }
   el.className = 'sheet glass ready';
-  el.innerHTML = `<div class="sh"><div><h2>${['One way out', 'Two ways out', 'Three ways out'][top.length - 1]}</h2><p>${esc(p.title)}. Doing nothing costs <b class="red">${money(p.nothing.fees)}</b>.</p></div></div>
+  el.innerHTML = `<div class="sh"><div><h2>${ask ? 'Can we say yes?' : ['One way out', 'Two ways out', 'Three ways out'][top.length - 1]}</h2><p>${esc(p.title)}. ${ask ? `${value ? `It’s worth ${money(value)}. ` : ''}${p.nothing.fees > 1 ? `Squeezed in last, it would cost <b class="red">${money(p.nothing.fees)}</b> in late fees.` : 'There is room for it.'}` : `Doing nothing costs <b class="red">${money(p.nothing.fees)}</b>.`}</p></div>${ask ? '<button class="btn light" data-decline>Say no</button>' : ''}</div>
     <div class="opts">${top.map(option).join('')}</div>
     <p class="foot">${num(p.tried)} possible weeks simulated in ${(p.ms / 1000).toFixed(1)} seconds, on this device.</p>`;
 }
 function option(o, i) {
   const spend = o.spend < -0.5 ? `Saves ${money(-o.spend)} of outside work` : `${money(Math.max(0, o.spend))} to do it`;
-  return `<article class="opt${i ? '' : ' best'}"><div class="oth"><h3>${esc(o.name)}</h3>${i ? '' : '<span>Cheapest</span>'}</div><p>${esc(o.say)}</p>
+  return `<article class="opt${i ? '' : ' best'}"><div class="oth"><h3>${esc(isAsk(app.pending.hit) && o.id !== 'later' ? 'Yes, ' + o.name[0].toLowerCase() + o.name.slice(1) : o.name)}</h3>${i ? '' : '<span>Cheapest</span>'}</div><p>${esc(o.say)}</p>
     <b class="tot">${money(o.total)}</b><ul><li>${o.late ? `<span class="red">${plural(o.late, 'order')} late</span>` : 'Every order on time'}</li><li>${spend}</li><li title="The same plan run through 100 weeks where jobs run long and machines jam">In a rough week: ${money(o.rough?.mid ?? o.total)}</li></ul>
     <button class="btn ${i ? 'light' : 'dark'}" data-act="${i}">${o.spend > TWO_PEOPLE_OVER ? 'Ask for approval' : 'Approve'}</button>
     <small class="proof" title="Worked out separately: no plan of this kind, however clever, can cost less than this">${o.total - o.floor < 1 ? 'Proven: can’t be done for less' : `Proven minimum: ${money(o.floor)}`}</small></article>`;
@@ -59,11 +63,21 @@ const picked = () => app.pending?.options?.[app.pending.pick];
 function settle(o, who, signed = []) {
   const v = decide(who, { type: 'approve_plan', amount: Math.max(0, o.spend), signed });
   if (!v.ok) return v;
-  app.s = choose(app.s, { lever: o.id, prio: o.prio, bias: o.bias });
+  const before = app.s, hit = app.pending.hit;
+  app.s = choose(before, { lever: o.id, prio: o.prio, bias: o.bias });
+  app.notes = app.storm ? null : notes(before, app.s, o.id);
   const names = [...signed, who].map((p) => PEOPLE[p].name).join(' and ');
   app.log.add(stamp(), names, `Approved “${o.name}” for ${money(Math.max(0, o.spend))}`);
   app.pending = null; closeSheet(); actions.approved();
   return v;
+}
+
+// A customer’s question can also get a no: the week goes back to how it was.
+function decline() {
+  const p = app.pending; if (!p?.options || !app.undo) return;
+  app.notes = noThanks(app.st, p.hit);
+  app.log.add(stamp(), PEOPLE.dana.name, `Said no: ${p.title}`);
+  app.s = app.undo; app.pending = null; closeSheet(); actions.declined();
 }
 
 // Dana runs the floor and asks. Big spending needs a second person.
@@ -130,5 +144,6 @@ el.onclick = (e) => {
   else if (d.sign) sign(d.sign);
   else if (d.phone != null) signOnPhone();
   else if (d.back != null) choices();
+  else if (d.decline != null) decline();
   else if (d.storm) actions.stormAction(d.storm);
 };

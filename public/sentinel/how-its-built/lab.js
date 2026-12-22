@@ -625,8 +625,31 @@ async function resimLab() {
   runIt();
 }
 
+// ============================================================= 8. RULES LAB
+async function rulesLab() {
+  const out = $('#rl-out'); if (!out) return;
+  const E = await import('../js/engine.js');
+  const rows = [];
+  let total = 0;
+  for (const r of E.RULES) {
+    const S = E.run([{ type: 'rule', id: r.id, on: false, t: 0, by: 'You' }]);
+    total += S.ms;
+    const lost = [];
+    if (!S.vStopped) lost.push('the pilot gets away');
+    if (!S.contained) lost.push('the fire is not contained');
+    if (S.e41Blocked) lost.push('Engine 41 drives into the fire');
+    if (!S.gridSwitched) lost.push('the hospital goes onto backup power');
+    if (!S.props.P7) lost.push('nobody is told to leave Pine Hollow');
+    if (!S.props.P8) lost.push('the evidence is never sealed');
+    if (!S.props.P4 && !lost.length) lost.push('no drone maps the real fire edge (the forecast still holds tonight)');
+    if (!S.props.P1 && S.vStopped) lost.splice(0, 0, 'no drone follows the intruder (the plate camera still finds the SUV)');
+    rows.push(`<div class="row"><span><b>${r.id}</b> off · ${esc(r.then.charAt(0).toLowerCase() + r.then.slice(1))}</span><span class="${lost.length && !lost[0].includes('(') ? 'bad' : 'warn'}">${esc(lost.join('; ') || 'nothing changes')}</span></div>`);
+  }
+  out.innerHTML = rows.join('') + `<div class="ms">${E.RULES.length} full replays of the night, ${total.toFixed(0)} ms in your browser</div>`;
+}
+
 // ------------------------------------------------------------------ boot
-const sections = [['#lab-fire', fireLab], ['#lab-track', trackLab], ['#lab-tdoa', tdoaLab], ['#lab-sat', satLab], ['#lab-los', losLab], ['#lab-evac', evacLab], ['#lab-resim', resimLab]];
+const sections = [['#lab-fire', fireLab], ['#lab-track', trackLab], ['#lab-tdoa', tdoaLab], ['#lab-sat', satLab], ['#lab-los', losLab], ['#lab-evac', evacLab], ['#lab-resim', resimLab], ['#lab-rules', rulesLab]];
 (async () => {
   // The tracker and satellite labs need no terrain; the rest wait for it.
   trackLab(); satLab();
