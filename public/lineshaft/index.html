@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e9e9e8">
+<title>Lineshaft · Break a factory, watch it recover · Built by Fulcrum</title>
+<meta name="description" content="A live demo of a pump factory in Ohio. Break any machine, see which orders run late, and watch Lineshaft replan the whole week. Everything is simulated in your browser.">
+<link rel="canonical" href="https://www.fulcrum.contact/lineshaft/">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="lineshaft.css">
+<link rel="modulepreload" href="/sentinel/js/vendor/three.core.min.js">
+<link rel="modulepreload" href="/sentinel/js/vendor/three.module.min.js">
+<link rel="modulepreload" href="/sentinel/js/vendor/OrbitControls.js">
+<link rel="modulepreload" href="js/data.js">
+<link rel="modulepreload" href="js/session.js">
+<link rel="modulepreload" href="js/orders.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/planner.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/own.js">
+<link rel="modulepreload" href="js/csv.js">
+<link rel="modulepreload" href="js/plan-pool.js">
+<link rel="modulepreload" href="js/ledger.js">
+<link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/paths.js">
+<link rel="modulepreload" href="js/gantt.js">
+<link rel="modulepreload" href="js/trace.js">
+<link rel="modulepreload" href="js/state.js">
+<link rel="modulepreload" href="js/cards.js">
+<link rel="modulepreload" href="js/sheet.js">
+<link rel="modulepreload" href="js/policy.js">
+<link rel="modulepreload" href="js/desk-client.js">
+<link rel="modulepreload" href="js/desk.js">
+<link rel="modulepreload" href="js/panels.js">
+<link rel="modulepreload" href="js/risk.js">
+<link rel="modulepreload" href="js/design.js">
+<link rel="modulepreload" href="js/tour.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/storm.js">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fulcrum Technologies">
+<meta property="og:title" content="Lineshaft · a live demo built by Fulcrum">
+<meta property="og:description" content="Break any machine in the factory and watch the whole week replan itself.">
+<meta property="og:url" content="https://www.fulcrum.contact/lineshaft/">
+<meta property="og:image" content="https://www.fulcrum.contact/img/og-lineshaft.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://www.fulcrum.contact/img/og-lineshaft.jpg">
+</head>
+<body>
+<header class="top">
+  <a class="fl" href="/" title="Back to Fulcrum"><img src="/img/fulcrum-icon.png" alt="" width="22" height="22"><span>Built by <b>Fulcrum</b></span></a>
+  <div class="brand"><b>Lineshaft</b><span id="where">Brightwater Pumps, Dayton, Ohio</span></div>
+  <div class="tr"><button class="ghost" id="tourb">Watch the tour</button><a class="ghost" id="hib" href="how-its-built/">How it's built</a><button class="ghost" id="reset">Start over</button></div>
+</header>
+
+<main id="app">
+  <div id="floor" aria-label="The factory floor in 3D"></div>
+  <div id="labels" aria-hidden="true"></div>
+
+  <section class="score glass" id="score" aria-live="polite">
+    <small id="scorel">Cost of delays this week</small>
+    <b id="cost">$0</b>
+    <p id="costs">Every order ships on time</p>
+    <div class="ab" id="ab" hidden role="group" aria-label="Compare"><button data-ab="with" class="on">With Lineshaft</button><button data-ab="without">Without</button></div>
+  </section>
+
+  <nav class="tools glass" id="tools" aria-label="Things to try">
+    <button data-tool="weak"><svg viewBox="0 0 20 20"><path d="M10 3.2l7.2 12.6H2.8z"/><path d="M10 8v3.6M10 13.6v.1"/></svg><span>Weak spots</span></button>
+    <button data-tool="storm"><svg viewBox="0 0 20 20"><path d="M11.2 2.5L4.8 11h4.4l-.9 6.5L15.2 9h-4.6z"/></svg><span>Worst week</span></button>
+    <button data-tool="recall"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg><span>Find a bad part</span></button>
+    <button data-tool="design"><svg viewBox="0 0 20 20"><path d="M3 10h14M6 6.5v7M14 6.5v7"/><circle cx="10" cy="10" r="2.6"/></svg><span>Change the design</span></button>
+    <button data-tool="own"><svg viewBox="0 0 20 20"><path d="M10 13V3.5M6.5 7L10 3.5 13.5 7M3.5 12.5v3a1 1 0 001 1h11a1 1 0 001-1v-3"/></svg><span>Use your own orders</span></button>
+    <button data-tool="log"><svg viewBox="0 0 20 20"><path d="M5 3h10v14H5zM7.5 7h5M7.5 10h5M7.5 13h3"/></svg><span>Decision log</span></button>
+  </nav>
+
+  <aside class="orders glass" id="orders" aria-label="Orders"></aside>
+  <aside class="panel glass" id="panel" hidden></aside>
+  <div class="card glass" id="card" hidden></div>
+  <section class="sheet glass" id="sheet" hidden aria-live="polite"></section>
+  <div class="hint" id="hint" hidden>Click any machine to break it</div>
+  <div class="toast" id="toast" hidden role="status"></div>
+</main>
+
+<footer class="time" id="time">
+  <div class="tctl">
+    <button class="play" id="play" aria-label="Pause"><svg viewBox="0 0 16 16" width="13" height="13"><path id="playi" fill="currentColor" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+    <button class="spd" id="spd" title="Playback speed">1×</button>
+    <div class="clk"><b id="clk">Tue 9:40 AM</b><small id="shift">Day shift</small></div>
+    <button class="ghost gx" id="gx" aria-expanded="false">Show schedule</button>
+  </div>
+  <div class="gwrap"><canvas id="gantt" aria-label="Schedule: one row per machine, one bar per job"></canvas><div class="tip" id="tip" hidden></div></div>
+</footer>
+<noscript><p style="padding:24px">This demo needs JavaScript. You can write to <a href="mailto:luca@fulcrum.contact">luca@fulcrum.contact</a> instead.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
