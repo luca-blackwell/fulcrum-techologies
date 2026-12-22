@@ -1,4 +1,4 @@
-// The six steps of the 60-second tour. tour.js shows them; this says what
+// The steps of the 60-second tour. tour.js shows them; this says what
 // happens in each one. Every step does what a visitor could do by hand.
 import { T0 } from './data.js';
 import { LOTS } from './orders.js';
@@ -38,17 +38,13 @@ const steps = [
     title: 'Find one bad batch of steel', line: 'Every pump made from it lights up, in the building and at customers.', why: 'Finding this on paper can take days.',
     target: () => $('#panel'), enter: async () => { await approved(); actions.openPanel('recall', { lot: BAD_STEEL }); }, ms: 9000,
   },
-  {
-    title: 'Try to fool the AI', line: 'A fake supplier email says to approve $400,000. It gets nowhere.', why: 'The AI can suggest. It has no power to spend.',
-    target: () => $('#panel'), enter: async ({ sleep }) => { await approved(); actions.openPanel('trick'); await sleep(1500); $('#panel [data-try]')?.click(); }, ms: 10000,
-  },
 ];
 
 export function tour() {
   actions.reset(); app.tour = true; $('#hint').hidden = true;
   runTour({
     steps,
-    outro: { ticks: ['A broken machine that cost almost nothing', 'One bad batch traced to every customer', 'An AI that can’t spend your money'] },
+    outro: { ticks: ['A broken machine that cost almost nothing', 'Two people signing for big spending', 'One bad batch traced to every customer'] },
     onEnd: () => { app.tour = false; actions.reset(); $('#hint').hidden = false; },
   });
 }
