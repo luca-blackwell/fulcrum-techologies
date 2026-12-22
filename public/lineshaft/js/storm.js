@@ -14,6 +14,9 @@ const PROBLEMS = [
   { at: T0 + 2100, hit: { kind: 'person', s: 8 } },
   { at: T0 + 2500, hit: { kind: 'machine', m: machineAt('T2') } },
 ];
+// A visitor's own week starts on Monday and all its parts are already in, so the
+// problems come sooner and a drill breaks in place of the late truck.
+const OWN = PROBLEMS.map((p, k) => ({ at: T0 + 100 + k * 160, hit: p.hit.kind === 'delivery' ? { kind: 'machine', m: machineAt('DR') } : p.hit }));
 const FAST = 420; // open minutes per second between problems
 const el = $('#sheet');
 let rows = [];
@@ -29,10 +32,11 @@ function draw(doing) {
 }
 
 export async function storm() {
-  actions.reset(); app.storm = true; rows = [];
+  const list = app.own ? OWN : PROBLEMS;
+  actions.reset(app.own); app.storm = true; rows = [];
   const job = app.job, live = () => app.storm && app.job === job;
   actions.setPlay(true); draw();
-  for (const p of PROBLEMS) {
+  for (const p of list) {
     app.rush = FAST; actions.setPlay(true);
     while (live() && app.t < p.at) await new Promise((r) => setTimeout(r, 40));
     if (!live()) return;

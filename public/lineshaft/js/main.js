@@ -1,9 +1,8 @@
 // Lineshaft: starts the demo, runs the clock, and passes changes between the
 // factory (session.js), the 3D floor, the schedule and the panels.
-import { MACHINES, SEATS, T0, ITEMS, MODELS, COMPANY, seedLots } from './data.js';
-import { freshState } from './engine.js';
-import { search } from './planner.js';
+import { MACHINES, SEATS, T0, ITEMS, MODELS, COMPANY } from './data.js';
 import { begin, strike } from './session.js';
+import { ownWeek } from './own.js';
 import { solveAll } from './plan-pool.js';
 import { Ledger } from './ledger.js';
 import { createScene } from './scene.js';
@@ -16,21 +15,17 @@ import { openPanel, closePanel, panelTick } from './panels.js';
 import { openingCard } from './tour.js';
 import { tour, TOUR_T } from './story.js';
 import { storm, stormAction } from './storm.js';
-import { esc, money, when, clock, dayName, clamp, plural } from './util.js';
+import { esc, money, num, when, clock, dayName, clamp, plural } from './util.js';
 
 const BUDGET = 1400; // weeks simulated for each way out
 const params = new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------- starting a week
-function ownWeek(own) {
-  const st = freshState(own.orders, seedLots(own.orders).map((l) => ({ ...l, wall: 14 * 1440 })));
-  st.t = T0;
-  return begin(st, search(st, { budget: 900 }).res);
-}
+// own: a visitor's order list, as read by own.js.
 function reset(own = null, { keepPanel = false } = {}) {
   app.job++;
   Object.assign(app, {
-    s: own ? ownWeek(own) : begin(), t: own ? T0 + 30 : START, own: !!own, log: new Ledger(),
+    s: own ? ownWeek(own) : begin(), t: own ? T0 + 30 : START, own, log: new Ledger(),
     events: [], showAlt: false, pending: null, storm: false, rush: 0, risk: null,
   });
   if (!keepPanel) closePanel();
@@ -73,7 +68,7 @@ function orders() {
   const row = ({ o, k, end }) => {
     const l = app.late.has(k), d = end - o.due;
     const right = l ? '+' + (d >= 1440 ? (d / 1440).toFixed(1) + ' days' : Math.max(1, Math.round(d / 60)) + ' h') : `${dayName(o.due)} ${clock(o.due).replace(':00', '')}`;
-    return `<li><button data-o="${k}" class="${l ? 'late' : ''}${app.sel === k ? ' on' : ''}"><i></i><span><b>${esc(o.customer)}</b><small>${o.qty} ${esc(o.product || MODELS[o.model].name)}</small></span><em>${right}</em></button></li>`;
+    return `<li><button data-o="${k}" class="${l ? 'late' : ''}${app.sel === k ? ' on' : ''}"><i></i><span><b>${esc(o.customer)}</b><small>${num(o.asked ?? o.qty)} ${esc(o.product || MODELS[o.model].name)}</small></span><em>${right}</em></button></li>`;
   };
   $('#orders').innerHTML = `<div class="oh"><b>${app.own ? 'Your orders' : 'Orders'}</b><span>${late ? `<i class="r"></i>${late} late` : '<i></i>All on time'}</span></div><ul>${list.map(row).join('')}</ul>`;
 }

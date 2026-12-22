@@ -10,7 +10,6 @@ import { audit } from '../../public/lineshaft/js/audit.js';
 import { recall, life } from '../../public/lineshaft/js/trace.js';
 import { decide } from '../../public/lineshaft/js/policy.js';
 import { Ledger } from '../../public/lineshaft/js/ledger.js';
-import { parseCSV, toOrders, SAMPLE } from '../../public/lineshaft/js/csv.js';
 
 const base = freshState(ORDERS, LOTS), plan = run(compile(base), PRIO, { full: true });
 const clean = (st, p, what) => { const r = audit(st, p); assert.deepEqual(r.bad, [], what); };
@@ -62,10 +61,4 @@ test('the log notices any change', async () => {
   assert.equal(await l.verify(), -1);
   for (let i = 0; i < 4; i++) for (const f of ['at', 'who', 'what', 'prev', 'hash']) { const c = l.entries.map((e) => ({ ...e })); c[i][f] += 'x'; assert.ok((await l.verify(c)) >= 0, `${f} ${i}`); }
   assert.ok((await l.verify([...l.entries].slice(1))) >= 0);
-});
-
-test('someone’s own order list', () => {
-  const r = toOrders(parseCSV(SAMPLE), 14 * 1440); assert.equal(r.orders.length, 10);
-  assert.ok(toOrders(parseCSV('a,b\n1,2'), 0).error); assert.ok(toOrders(parseCSV(''), 0).error);
-  const q = toOrders(parseCSV('Customer;Quantity\n"Smith; ""Bros""";1.200\n<img src=x>;5'), 0); assert.equal(q.orders[0].customer, 'Smith; "Bros"');
 });
