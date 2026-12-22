@@ -45,9 +45,13 @@ Page (`public/atlas/js/`): `main.js` starts everything, `story.js` tells the sto
 
 ## Lineshaft demo
 
-`public/lineshaft/` is a third demo: a pump factory you can break. Vanilla JS modules, no build step; it uses the three.js copy in `public/sentinel/js/vendor/`. `js/engine.js` simulates the factory (machines, people, lots, calendar), `planner.js` searches for the cheapest plan and computes a lower bound, `plan-pool.js` + `plan-worker.js` run one option per Web Worker, `trace.js` does recalls, `policy.js` is the approval gate and `ledger.js` the signed log. `audit.js` checks any plan against the factory's rules. `scene.js` draws the floor from `(plan, time)`. `orders.js` holds the order book and the starting plan; if you change orders, routes or run times, search for a new `PRIO`.
+`public/lineshaft/` is a third demo: a pump factory you can break. Vanilla JS modules, no build step; it uses the three.js copy in `public/sentinel/js/vendor/`. `js/session.js` is the week as a list of acts (what broke, what was picked): pure, so the server can replay it. `js/engine.js` simulates the factory (machines, people, lots, calendar), `planner.js` searches for the cheapest plan and computes a lower bound, `plan-pool.js` + `plan-worker.js` run one option per Web Worker, `trace.js` does recalls, `policy.js` is the approval gate and `ledger.js` the signed log. `audit.js` checks any plan against the factory's rules. `scene.js` draws the floor from `(plan, time)`. `orders.js` holds the order book and the starting plan; if you change orders, routes or run times, search for a new `PRIO`.
 
-Run `node --test` after changing the engine or planner. Add `?debug` to expose `window.__lineshaft`, `?skip` to skip the opening card and `?q=1`, `2` or `3` to force a graphics tier.
+On screen, `state.js` holds what is showing, `cards.js`, `sheet.js` and `panels.js` draw the interface, `risk.js` finds the weak spots, `storm.js` runs the worst week, `story.js` + `tour.js` are the tour, and `main.js` ties them together.
+
+Signing on a phone: `js/desk.js` holds the rules (replay the week, compare the price, check signatures) and `src/approvals.js` runs them in a Durable Object at `/api/lineshaft/:id`. `approve/` is the phone page. Orders a visitor loads themselves are never sent, so those can only be signed on the same device. To try it locally run `npx wrangler dev`.
+
+Run `node --test "test/**/*.test.mjs"` after any change; GitHub runs it on every pull request. Add `?debug` to expose `window.__lineshaft`, `?skip` to skip the opening card and `?q=1`, `2` or `3` to force a graphics tier.
 
 ## How it's built pages
 

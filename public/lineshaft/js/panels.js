@@ -1,7 +1,9 @@
-// The five things to try beside the floor: recall, design, trick the AI, your
-// own orders, and the log.
-import { app, mark, nowWall, closeCard, orderCard, reset, setPlay } from './main.js';
-import { ITEMS, ROUTE, G, MODELS } from './data.js';
+// The things to try beside the floor: weak spots, recall, design, trick the AI,
+// your own orders, and the log.
+import { app, actions, nowWall, isDown } from './state.js';
+import { closeCard, orderCard, machineCard } from './cards.js';
+import { scan } from './risk.js';
+import { ITEMS, ROUTE, G, MODELS, MACHINES } from './data.js';
 import { recall } from './trace.js';
 import { MATERIALS, shaft, NEEDED } from './design.js';
 import { search } from './planner.js';
@@ -12,18 +14,36 @@ import { esc, money, num, when, plural } from './util.js';
 
 const el = document.querySelector('#panel');
 const $ = (s) => el.querySelector(s);
-let open = null, S = {};
+let open = null, S = {}, stop = null;
+const mark = (m) => actions.mark(m);
 const head = (t, p) => `<button class="x" data-x aria-label="Close">×</button><h2>${t}</h2><p class="m">${p}</p>`;
 
 export function openPanel(name, arg = {}) {
   if (open === name && !Object.keys(arg).length) return closePanel();
-  mark(null); open = name; S = {}; el.hidden = false; el.scrollTop = 0; el.className = 'panel glass p-' + name;
+  leave(); app.scene.aside(true); open = name; S = {}; el.hidden = false; el.scrollTop = 0; el.className = 'panel glass p-' + name;
   document.querySelectorAll('#tools button').forEach((b) => b.classList.toggle('on', b.dataset.tool === name));
-  ({ recall: pRecall, design: pDesign, trick: pTrick, own: pOwn, log: pLog })[name](arg);
+  ({ weak: pWeak, recall: pRecall, design: pDesign, trick: pTrick, own: pOwn, log: pLog })[name](arg);
 }
-export function closePanel() { open = null; el.hidden = true; mark(null); document.querySelectorAll('#tools button.on').forEach((b) => b.classList.remove('on')); }
+function leave() { stop?.(); stop = null; app.risk = null; mark(null); app.scene.aside(false); }
+export function closePanel() { open = null; el.hidden = true; leave(); document.querySelectorAll('#tools button.on').forEach((b) => b.classList.remove('on')); }
 export function panelTick() { if (open === 'recall' && S.lot != null) showRecall(); }
 el.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) closePanel(); });
+
+// ---------------------------------------------------------------- weak spots
+// What each machine would cost if it broke right now, before anything has.
+function pWeak() {
+  actions.setPlay(false);
+  const rows = new Map(); app.risk = rows; let done = false;
+  const draw = () => {
+    const list = [...rows.values()].sort((a, b) => b.nothing - a.nothing), top = Math.max(1, list[0]?.nothing || 1);
+    el.innerHTML = head('Weak spots', 'What it costs if a machine breaks right now.') + (done && list.length ? `<p class="say b"><b>${esc(MACHINES[list[0].m].name)} is the one to worry about.</b> ${money(list[0].nothing)} if nobody acts, about ${money(list[0].best)} with the right plan.</p>` : `<p class="m">Breaking all ${MACHINES.length} machines, one at a time…</p>`)
+      + `<ul class="wk">${list.map((r) => `<li><button data-m="${r.m}"><span><b>${esc(MACHINES[r.m].name)}</b><em>${r.nothing < 1 ? 'No cost' : money(r.nothing)}</em></span><u><i style="width:${r.nothing / top * 100}%"></i><i class="g" style="width:${r.best / top * 100}%"></i></u></button></li>`).join('')}</ul>
+      ${done ? '<p class="fine"><i class="dot r"></i>Nobody acts &nbsp; <i class="dot g"></i>With the best plan. Click one to break it.</p>' : ''}`;
+  };
+  el.onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) { const m = Number(b.dataset.m); closePanel(); machineCard(m); } };
+  draw();
+  stop = scan(app.s, Math.max(app.t, app.st.t), isDown, (r) => { rows.set(r.m, r); draw(); }, () => { done = true; draw(); });
+}
 
 // ---------------------------------------------------------------- one bad batch
 function pRecall({ lot, item }) {
@@ -57,7 +77,7 @@ function pDesign() {
     <label class="rng">Thickness <b id="dv"></b><input type="range" id="dr" min="22" max="44" step="1" value="32" aria-label="Shaft thickness in millimetres"></label><div id="dout"></div>`;
   const now = shaft(MATERIALS[0], 32);
   let timer = 0;
-  const base = app.plan.fees;
+  const base = app.plan.fees; // late fees as they stand
   const draw = () => {
     const m = MATERIALS[S.mat], s = shaft(m, S.d), ok = s.safety >= NEEDED;
     el.querySelectorAll('[data-mat]').forEach((b) => b.classList.toggle('on', Number(b.dataset.mat) === S.mat)); $('#dv').textContent = `${S.d} mm`;
@@ -103,7 +123,7 @@ function pOwn() {
   const go = (text) => {
     const r = toOrders(parseCSV(text), 14 * 1440), out = $('#oout');
     if (r.error) { out.innerHTML = `<p class="say"><b class="red">That didn’t work.</b> ${esc(r.error)}</p>`; return; }
-    reset(r); closeCard();
+    actions.reset(r, { keepPanel: true });
     out.innerHTML = `<p class="say"><b>${plural(r.orders.length, 'order')} loaded.</b> ${plural(r.products.length, 'product')} matched to this factory’s routes.${r.scaled ? ' Quantities are scaled down to fit one week.' : ''}${r.skipped ? ` ${plural(r.skipped, 'row')} skipped.` : ''}</p><p class="m">Now close this and break a machine.</p>`;
   };
   const read = async (f) => { if (!f) return; if (f.size > LIMITS.bytes) { $('#oout').innerHTML = '<p class="say"><b class="red">That file is too big.</b> Keep it under 500 KB.</p>'; return; } if (/\.xlsx?$/i.test(f.name)) { $('#oout').innerHTML = '<p class="say"><b class="red">That’s an Excel file.</b> Save it as CSV first.</p>'; return; } go(await f.text()); };

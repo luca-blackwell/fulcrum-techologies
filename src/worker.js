@@ -1,4 +1,4 @@
-// fulcrum.contact: static site plus one small API for the live demo.
+// fulcrum.contact: static site plus a small API for the live demos.
 //
 // /api/room/:id is a WebSocket. Each id is a Durable Object that holds one live
 // session: the company's settings and the ordered list of changes made in it.
@@ -18,6 +18,9 @@
 // - The contact form's API key lives in Cloudflare, never in this repository.
 import { DurableObject } from 'cloudflare:workers';
 import { check } from '../public/demo/js/guard.js';
+import { APPROVAL } from './approvals.js';
+
+export { Approvals } from './approvals.js';
 
 const ROOM = /^\/api\/room\/([a-z0-9]{8,24})$/;
 const PROD_ORIGINS = /^https:\/\/(www\.)?fulcrum\.contact$|^https:\/\/[a-z0-9-]+-fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$|^https:\/\/fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$/;
@@ -41,6 +44,13 @@ export default {
       if (!originOk(req, url)) return text('Forbidden', 403);
       if (!(await limit(env, req, 'connect', 60, 600))) return text('Too many connections, try again in a few minutes', 429);
       return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
+    }
+    const a = url.pathname.match(APPROVAL); // Lineshaft: a second signature, see approvals.js
+    if (a) {
+      if (req.headers.get('Upgrade') !== 'websocket') return text('Expected a WebSocket', 426);
+      if (!originOk(req, url)) return text('Forbidden', 403);
+      if (!(await limit(env, req, 'approve', 60, 600))) return text('Too many requests, try again in a few minutes', 429);
+      return env.APPROVALS.get(env.APPROVALS.idFromName(a[1])).fetch(req);
     }
     if (url.pathname === '/api/contact') return contact(req, env);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
