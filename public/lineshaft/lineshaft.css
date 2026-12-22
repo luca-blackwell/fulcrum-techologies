@@ -184,3 +184,20 @@ textarea{width:100%;border:1px solid rgba(0,0,0,.12);border-radius:14px;backgrou
 .toast.dark{background:#0b0b0c;box-shadow:none}
 @media(max-width:760px){.signs.three{grid-template-columns:1fr}.phone{flex-direction:column;text-align:center}.wait{justify-content:center}.versus b{font-size:26px}.tools{overflow-x:auto;scrollbar-width:none}.tools button{flex:1 0 58px}#labels .heat:not(.h0):not(.h1){display:block!important;font-size:10px}.sheet.storm{max-height:calc(100% - 100px)}}
 @media(max-width:760px){.five small{display:block}}
+
+/* Messages */
+#unread{font-style:normal;font-size:11px;font-weight:650;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;display:grid;place-items:center;margin-left:auto}
+.msgs{list-style:none;display:grid;gap:4px;margin:0 -6px}.msgs button,.ping [data-in]{display:flex;gap:11px;width:100%;padding:8px 6px;border-radius:13px;text-align:left}.msgs button:hover{background:rgba(0,0,0,.045)}
+.msgs i,.ping i{flex:none;width:34px;height:34px;border-radius:50%;background:#0b0b0c;color:#fff;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:12px}
+.msgs span,.ping span{flex:1;min-width:0}.msgs b,.ping b{font-weight:600;font-size:13.5px;margin-right:6px}.msgs small{color:var(--mute);font-size:12px}.msgs em,.ping em{font-style:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.4;color:var(--ink2)}
+.write{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}.write textarea{resize:none}
+.bub{background:rgba(0,0,0,.05);border-radius:5px 18px 18px 18px;padding:11px 14px;animation:up .25s both}.bub small{color:var(--mute);font-size:12px;font-weight:500}.bub p{font-size:15px;line-height:1.45;overflow-wrap:anywhere}.bub.me{justify-self:end;align-self:flex-end;background:#0b0b0c;color:#fff;border-radius:18px 18px 5px 18px}.bub.me p{font-size:14px}
+mark{background:#ffe08a;color:inherit;border-radius:4px;padding:1px 2px;margin:0 -2px}
+.got{animation:up .3s .25s both}.got>small{color:var(--mute);font-size:12.5px;font-weight:500}.got dl{display:grid;grid-template-columns:auto 1fr;gap:0 16px;margin-top:4px}.got dt,.got dd{padding:8px 0;border-top:1px solid var(--line)}.got dt{color:var(--mute)}.got dd{font-weight:550}.got dd i{font-style:normal;font-weight:500;font-size:11.5px;color:var(--mute);background:rgba(0,0,0,.06);border-radius:6px;padding:2px 7px;margin-left:7px;white-space:nowrap}
+.chips.plain button{font-family:inherit;font-size:13px;font-weight:550;padding:9px 13px}
+.outs{list-style:none}.outs li{position:relative;padding:10px 0;border-top:1px solid var(--line)}.outs small{color:var(--mute);font-size:12.5px}.outs small b{color:var(--ink);font-weight:600}.outs p{font-size:13.5px;margin-top:2px}.outs li::after{content:"Sent";position:absolute;right:0;top:10px;font-size:12px;font-weight:600;color:var(--green);opacity:0;transition:opacity .3s}.outs .sent::after{opacity:1}
+.ping{position:absolute;left:14px;bottom:16px;width:330px;border-radius:18px;padding:5px 34px 5px 8px;z-index:15;animation:upc .35s both;background:rgba(255,255,255,.95)}
+@media(max-width:1180px){#unread{position:absolute;right:2px;top:2px;margin:0}}
+@media(max-width:760px){.ping{left:8px;right:8px;width:auto;bottom:86px}.ping:not([hidden])~.toast{bottom:160px}#unread{right:8px}}
+.sh .btn{flex:none;white-space:nowrap}
+@media(max-width:760px){.panel:not([hidden])~.toast{display:none}}

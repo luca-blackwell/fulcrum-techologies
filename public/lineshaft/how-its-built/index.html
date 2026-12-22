@@ -28,7 +28,7 @@
 <nav class="bnav">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Lineshaft</span></a>
-    <div class="toc" id="toc"><a href="#engine">Engine</a><a href="#planner">Planner</a><a href="#rough">Rough weeks</a><a href="#recall">Recall</a><a href="#gate">Security</a><a href="#server">Attacks</a><a href="#log">Log</a><a href="#floor">Graphics</a></div>
+    <div class="toc" id="toc"><a href="#engine">Engine</a><a href="#planner">Planner</a><a href="#rough">Rough weeks</a><a href="#recall">Recall</a><a href="#gate">Security</a><a href="#server">Attacks</a><a href="#log">Log</a><a href="#floor">Graphics</a><a href="#messages">Messages</a></div>
     <span class="sp"></span>
     <a class="pillb" href="/lineshaft/">Open Lineshaft</a>
   </div>
@@ -198,11 +198,30 @@
   </div>
 </section>
 
+<section class="part" id="messages">
+  <span class="num">09 · Messages</span>
+  <h2>It reads a text the way a colleague would.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Real problems don't arrive in a form. Someone texts that the grinder made a bang. Lineshaft works out what happened, asks when something is missing, and tells you what it assumed.</p>
+      <p>Once a plan is approved, it writes the replies: new dates for customers, orders for suppliers, the next job for people on the floor.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>A rule-based reader, on the device.</b> It matches the factory's own machines, people, suppliers and customers, forgives small spelling mistakes, and resolves dates like "Monday instead" against the simulated clock. A missing detail becomes a question, and the answer is read together with the original message.</p>
+      <p>What it returns is a proposal. <code>clean()</code> checks every field against the current week before anything changes, and the server runs the same check when a second person signs. A company with messier messages would put a language model in this spot, behind the same check.</p>
+      <span class="src">public/lineshaft/js/read.js, events.js, notes.js</span></div>
+  </div>
+  <div class="lab">
+    <div class="lh"><span class="t"><i></i>Live lab: write a message. It's Tuesday, 9:40 AM</span></div>
+    <div class="lb"><div class="side" style="border-left:0"><div class="ctl"><label for="m-in">Your message</label><textarea id="m-in" rows="3" maxlength="400" style="width:100%;padding:11px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);font:inherit;resize:none;background:rgba(255,255,255,.06);color:inherit">mei is sick, back thursday</textarea></div></div>
+    <div class="side"><div class="out" id="m-out" aria-live="polite"></div></div></div>
+  </div>
+</section>
+
 <section class="part">
   <h2>What's real and what isn't.</h2>
   <div class="honest">
-    <div><h3>Real</h3><ul><li>The simulation, the planner and the minimum cost</li><li>Part tracing, down to each serial number</li><li>The approval rules, the signed log and the server's own check when you sign on a phone</li><li>Shaft strength, from standard formulas and typical material values</li></ul></div>
-    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>No sign-in: you play both managers, and whoever scans the code is Robert</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
+    <div><h3>Real</h3><ul><li>The simulation, the planner and the minimum cost</li><li>Part tracing, down to each serial number</li><li>The approval rules, the signed log and the server's own check when you sign on a phone</li><li>Reading messages, including the ones you write, and the replies</li><li>Shaft strength, from standard formulas and typical material values</li></ul></div>
+    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>No sign-in: you play both managers, and whoever scans the code is Robert</li><li>The first messages in the inbox. No email or text is ever sent</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
   </div>
 </section>
 <div class="end">

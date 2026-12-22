@@ -10,6 +10,8 @@ import { Ledger } from '../js/ledger.js';
 import { Desk, newKey, words, digestOf } from '../js/desk.js';
 import { DeskClient, newRoom } from '../js/desk-client.js';
 import { begin, strike, choose } from '../js/session.js';
+import { read } from '../js/read.js';
+import { describe } from '../js/events.js';
 import { esc, money, num, when } from '../js/util.js';
 
 const $ = (s) => document.querySelector(s);
@@ -131,3 +133,15 @@ async function chain() {
 gate(); chain();
 // Run the first plan when the lab scrolls into view, so the page itself opens fast.
 new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); plan(); } }, { rootMargin: '300px' }).observe($('#lab-plan'));
+
+// ---------------------------------------------------------------- lab: read a message
+const week = begin(), nine40 = T0 + 1180;
+function reading() {
+  const r = read($('#m-in').value, { s: week, t: nine40 });
+  let html = '';
+  if (r.kind === 'say') html = `<div class="say">${esc(r.say)}</div>`;
+  if (r.kind === 'ask') html = `<div class="say"><b>${esc(r.question)}</b> ${r.options.map((o) => esc(o.label)).join(', ')}</div>`;
+  if (r.kind === 'hit') { const s = strike(week, nine40, r.hit); html = `<div class="big">${esc(describe(s))}</div>${r.chips.map((c) => `<div class="row"><span>${esc(c.label)}</span><span>${esc(c.value)}${c.guess ? ' (assumed)' : ''}</span></div>`).join('')}<div class="row"><span>If nobody acts</span><span>${money(s.plan.fees)} in late fees</span></div><pre>${esc(JSON.stringify(r.hit))}</pre>`; }
+  $('#m-out').innerHTML = html;
+}
+$('#m-in').oninput = reading; reading();
