@@ -13,6 +13,7 @@ export function audit(st, plan) {
     if (m < NM) { ok(MACHINES[m].g === o.g, `job ${i} is on the wrong kind of machine`); ok(s >= 0 && SEATS[s].skill === o.skill, `job ${i} has nobody qualified`); }
     for (const p of o.pre) ok(a >= plan.end[p] - E, `job ${i} starts before its parts are ready`);
     if (m < NM) (byM.get(m) || byM.set(m, []).get(m)).push(i);
+    if (m < NM) for (const w of st.windows || []) if (w.m === m) ok(b <= w.a + E || a >= w.b - E, `job ${i} runs during a planned repair`);
     if (s >= 0) (byS.get(s) || byS.set(s, []).get(s)).push(i);
     const k = `${o.order}/${o.step}`; units.set(k, (units.get(k) || 0) + o.qty);
     for (const [l, q] of plan.use[i] || []) { used[l] += q; if (!st.fixed[i]) ok(st.cal.work(st.lots[l].wall) <= a + E, `job ${i} used parts that had not arrived`); }

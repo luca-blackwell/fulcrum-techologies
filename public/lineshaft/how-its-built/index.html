@@ -28,7 +28,7 @@
 <nav class="bnav">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Lineshaft</span></a>
-    <div class="toc" id="toc"><a href="#engine">Engine</a><a href="#planner">Planner</a><a href="#rough">Rough weeks</a><a href="#recall">Recall</a><a href="#gate">Security</a><a href="#server">Attacks</a><a href="#log">Log</a><a href="#floor">Graphics</a><a href="#messages">Messages</a></div>
+    <div class="toc" id="toc"><a href="#engine">Engine</a><a href="#planner">Planner</a><a href="#rough">Rough weeks</a><a href="#recall">Recall</a><a href="#gate">Security</a><a href="#server">Attacks</a><a href="#log">Log</a><a href="#floor">Graphics</a><a href="#messages">Messages</a><a href="#health">Health</a><a href="#ahead">Planning</a></div>
     <span class="sp"></span>
     <a class="pillb" href="/lineshaft/">Open Lineshaft</a>
   </div>
@@ -217,11 +217,46 @@
   </div>
 </section>
 
+<section class="part" id="health">
+  <span class="num">10 · Machine health</span>
+  <h2>It gives a range, and the range is honest.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>A worn bearing shakes a little more every day, then a lot more. Lineshaft draws the curve through the readings and says when the machine will probably stop. It never pretends to know the exact hour.</p>
+      <p>Then it tries a repair in every slot of the week and picks the cheapest one.</p>
+      <p class="why">A range is only useful if it's right as often as it says. Check that below.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>A Bayesian fit of an exponential wear curve.</b> For 40 possible speeds of wear, a weighted least-squares fit gives the curve and its uncertainty. Futures are sampled from all of them in proportion to how well they explain the readings. The range runs from the 7th to the 93rd percentile, cut so that it holds about 8 times in 10 on bearings it has never seen.</p>
+      <p>Wear counts running minutes, so moving work to another machine also moves the date. Each repair slot is then a full replanning, priced as the repair, plus late fees, plus the chance it breaks first times what that would cost.</p>
+      <span class="src">public/lineshaft/js/health.js, service.js</span></div>
+  </div>
+  <div class="lab">
+    <div class="lh"><span class="t"><i></i>Live lab: wear out 300 bearings</span><span class="hint">Every one wears at a different speed.</span></div>
+    <div class="lb"><div class="side" style="border-left:0"><button class="lbtn" id="h-go">Wear them out</button></div><div class="side"><div class="out" id="h-out" aria-live="polite">The range should hold about 8 times in 10.</div></div></div>
+  </div>
+</section>
+
+<section class="part" id="ahead">
+  <span class="num">11 · Planning ahead</span>
+  <h2>Move a job, quote a date, or buy a machine on paper.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Drag a job in the schedule and the price shows before you let go. Keep your move and Lineshaft rearranges the rest around it.</p>
+      <p>Quotes and what-ifs run on a copy of the factory. A quote tries the order on eight dates. A what-if runs the whole order book again with the new machine in it.</p>
+      <p>A plan that only works when nothing goes wrong isn't worth much. So every plan can be run through 200 uneven weeks, where jobs run long and machines jam.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Two searches, one engine.</b> Normal planning searches over priorities. A manual move works on the machines' lists instead: one run with fixed sequences takes about half a millisecond, which is why the price can follow your hand. The repair is a local search over those lists that rejects anything that undoes your move.</p>
+      <p>A safer plan is judged on 30 uneven weeks at once, then scored on 200 weeks it never saw. If it isn't at least 5% better there, it isn't offered. A list that comes from outside has to hold every open job exactly once, on a machine that can do it, and be possible to finish.</p>
+      <p>Each of these screens loads when it is opened, and the long sums run in Web Workers.</p>
+      <span class="src">public/lineshaft/js/lists.js, quote.js, whatif.js, numbers.js, bench.js</span></div>
+  </div>
+</section>
+
 <section class="part">
   <h2>What's real and what isn't.</h2>
   <div class="honest">
-    <div><h3>Real</h3><ul><li>The simulation, the planner and the minimum cost</li><li>Part tracing, down to each serial number</li><li>The approval rules, the signed log and the server's own check when you sign on a phone</li><li>Reading messages, including the ones you write, and the replies</li><li>Shaft strength, from standard formulas and typical material values</li></ul></div>
-    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>No sign-in: you play both managers, and whoever scans the code is Robert</li><li>The first messages in the inbox. No email or text is ever sent</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
+    <div><h3>Real</h3><ul><li>The simulation, the planner and the minimum cost</li><li>Part tracing, down to each serial number</li><li>The approval rules, the signed log and the server's own check when you sign on a phone</li><li>Reading messages, including the ones you write, and the replies</li><li>The forecast. It only sees the readings, not the moment the machine will really stop</li><li>Quotes, odds and what-ifs, all full simulations</li><li>Shaft strength, from standard formulas and typical material values</li></ul></div>
+    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>No sign-in: you play both managers, and whoever scans the code is Robert</li><li>The first messages in the inbox. No email or text is ever sent</li><li>The vibration readings, and which machine is wearing out</li><li>Monthly prices in What if, which are round guesses</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
   </div>
 </section>
 <div class="end">

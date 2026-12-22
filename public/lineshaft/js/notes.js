@@ -29,6 +29,7 @@ export function notes(before, after, pick) {
   // Whoever has to do something about it.
   if (pick === 'overtime') add('Both shifts', 'Text', 'We’re staying open until midnight, tonight through Friday. The extra hours are paid. Tell your lead if you can’t make it.');
   if (pick === 'rush') add('Repair company', 'Text', `Please come now for the ${MACHINES[hit.m].name.toLowerCase()}. We approved the rush price of ${money(GROUPS[MACHINES[hit.m].g].rush)}.`);
+  if (hit.kind === 'service') { const w = st.windows.findLast((x) => x.m === hit.m); if (w) add('Repair company', 'Email', `Please come ${at(st.cal.wall(w.a))} for the ${MACHINES[hit.m].name.toLowerCase()}. It’s shaking more each day and needs a new bearing. We’ve set four hours aside.`); }
   if (pick === 'outside') {
     const jobs = st.ops.filter((o, i) => plan.mach[i] === NM && plan.start[i] >= st.t), n = jobs.reduce((s, o) => s + o.qty, 0);
     if (n) add('Partner shop', 'Email', `Can you take ${plural(n, jobs[0].part.toLowerCase())} for ${GROUPS[MACHINES[hit.m].g].name.toLowerCase()} work? We’ll send ${jobs.length === 1 ? 'them in one batch' : `them in ${jobs.length} batches`} and the drawings are attached.`);

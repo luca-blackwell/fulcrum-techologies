@@ -5,7 +5,7 @@
 import { GROUPS, G, MACHINES, SEATS, ROUTE, ITEMS, MODELS } from './data.js';
 
 export const MOVE = 12;      // minutes to move a pallet between two machines
-const DAY = 1440, OPEN = 360, LEN = 960; // open 6 AM to 10 PM, Monday to Friday
+const DAY = 1440, OPEN = 360, LEN = 960, SAT = 480; // open 6 AM to 10 PM, Monday to Friday
 export const NM = MACHINES.length;       // index of the outside shop, when used
 
 // ---------------------------------------------------------------- calendar
@@ -14,8 +14,9 @@ export function calendar(extra = null) {
   const days = [];
   let w = 0;
   for (let d = 0; d < 70; d++) {
-    if (d % 7 > 4) continue;
-    const add = extra && d >= extra.from && d <= extra.to ? extra.minutes : 0;
+    const sat = d % 7 === 5 && extra?.sat && d >= extra.from; // a Saturday shift, when there is one
+    if (d % 7 > 4) { if (sat) { days.push({ d, w, wall: d * DAY + OPEN, len: SAT }); w += SAT; } continue; }
+    const add = extra?.minutes && d >= extra.from && d <= extra.to ? extra.minutes : 0;
     days.push({ d, w, wall: d * DAY + OPEN, len: LEN + add });
     w += LEN + add;
   }
@@ -60,6 +61,7 @@ export function freshState(orders, lots, cal = calendar(), tweak = null) {
     fixed: ops.map(() => null),
     machineUp: new Array(NM + 1).fill(0),  // machine unavailable before this minute
     seatUp: SEATS.map(() => 0),
+    windows: [],                            // { m, a, b } planned repairs: machine m rests from a to b
     out: null,                              // { g } when the outside shop takes a kind of work
   };
 }
@@ -67,6 +69,9 @@ export function freshState(orders, lots, cal = calendar(), tweak = null) {
 // Flatten a state into arrays once, then try thousands of priority lists on it.
 export function compile(st, noise = null) {
   const { ops, orders, lots, cal } = st, n = ops.length, N = orders.length;
+  // What-ifs can add machines (st.moreM, a list of groups) and people (st.moreS,
+  // a list of trades). They sit after the outside shop, so nothing renumbers.
+  const moreM = st.moreM || [], moreS = st.moreS || [], K = NM + 1 + moreM.length;
   const release = orders.map((o) => cal.work(o.release));
   const todo = [];
   for (let i = 0; i < n; i++) if (!st.fixed[i]) todo.push(i);
@@ -76,8 +81,8 @@ export function compile(st, noise = null) {
   const byItem = ITEMS.map((_, it) => lots.map((l, i) => i).filter((i) => lots[i].item === it).sort((a, b) => lotW[a] - lotW[b]));
   // Parts already used by jobs that have started.
   const left0 = lots.map((l) => l.qty);
-  const machineFree0 = st.machineUp.slice(), last0 = new Array(NM + 1).fill(-1), seatFree0 = st.seatUp.slice();
-  const lastEnd = new Array(NM + 1).fill(-1), wait0 = new Int16Array(n), ready0 = new Float64Array(n);
+  const machineFree0 = [...st.machineUp, ...moreM.map(() => 0)], last0 = new Array(K).fill(-1), seatFree0 = [...st.seatUp, ...moreS.map(() => 0)];
+  const lastEnd = new Array(K).fill(-1), wait0 = new Int16Array(n), ready0 = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const f = st.fixed[i];
     if (!f) continue;
@@ -93,8 +98,9 @@ export function compile(st, noise = null) {
     for (const p of ops[i].pre) { const f = st.fixed[p]; if (f) r = Math.max(r, f.end + (ops[i].cont === p ? 0 : MOVE)); else wait0[i]++; }
     ready0[i] = r;
   }
-  const inGroup = GROUPS.map((_, g) => MACHINES.map((m, i) => i).filter((i) => MACHINES[i].g === g));
-  const seatsOf = [0, 1, 2].map((k) => SEATS.map((s) => s.i).filter((i) => SEATS[i].skill === k));
+  const inGroup = GROUPS.map((_, g) => [...MACHINES.map((m, i) => i).filter((i) => MACHINES[i].g === g), ...moreM.map((x, i) => (x === g ? NM + 1 + i : -1)).filter((i) => i >= 0)]);
+  const seatsOf = [0, 1, 2].map((k) => [...SEATS.map((s) => s.i).filter((i) => SEATS[i].skill === k), ...moreS.map((x, i) => (x === k ? SEATS.length + i : -1)).filter((i) => i >= 0)]);
+  const rest = GROUPS.map((_, g) => (st.windows || []).some((w) => MACHINES[w.m].g === g)), windows = (st.windows || []).slice().sort((a, b) => a.a - b.a);
   const int = (f) => Int32Array.from(ops, f), flt = (f) => Float64Array.from(ops, f);
   // The rest of a job that was cut short already has its parts, so it takes none.
   const A = {
@@ -103,7 +109,7 @@ export function compile(st, noise = null) {
     setup: flt((o) => o.setup), same: flt((o) => o.same), work: flt((o) => o.unit * o.qty),
   };
   const cum = byItem.map((l) => { let c = 0; return l.map((k) => (c += left0[k])); }), cumW = byItem.map((l) => l.map((k) => lotW[k]));
-  return { st, ops, orders, n, N, todo, succ, A, lotW, byItem, cum, cumW, left0, machineFree0, last0, seatFree0, wait0, ready0, inGroup, seatsOf, skillOf: GROUPS.map((g) => g.skill), outG: st.out ? st.out.g : -1, release, noise };
+  return { st, ops, orders, n, N, todo, succ, A, lotW, byItem, cum, cumW, left0, machineFree0, last0, seatFree0, wait0, ready0, inGroup, seatsOf, skillOf: GROUPS.map((g) => g.skill), outG: st.out ? st.out.g : -1, release, noise, rest, windows };
 }
 
 // Late fees, in dollars, for an order that leaves the building at open minute x.
@@ -128,6 +134,9 @@ export function run(P, prio, { full = false, lock = null, bias = 240 } = {}) {
   const seatMin = [0, 0, 0], gMin = new Float64Array(GROUPS.length);
   // The minute the shelf can cover q more of an item.
   const shelf = (it, q) => { const c = P.cum[it], w = P.cumW[it], need = taken[it] + q; for (let k = 0; k < c.length; k++) if (c[k] >= need) return w[k]; return Infinity; };
+  // The first moment from t that machine m has d minutes clear of planned repairs.
+  const took = (i, m) => { const d = (last[m] === A.fam[i] ? A.same[i] : A.setup[i]) + A.work[i]; return P.noise ? d * P.noise(i) : d; };
+  const clear = (m, t, d) => { for (const w of P.windows) if (w.m === m && t < w.b && t + d > w.a) t = w.b; return t; };
   while (nr) {
     for (let k = 0; k < 3; k++) { let v = Infinity; const l = P.seatsOf[k]; for (let s = 0; s < l.length; s++) if (sf[l[s]] < v) v = sf[l[s]]; seatMin[k] = v; }
     if (!lock) for (let g = 0; g < gMin.length; g++) { let v = Infinity; const l = P.inGroup[g]; for (let s = 0; s < l.length; s++) if (mf[l[s]] < v) v = mf[l[s]]; gMin[g] = Math.max(v, seatMin[P.skillOf[g]]); }
@@ -146,6 +155,10 @@ export function run(P, prio, { full = false, lock = null, bias = 240 } = {}) {
       } else if (gMin[g] > t) t = gMin[g];
       if (t > bestT) continue;
       if (A.i1[i] >= 0) { const a = shelf(A.i1[i], A.qty[i]); if (a > t) t = a; if (A.i2[i] >= 0) { const b = shelf(A.i2[i], A.qty[i]); if (b > t) t = b; } }
+      if (P.rest[g] && !out) {
+        if (lock) { const m = lock.m[i]; if (m !== NM) t = clear(m, t, took(i, m)); }
+        else { let v = Infinity; for (const c of P.inGroup[g]) v = Math.min(v, clear(c, Math.max(t, mf[c]), took(i, c))); t = v; }
+      }
       if (t < bestT || (t === bestT && prio[i] > bestP)) { best = r; bestT = t; bestP = prio[i]; bestOut = out; }
     }
     if (best < 0 || bestT === Infinity) break;
@@ -156,10 +169,9 @@ export function run(P, prio, { full = false, lock = null, bias = 240 } = {}) {
     else if (!bestOut) {
       // Of the machines that are free, prefer one already set up for this model.
       m = -1;
-      for (const c of P.inGroup[g]) if (mf[c] <= bestT && (m < 0 || (last[c] === A.fam[i] && last[m] !== A.fam[i]) || (last[c] !== A.fam[i] && last[m] !== A.fam[i] && mf[c] > mf[m]))) m = c;
+      for (const c of P.inGroup[g]) if (mf[c] <= bestT && (!P.rest[g] || clear(c, bestT, took(i, c)) === bestT) && (m < 0 || (last[c] === A.fam[i] && last[m] !== A.fam[i]) || (last[c] !== A.fam[i] && last[m] !== A.fam[i] && mf[c] > mf[m]))) m = c;
     }
-    let d = (last[m] === A.fam[i] ? A.same[i] : A.setup[i]) + A.work[i];
-    if (P.noise) d *= P.noise(i);
+    const d = took(i, m);
     start[i] = bestT; end[i] = bestT + d; mach[i] = m;
     if (lock) ptr[m]++;
     if (A.i1[i] >= 0) {
@@ -233,7 +245,8 @@ export function lockFrom(st, plan) {
   });
   st.ops.forEach((o, i) => { if (!st.fixed[i]) seq[m[i]].push(i); });
   seq.forEach((a) => a.sort((x, y) => (at[x] === at[y] ? x - y : at[x] - at[y])));
-  return { m, seq };
+  // When two jobs want the same person, the one planned first goes first.
+  return { m, seq, turn: at.map((x) => -Math.min(x, 1e9)) };
 }
 
 // States cross to the planner's background threads as plain data.

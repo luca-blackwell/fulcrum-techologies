@@ -4,6 +4,7 @@ import { app, actions, stamp } from './state.js';
 import { samples, full } from './inbox.js';
 import { read } from './read.js';
 import { isAsk } from './events.js';
+import { MACHINES } from './data.js';
 import { esc, plural } from './util.js';
 
 const el = document.querySelector('#panel'), ping = document.querySelector('#ping');
@@ -98,6 +99,8 @@ setInterval(() => {
   if (!app.playing || document.hidden || !ping.hidden) return;
   if (++quiet % 4 === 0) badge();
   if (quiet < (shown ? 26 : 9) || shown >= 3) return;
+  // The second thing to come in is from a sensor, not a person.
+  if (app.health && !app.warned && shown === 1) { shown++; app.warned = true; return notify(MACHINES[app.health.m].name, 'I’m shaking more than I should. See how long I’ll last.', () => actions.openPanel('health')); }
   const m = waiting()[shown % 6]; if (!m) return;
   shown++; notify(m.from, m.text, () => actions.openPanel('inbox', { msg: m }));
 }, 1000);
