@@ -431,7 +431,7 @@ export class City {
       const over = ((x0 + x1) - (left + right)) / 2 / scale, down = ((y0 + y1) - (top + bottom)) / 2 / scale;
       v.x += over * cos + down * sin;
       v.y += over * sin - down * cos;
-      v.dist = Math.min(11000, Math.max(nearest, v.dist * Math.max((x1 - x0) / (right - left), (y1 - y0) / (bottom - top), 0.4)));
+      v.dist = Math.min(15000, Math.max(nearest, v.dist * Math.max((x1 - x0) / (right - left), (y1 - y0) / (bottom - top), 0.4)));
     }
     this.view = now;
     this.place();
