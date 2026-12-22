@@ -258,8 +258,12 @@ export function createScene(host, { onPick, onHover, quality }) {
   renderer.domElement.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7) onPick(pick(e), e); down = null; });
   renderer.domElement.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons) return; const h = pick(e); if (h?.id !== hov?.id || h?.kind !== hov?.kind) { hov = h; renderer.domElement.style.cursor = h ? 'pointer' : ''; onHover?.(h); } });
 
-  function resize() { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.8 ? 40 : w / h < 1.3 ? 32 : 26; if (w > 1180) cam.setViewOffset(w, h, 84, 0, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); }
-  new ResizeObserver(resize).observe(host); resize();
+  // Slide the picture sideways so the lists don't cover the factory: a little left
+  // for the orders, or right when a panel is open on the left.
+  let shift = 84;
+  const aside = (on) => { shift = on ? -70 : 84; resize(); };
+  function resize() { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 0.8 ? 40 : w / h < 1.3 ? 32 : 26; if (w > 1180) cam.setViewOffset(w, h, shift, 0, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); }
+  new ResizeObserver(() => { resize(); renderer.render(scene, cam); }).observe(host); resize();
   const project = (x, y, z) => { P3.set(x, y, z).project(cam); return { x: (P3.x + 1) / 2 * host.clientWidth, y: (1 - P3.y) / 2 * host.clientHeight, on: P3.z < 1 }; };
 
   // ------------------------------------------------------------ draw
@@ -283,8 +287,8 @@ export function createScene(host, { onPick, onHover, quality }) {
     renderer.render(scene, cam);
     // Lower the resolution, not the frame rate, when a device struggles.
     if (dt > 0.034) slow++; else slow = Math.max(0, slow - 0.5);
-    if (slow > 40 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); renderer.setPixelRatio(dpr); resize(); slow = 0; }
+    if (slow > 40 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); renderer.setPixelRatio(dpr); resize(); renderer.render(scene, cam); slow = 0; }
   }
   const near = () => cam.position.distanceTo(ctl.target) < 62;
-  return { setPlan, draw, near, view, focusMachine, home, lookAt, project, MACHINES, refreshShelves: () => { shelfT = -1; }, info: () => ({ q, dpr, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, frames, gpu }), canvas: renderer.domElement };
+  return { setPlan, draw, near, view, focusMachine, home, aside, lookAt, project, MACHINES, refreshShelves: () => { shelfT = -1; }, info: () => ({ q, dpr, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, frames, gpu }), canvas: renderer.domElement };
 }

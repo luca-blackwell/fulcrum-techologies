@@ -224,12 +224,13 @@ export function stress(st, prio, { runs = 100, seed = 99, bias = 240 } = {}) {
 // What happens if nobody replans: every machine keeps its printed list.
 export const doNothing = (st, plan) => run(compile(st), new Float64Array(st.ops.length), { full: true, lock: lockFrom(st, plan) });
 
-// Plan the week with one lever pulled.
-export function solveLever(st, lv, { budget = 1400, seed = 7, onStep = null } = {}) {
-  const s = lv.apply(st), r = search(s, { budget, seed, onStep });
+// Plan the week with one lever pulled. `committed` is outside work that was
+// already approved earlier, so it isn't charged or signed for twice.
+export function solveLever(st, lv, { budget = 1400, seed = 7, onStep = null, committed = 0 } = {}) {
+  const s = lv.apply(st), r = search(s, { budget, seed, onStep }), extra = lv.spend - committed;
   return {
-    id: lv.id, name: lv.name, say: lv.say, tried: r.tried, lever: lv.spend, spend: lv.spend + r.res.outCost, fees: r.res.fees, late: r.res.late,
-    total: r.res.cost + lv.spend, floor: Math.min(r.res.cost, lowerBound(s)) + lv.spend, state: s, plan: r.res, prio: r.prio, bias: r.bias,
+    id: lv.id, name: lv.name, say: lv.say, tried: r.tried, lever: lv.spend, spend: r.res.outCost + extra, fees: r.res.fees, late: r.res.late,
+    total: r.res.cost + extra, floor: Math.min(r.res.cost, lowerBound(s)) + extra, state: s, plan: r.res, prio: r.prio, bias: r.bias,
   };
 }
 // Paying a partner shop and then sending it nothing is not a way out.

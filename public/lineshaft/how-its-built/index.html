@@ -28,7 +28,7 @@
 <nav class="bnav">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Lineshaft</span></a>
-    <div class="toc" id="toc"><a href="#engine">Engine</a><a href="#planner">Planner</a><a href="#rough">Rough weeks</a><a href="#recall">Recall</a><a href="#gate">Security</a><a href="#log">Log</a><a href="#floor">Graphics</a></div>
+    <div class="toc" id="toc"><a href="#engine">Engine</a><a href="#planner">Planner</a><a href="#rough">Rough weeks</a><a href="#recall">Recall</a><a href="#gate">Security</a><a href="#server">Attacks</a><a href="#log">Log</a><a href="#floor">Graphics</a></div>
     <span class="sp"></span>
     <a class="pillb" href="/lineshaft/">Open Lineshaft</a>
   </div>
@@ -99,7 +99,8 @@
   <h2>A good plan has to survive a bad week.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
-      <p>Real jobs run long and machines jam. So the chosen plan is run again through many rough weeks. If it only works when everything goes perfectly, you'll see it here.</p></div>
+      <p>Real jobs run long and machines jam. So the chosen plan is run again through many rough weeks. If it only works when everything goes perfectly, you'll see it here.</p>
+      <p>Weak spots, in the demo, turns this around. It breaks every machine in a copy of the factory and shows which one would hurt the most.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>Monte Carlo on the same engine.</b> Each run scales every job by noise of up to ±18%, with a 4% chance of a jam that adds 35%. The priorities stay fixed and the dispatch reacts, as it would on the floor. The generator is seeded, so results repeat exactly.</p>
       <span class="src">public/lineshaft/js/planner.js · stress()</span></div>
@@ -134,7 +135,7 @@
       <p>Spending over $2,500 needs two people, and nobody can approve their own request.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>Capability control, not prompt filtering.</b> <code>decide(who, action)</code> is a small pure function with an allowlist of actions. Prompt injection can change what the assistant asks for. It can't change who is asking. The demo's assistant is a deliberately gullible stand-in that acts on everything it reads, which is the worst case.</p>
-      <p>In a client's system the same function runs on the server, behind real sign-in. The pages also ship a strict content security policy: no inline scripts, no third parties.</p>
+      <p>The same function runs on the server, in the next section. The pages also ship a strict content security policy: no inline scripts, no third parties.</p>
       <span class="src">public/lineshaft/js/policy.js, public/_headers</span></div>
   </div>
   <div class="lab">
@@ -146,14 +147,37 @@
   </div>
 </section>
 
+<section class="part" id="server">
+  <span class="num">06 · The server</span>
+  <h2>The server doesn't take the browser's word for it.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>When you sign on your phone, the browser tells the server what broke and which plan was picked. The server runs the whole week again and works out the price itself. If the two don't match, it stops there.</p>
+      <p>The code on screen works once, for one phone, for ten minutes. The approval counts for that exact plan and nothing else.</p>
+      <p class="why">Try to cheat it below.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Deterministic replay instead of trusted input.</b> A week is a list of acts: what broke, when, and the priorities that were picked. <code>session.js</code> is pure and uses only plain arithmetic to score a plan, so the browser and the server get the same cents. Every value is checked before the replay.</p>
+      <p><b>Signatures bound to one plan.</b> Each device makes its own P-256 key, marked non-extractable. The answer is signed over the request, the SHA-256 of the acts, a random nonce and the word approve or refuse. The one-time code sits after the <code>#</code>, so it never reaches a web log, and the server keeps only its hash.</p>
+      <p>Each request is one Durable Object that handles messages one at a time, closes after 20 refusals and deletes itself. Connections are limited per visitor. What this doesn't do is prove who is holding the phone. That takes real sign-in, which a demo doesn't have.</p>
+      <span class="src">public/lineshaft/js/desk.js, session.js, src/approvals.js</span></div>
+  </div>
+  <div class="lab">
+    <div class="lh"><span class="t"><i></i>Live lab: attack the server</span><span class="hint" id="a-where">Each button sends a real request.</span></div>
+    <div class="lb">
+      <div class="side tog" style="border-left:0" id="a-list"></div>
+      <div class="side"><div class="out" id="a-out">Pick an attack.</div></div>
+    </div>
+  </div>
+</section>
+
 <section class="part" id="log">
-  <span class="num">06 · The log</span>
+  <span class="num">07 · The log</span>
   <h2>Change one word and it shows.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
       <p>Every decision goes in a log. Each entry carries a fingerprint of the one before it, so changing an old entry breaks everything after it.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
-      <p><b>SHA-256 hash chain, each hash signed with ECDSA P-256</b> through WebCrypto, using a key marked non-extractable. Rebuilding the whole chain after an edit fails too, because the signatures no longer match. In production the key lives on the server and the latest hash is copied somewhere else.</p>
+      <p><b>SHA-256 hash chain, each hash signed with ECDSA P-256</b> through WebCrypto, using a key marked non-extractable. Rebuilding the whole chain after an edit fails too, because the signatures no longer match. This log lives in your browser. In production the key lives on the server and the latest hash is copied somewhere else.</p>
       <span class="src">public/lineshaft/js/ledger.js</span></div>
   </div>
   <div class="lab">
@@ -163,7 +187,7 @@
 </section>
 
 <section class="part" id="floor">
-  <span class="num">07 · Graphics</span>
+  <span class="num">08 · Graphics</span>
   <h2>The floor only shows what the plan says.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
@@ -177,8 +201,8 @@
 <section class="part">
   <h2>What's real and what isn't.</h2>
   <div class="honest">
-    <div><h3>Real</h3><ul><li>The simulation, the planner and the minimum cost</li><li>Part tracing, down to each serial number</li><li>The approval rules and the signed log</li><li>Shaft strength, from standard formulas and typical material values</li></ul></div>
-    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>The AI is a simple stand-in, not a live model</li><li>No sign-in: you play both managers</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
+    <div><h3>Real</h3><ul><li>The simulation, the planner and the minimum cost</li><li>Part tracing, down to each serial number</li><li>The approval rules, the signed log and the server's own check when you sign on a phone</li><li>Shaft strength, from standard formulas and typical material values</li></ul></div>
+    <div><h3>Made up for the demo</h3><ul><li>The company, its orders, prices and people</li><li>The AI is a simple stand-in, not a live model</li><li>No sign-in: you play both managers, and whoever scans the code is Robert</li><li>No machines are connected. A real one would read them and never control them</li></ul></div>
   </div>
 </section>
 <div class="end">
