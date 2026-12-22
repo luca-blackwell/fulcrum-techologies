@@ -29,7 +29,7 @@
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Sentinel</span></a>
     <div class="toc" id="toc">
-      <a href="#engine">Engine</a><a href="#tracking">Tracking</a><a href="#pilot">Pilot</a><a href="#sats">Satellites</a><a href="#fire">Fire</a><a href="#sight">Sight</a><a href="#evac">Evacuation</a><a href="#grid">Grid & radio</a><a href="#render">Graphics</a><a href="#trust">Trust</a>
+      <a href="#engine">Engine</a><a href="#tracking">Tracking</a><a href="#pilot">Pilot</a><a href="#sats">Satellites</a><a href="#fire">Fire</a><a href="#sight">Sight</a><a href="#evac">Evacuation</a><a href="#grid">Grid & radio</a><a href="#ops">Operator tools</a><a href="#render">Graphics</a><a href="#trust">Trust</a>
     </div>
     <span class="sp"></span>
     <a class="pillb" href="/sentinel/">Open Sentinel</a>
@@ -292,9 +292,29 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
   </div>
 </section>
 
+<!-- 9 OPERATOR TOOLS -->
+<section class="part" id="ops">
+  <span class="num">09 · Operator tools</span>
+  <h2>The parts real control rooms are judged on.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>We compared Sentinel with the leading products for drone defense, 911 centers and wildfire evacuation, then built what they have that matters most: a ranked threat list with reasons, the rules behind every suggestion, evacuation zones, the alert residents get on their phones, each crew's own screen, response times, a printable report, and files other tools can open.</p>
+      <p class="why">Try it below: switch off one rule and see what the night loses.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Rules as data.</b> Each proposal belongs to one rule with a plain-language <i>when</i> and <i>then</i>. Switching a rule is an action <code>{type:'rule', id, on}</code> in the same log as approvals, so the deterministic engine replays the night without it. The report and the lab below are the same pure function of the log.</p>
+      <p><b>Threat score</b>: a capped sum of readable terms (inside fence +35, no-fly zone +18, distance up to +15, closing speed up to +12, confidence up to +15, a radio signature seen before +10, decoy pattern −12). Explainable on purpose: an operator can check every point.</p>
+      <p><b>Zones</b>: earliest arrival of the fire forecast inside each zone, minus burn time so far, mapped to Ready / Warning / Order at 4 h / 2 h / 1 h. <b>Alert</b>: WEA text under 360 characters in English and Spanish, and a CAP 1.2 message as FEMA's IPAWS takes it. <b>Exports</b>: GeoJSON (RFC 7946), KML, and Cursor on Target XML for TAK. The fire edge is traced as one ring with Moore-neighbour boundary tracing.</p>
+      <span class="src">public/sentinel/js/ops.js · opsdata.js · report.js · resident.js</span></div>
+  </div>
+  <div class="lab" id="lab-rules">
+    <div class="lh"><span class="t"><i></i>Live lab: what each rule is worth</span><span class="hint">Each row replays the whole night with that one rule off.</span></div>
+    <div class="lb"><div class="side" style="border-left:0;grid-column:1/-1"><div class="out" id="rl-out"><div class="row"><span>Replaying…</span><span></span></div></div></div></div>
+  </div>
+</section>
+
 <!-- 9 RENDER -->
 <section class="part" id="render">
-  <span class="num">09 · Graphics</span>
+  <span class="num">10 · Graphics</span>
   <h2>World-class looks that still run on an old laptop.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
@@ -314,7 +334,7 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
 
 <!-- 10 TRUST -->
 <section class="part" id="trust">
-  <span class="num">10 · Trust</span>
+  <span class="num">11 · Trust</span>
   <h2>Powerful, so it has to be accountable.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
