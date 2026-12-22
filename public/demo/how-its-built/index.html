@@ -31,6 +31,7 @@
   .le small{display:block;font-family:var(--mono);font-size:11px;color:var(--mute)}
   .le .n{font-family:var(--mono);font-size:11px;color:var(--mute)}
   .le.fut{opacity:.3}
+  .rbox{background:#040507;border-radius:8px;overflow:hidden}.rbox svg{display:block;width:100%;height:auto}
   .vbox{height:340px;overflow:auto;position:relative;background:#040507}
   .vrows{position:absolute;left:0;right:0;top:0}
   .vr{display:grid;grid-template-columns:90px 1.3fr 1.4fr 1fr 80px;gap:10px;height:34px;align-items:center;padding:0 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink2)}
@@ -275,6 +276,32 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
   </div>
 </section>
 
+<section class="part" id="decide">
+  <span class="num">09 · Decisions</span>
+  <h2>It suggests, the office decides.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Corva ranks who should take a job, puts each day's stops in the shortest order, offers clients real open times, flags what needs attention and answers plain questions like "who owes us more than $1,000?". Every suggestion shows its reasons, and a person presses the button.</p>
+      <p class="why">None of it uses an AI model. It's rules and arithmetic on the live data, so it's instant, free to run and always gives the same answer.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <ul>
+        <li><b>Dispatch</b>: hard constraints first (skill regex per service, free with a 30-minute buffer, reachable from the previous stop), then a weighted score: drive minutes, day load, past jobs for the customer, overtime past 40 h.</li>
+        <li><b>Routes</b>: nearest neighbour, then 2-opt until no reversal shortens the tour. Started and fixed jobs are anchors; start times are recomputed from drive times on a 15-minute grid.</li>
+        <li><b>Booking</b>: the same dispatch check run over every open hour for the next six working days, best three per day.</li>
+        <li><b>Ask Corva</b>: a small intent parser (amounts, days, times, names) that maps to one of a fixed set of queries and prints its steps. Role rules still apply.</li>
+        <li><b>Automations, reviews, equipment</b>: new record types (<code>autos</code>, <code>runs</code>, <code>reviews</code>) added to <code>guard.js</code>, so the server accepts exactly these and nothing else.</li>
+      </ul>
+      <span class="src">public/demo/js/smart.js · route.js · grow.js</span></div>
+  </div>
+  <div class="lab" id="lab-route">
+    <div class="lh"><span class="t"><i></i>Live lab: shortest route</span><span class="hint">The same route code the schedule uses, on stops you can shuffle.</span><span class="sp"></span><button class="lbtn" id="r-more">Add a stop</button><button class="lbtn" id="r-new">New stops</button></div>
+    <div class="lb">
+      <div class="rbox"><svg id="r-svg" viewBox="0 0 1000 600"></svg></div>
+      <div class="side"><div class="out" id="r-out"></div></div>
+    </div>
+  </div>
+</section>
+
 <section class="part" id="honest">
   <span class="num">Honest notes</span>
   <h2>What's real in the demo.</h2>
@@ -292,6 +319,8 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
       <li>QuickBooks, Xero and Gusto syncs are shown, not sent</li>
       <li>The map is a drawing of Austin, positions come from the schedule</li>
       <li>Texts appear in the portal instead of going to a phone</li>
+      <li>Past reviews and equipment are generated with the company; new ones are yours</li>
+      <li>Routes use straight lines × 1.3 and 28 mph, not live traffic</li>
       <li>No login, so anyone can try every role</li>
     </ul></div>
   </div>

@@ -168,7 +168,7 @@ function seedBusiness(r, pick, between, customers, techs, at) {
   pos.push({ id: 'PO-2207', supplier: low.supplier, lines: [{ sku: low.sku, qty: low.reorder * 3 }], status: 'sent', createdAt: iso(TODAY.getTime() - 2 * D), sentAt: iso(TODAY.getTime() - 2 * D), receivedAt: null, auto: false, by: 'u4' });
   const p2 = CATALOG[1];
   pos.push({ id: 'PO-2206', supplier: p2.supplier, lines: [{ sku: p2.sku, qty: p2.reorder * 2 }, { sku: CATALOG[0].sku, qty: 10 }], status: 'received', createdAt: iso(TODAY.getTime() - 9 * D), sentAt: iso(TODAY.getTime() - 9 * D), receivedAt: iso(TODAY.getTime() - 6 * D), auto: true, by: 'system' });
-  return { quotes, contracts, pos, stock, tsok: [] };
+  return { quotes, contracts, pos, stock, tsok: [], autos: [], runs: [], reviews: [] };
 }
 
 export function sameDay(iso, d) { const x = new Date(iso); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth() && x.getDate() === d.getDate(); }
@@ -182,8 +182,8 @@ const KEY = live.room() ? 'corva-room-' + live.room() : `corva-demo-v2-${IND.key
 const listeners = new Set();
 const chan = 'BroadcastChannel' in self ? new BroadcastChannel('corva-demo-' + KEY) : null;
 
-export const db = { staff: [], customers: [], jobs: [], quotes: [], contracts: [], pos: [], stock: {}, tsok: [], byId: new Map(), events: [], sync: [], log: [], ids: new Set() };
-export const COLLS = ['quotes', 'contracts', 'pos', 'tsok'];
+export const db = { staff: [], customers: [], jobs: [], quotes: [], contracts: [], pos: [], stock: {}, tsok: [], autos: [], runs: [], reviews: [], byId: new Map(), events: [], sync: [], log: [], ids: new Set() };
+export const COLLS = ['quotes', 'contracts', 'pos', 'tsok', 'autos', 'runs', 'reviews'];
 export const rec = (coll, id) => db[coll].find((x) => x.id === id);
 
 function index() { db.byId = new Map(db.jobs.map((j) => [j.id, j])); db.staffById = new Map(db.staff.map((s) => [s.id, s])); db.custById = new Map(db.customers.map((c) => [c.id, c])); }

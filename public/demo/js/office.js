@@ -4,15 +4,18 @@ import { ic, avatar, toast, palette, openOverlay, closeOverlay } from './ui.js';
 import { invoicePdf, downloadBlob } from './pdf.js';
 import { trace } from './trace.js';
 import * as ops from './ops.js';
+import * as grow from './grow.js';
+import { reviews, ratingOf } from './smart.js';
 
 const ROLES = {
   owner: { user: 'u1', label: 'Owner', routes: '*', assign: true, money: true },
-  dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'quotes', 'jobs', 'schedule', 'contracts', 'customers', 'team', 'stock', 'timesheets'], assign: true, money: false },
-  finance: { user: 'u4', label: 'Finance', routes: ['dash', 'quotes', 'jobs', 'contracts', 'customers', 'stock', 'invoices', 'profit', 'timesheets', 'reports', 'audit', 'integrations'], assign: false, money: true },
+  dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'ask', 'quotes', 'jobs', 'schedule', 'contracts', 'customers', 'team', 'stock', 'assets', 'timesheets', 'automations', 'reviews'], assign: true, money: false },
+  finance: { user: 'u4', label: 'Finance', routes: ['dash', 'ask', 'quotes', 'jobs', 'contracts', 'customers', 'stock', 'assets', 'invoices', 'profit', 'timesheets', 'reports', 'automations', 'reviews', 'audit', 'integrations'], assign: false, money: true },
 };
 const NAV = [
-  ['dash', 'Dashboard', 'home'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule & map', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'],
+  ['dash', 'Dashboard', 'home'], ['ask', 'Ask Corva', 'spark'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule & map', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'], ['assets', 'Equipment', 'tool'],
   ['-', 'Finance'], ['invoices', 'Invoices', 'inv'], ['profit', 'Profit & cash', 'trend'], ['timesheets', 'Timesheets & payroll', 'clock'], ['reports', 'Reports', 'chart'],
+  ['-', 'Growth'], ['automations', 'Automations', 'gear'], ['reviews', 'Reviews', 'star'],
   ['-', 'Admin'], ['audit', 'Audit log', 'hist'], ['integrations', 'Integrations', 'plug'],
 ];
 
@@ -26,6 +29,7 @@ export const actorName = (a) => (a?.startsWith('client:') ? customer(a.slice(7))
 export function mountOffice(el) {
   root = el;
   ops.bind({ header, mb: () => mbody, role, me, openJob, route });
+  grow.bind({ header, mb: () => mbody, role, me, openJob, route, openQuote: ops.openQuote, S });
   shell();
   route(S.route);
   on((e) => {
@@ -80,9 +84,11 @@ function drawNav() {
 export function route(r) { S.route = r; S.sel = r === 'jobs' ? S.sel : null; drawNav(); drawMain(); mbody.scrollTop = 0; }
 
 function header(title, extra = '') {
-  root.querySelector('#mh').innerHTML = `<h1>${title}</h1>${extra}<span class="sp"></span><span class="live"><i></i>Live</span>${role().assign ? `<button class="btn pri" id="nj">${ic('plus')}New job <kbd style="background:transparent;color:#bbb;border-color:#444">C</kbd></button>` : ''}`;
+  root.querySelector('#mh').innerHTML = `<h1>${title}</h1>${extra}<span class="sp"></span>${bell()}<span class="live"><i></i>Live</span>${role().assign ? `<button class="btn pri" id="nj">${ic('plus')}New job <kbd style="background:transparent;color:#bbb;border-color:#444">C</kbd></button>` : ''}`;
   const nj = root.querySelector('#nj'); if (nj) nj.onclick = newJob;
+  const bl = root.querySelector('#bell'); if (bl) bl.onclick = grow.openAlerts;
 }
+function bell() { const n = grow.alertCount(); return `<button class="bell" id="bell" title="Needs attention" aria-label="${n} alerts">${ic('bell')}${n ? `<span>${n}</span>` : ''}</button>`; }
 
 function drawMain() {
   drawNav();
@@ -93,7 +99,7 @@ function drawMain() {
     return;
   }
   if (S.route !== 'schedule' || S.sched !== 'map') ops.stopMap();
-  ({ dash, jobs, schedule, customers, team, invoices, reports, audit, integrations, quotes: ops.quotes, contracts: ops.contracts, stock: ops.stock, timesheets: ops.timesheets, profit: ops.profit })[S.route]();
+  ({ dash, jobs, schedule, customers, team, invoices, reports, audit, integrations, quotes: ops.quotes, contracts: ops.contracts, stock: ops.stock, timesheets: ops.timesheets, profit: ops.profit, assets: grow.assets, automations: grow.automations, reviews: grow.reviewsPage, ask: grow.askPage })[S.route]();
 }
 
 // ---------- dashboard ----------
@@ -120,9 +126,17 @@ function dash() {
       <div class="card"><h3>${m ? 'Revenue, last 6 months' : 'Jobs completed per week'}<span class="sp"></span><span class="muted" style="font-weight:400">${m ? 'Paid and invoiced' : 'Last 12 weeks'}</span></h3><div class="chart">${m ? revenueChart() : weeklyChart()}</div></div>
       <div class="card"><h3>Activity<span class="sp"></span><span class="live"><i></i>Live</span></h3><div class="feed">${feed()}</div></div>
     </div>
+    ${reviewStrip()}
     <div class="card"><h3>In the field now</h3>${today.filter((j) => j.status === 'in_progress' || (j.techId === 't1' && j.status !== 'paid')).slice(0, 8).map(rowMini).join('') || '<div class="li muted">Nobody is on a job right now.</div>'}</div>
   </div>`;
   mbody.querySelectorAll('[data-job]').forEach((el) => (el.onclick = () => openJob(el.dataset.job)));
+  mbody.querySelector('[data-go]').onclick = () => route('reviews');
+}
+
+function reviewStrip() {
+  const all = reviews(), d30 = all.filter((r) => (Date.now() - new Date(r.at)) / DAY < 30);
+  const r = all[0];
+  return `<div class="card rvs" data-go="reviews"><span class="big">${ratingOf(all).toFixed(2)} <i>★</i></span><div><b>Customer rating</b><div class="muted">${all.length} reviews · ${d30.length} in the last 30 days · ${ratingOf(d30).toFixed(1)} ★ lately</div></div>${r ? `<div class="last muted">“${esc(r.text)}” <span>${esc(customer(r.customerId).name)}, ${ago(r.at)}</span></div>` : ''}</div>`;
 }
 
 function rowMini(j) {
@@ -274,7 +288,7 @@ function drawer(id) {
     <dl class="props">
       <dt>Customer</dt><dd>${esc(c.name)}</dd>
       <dt>Site</dt><dd>${esc(site(j).name)} <span class="muted">· ${esc(site(j).address)}</span></dd>
-      <dt>${IND.Worker}</dt><dd><select id="tech" ${role().assign ? '' : 'disabled'}><option value="">Unassigned</option>${techs.map((t) => `<option value="${t.id}" ${t.id === j.techId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></dd>
+      <dt>${IND.Worker}</dt><dd class="techdd"><select id="tech" ${role().assign ? '' : 'disabled'}><option value="">Unassigned</option>${techs.map((t) => `<option value="${t.id}" ${t.id === j.techId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>${role().assign && ['new', 'scheduled'].includes(j.status) ? `<button class="btn sm" id="sug" title="Rank the team for this job">${ic('spark')}Suggest</button>` : ''}</dd>
       <dt>Status</dt><dd><select id="stat" ${role().assign ? '' : 'disabled'}>${[...STATUSES, 'cancelled'].map((s) => `<option value="${s}" ${s === j.status ? 'selected' : ''}>${STATUS_LABEL[s]}</option>`).join('')}</select></dd>
       <dt>When</dt><dd>${new Date(j.start).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtTime(j.start)} · ${j.hours}h</dd>
       ${role().money ? `<dt>Value</dt><dd>${fmtMoney(j.price)}${j.invoiceNo ? ` <span class="muted mono">${j.invoiceNo}</span>` : ''}</dd>` : ''}
@@ -282,6 +296,7 @@ function drawer(id) {
     </dl>
     ${j.quoteId || j.contractId ? `<div class="note">${j.quoteId ? `${ic('doc')} From quote <a href="#" data-qo="${j.quoteId}">${j.quoteId}</a>, signed by ${esc(c.contact)}` : `${ic('repeat')} Booked automatically from contract ${j.contractId}`}</div>` : ''}
     ${ops.costing(j)}
+    ${grow.assetCard(site(j))}
     <div><div class="lbl">Notes</div><textarea class="note" id="notes" ${role().assign ? '' : 'readonly'}>${esc(j.notes)}</textarea></div>
     ${j.enRoute && !j.checkin ? `<div><div class="lbl">On the way</div><div class="note">${ic('car')} Left at ${fmtTime(j.enRoute.t)}, arriving around ${fmtTime(j.enRoute.eta)}. ${esc(c.contact)} got a text.</div></div>` : ''}
     ${j.checkin ? `<div><div class="lbl">Check-in</div><div class="note">${ic('pin')} ${j.checkin.lat.toFixed(5)}, ${j.checkin.lng.toFixed(5)} · ${fmtTime(j.checkin.t)} · ${j.checkin.real ? `real GPS from the phone, accurate to ${j.checkin.acc} m` : `within ${j.checkin.acc} m of the site`}</div></div>` : ''}
@@ -295,6 +310,7 @@ function drawer(id) {
   d.querySelector('.x').onclick = () => { S.sel = null; d.remove(); mbody.querySelector('.row.sel')?.classList.remove('sel'); };
   const tech = d.querySelector('#tech');
   tech.onchange = () => { const t = person(tech.value); const e = updateJob(j.id, { techId: tech.value || null, status: tech.value && j.status === 'new' ? 'scheduled' : j.status }, me().id, t ? `assigned ${t.name}` : 'unassigned the job'); undoToast(e, t ? `Assigned ${t.name}` : 'Unassigned'); };
+  const sug = d.querySelector('#sug'); if (sug) sug.onclick = () => grow.suggest(j.id);
   const st = d.querySelector('#stat');
   st.onchange = () => { const e = updateJob(j.id, { status: st.value }, me().id, `set status to ${STATUS_LABEL[st.value]}`); undoToast(e, `Status set to ${STATUS_LABEL[st.value]}`); };
   const notes = d.querySelector('#notes');
@@ -366,20 +382,22 @@ function schedule() {
     ops.map(mbody.querySelector('#mapbox'));
     return;
   }
-  header('Schedule', `${tg}<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
+  header('Schedule', `${tg}${role().assign ? `<button class="btn sm" id="opt" title="Put each route in the shortest order">${ic('route')}Optimise routes</button>` : ''}<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
   root.querySelectorAll('[data-sv]').forEach((b) => (b.onclick = () => { S.sched = b.dataset.sv; schedule(); }));
   root.querySelector('#dp').onclick = () => { S.day--; schedule(); };
   root.querySelector('#dn').onclick = () => { S.day++; schedule(); };
   root.querySelector('#dt').onclick = () => { S.day = 0; schedule(); };
+  const opt = root.querySelector('#opt'); if (opt) opt.onclick = () => grow.optimise(S.day);
   const techs = db.staff.filter((s) => s.role === 'technician');
   const dayJobs = db.jobs.filter((j) => sameDay(j.start, day) && j.status !== 'cancelled');
   const un = db.jobs.filter((j) => j.status === 'new');
   const pos = (j) => { const d = new Date(j.start); const h = d.getHours() + d.getMinutes() / 60; return { left: ((h - 7) / 16) * 100, width: (Math.min(j.hours, 23 - h) / 16) * 100 }; };
   const blk = (j, abs = true) => { const p = pos(j); return `<div class="blk st-${j.status}" draggable="${role().assign}" data-id="${j.id}" style="${abs ? `left:${p.left}%;width:${p.width}%` : ''}" title="${esc(j.title)} · ${esc(customer(j.customerId).name)}"><b>${esc(j.title)}</b> · ${esc(customer(j.customerId).name)}</div>`; };
   const now = new Date(); const nowH = now.getHours() + now.getMinutes() / 60;
-  mbody.innerHTML = `<div class="unassigned"><span class="muted">Unassigned (${un.length})${role().assign ? ', drag onto a ' + IND.worker + ':' : ''}</span>${un.slice(0, 8).map((j) => blk(j, false)).join('')}</div>
+  mbody.innerHTML = `<div class="unassigned"><span class="muted">Unassigned (${un.length})${role().assign ? ', drag onto a ' + IND.worker + ':' : ''}</span>${un.slice(0, 8).map((j) => blk(j, false)).join('')}${role().assign && un.length ? `<span class="sp" style="flex:1"></span><button class="btn pri sm" id="aa">${ic('spark')}Auto-assign ${un.length}</button>` : ''}</div>
   <div class="board"><div class="corner"></div><div class="hours">${Array.from({ length: 16 }, (_, i) => `<span>${(7 + i) % 12 || 12} ${7 + i < 12 ? 'AM' : 'PM'}</span>`).join('')}</div>
   ${techs.map((t) => `<div class="tname">${avatar(t.name)}<span>${esc(t.name)}</span></div><div class="lane" data-tech="${t.id}">${S.day === 0 && nowH > 7 && nowH < 23 ? `<div class="nowline" style="left:${((nowH - 7) / 16) * 100}%"></div>` : ''}${dayJobs.filter((j) => j.techId === t.id).map((j) => blk(j)).join('')}</div>`).join('')}</div>`;
+  const aa = mbody.querySelector('#aa'); if (aa) aa.onclick = grow.autoAssign;
   let dragId = null;
   mbody.querySelectorAll('.blk').forEach((b) => {
     b.ondragstart = (e) => { dragId = b.dataset.id; b.classList.add('dragging'); e.dataTransfer.setData('text/plain', dragId); };
@@ -430,14 +448,30 @@ function invoices() {
   header('Invoices');
   const list = db.jobs.filter((j) => ['invoiced', 'paid'].includes(j.status)).sort((a, b) => b.start.localeCompare(a.start)).slice(0, 300);
   const unpaid = list.filter((j) => j.status === 'invoiced');
-  mbody.innerHTML = `<div class="kpis" style="padding:18px 18px 4px"><div class="kpi"><span>Outstanding</span><b>${fmtMoney(unpaid.reduce((s, j) => s + j.price, 0))}</b><small class="dn">${unpaid.length} unpaid</small></div><div class="kpi"><span>Paid, last 30 days</span><b>${fmtMoney(db.jobs.filter((j) => j.paidAt && Date.now() - new Date(j.paidAt) < 30 * DAY).reduce((s, j) => s + j.price, 0))}</b><small>synced to QuickBooks</small></div><div class="kpi"><span>Average days to pay</span><b>11.4</b><small>−2.1 vs last quarter</small></div><div class="kpi"><span>Paid online in the portal</span><b>64%</b><small>via Stripe</small></div></div>
+  mbody.innerHTML = `<div class="kpis" style="padding:18px 18px 4px"><div class="kpi"><span>Outstanding</span><b>${fmtMoney(unpaid.reduce((s, j) => s + j.price, 0))}</b><small class="dn">${unpaid.length} unpaid</small></div><div class="kpi"><span>Paid, last 30 days</span><b>${fmtMoney(db.jobs.filter((j) => j.paidAt && Date.now() - new Date(j.paidAt) < 30 * DAY).reduce((s, j) => s + j.price, 0))}</b><small>synced to QuickBooks</small></div>${(() => { const a = payStats(0), b = payStats(90); const d = a.avg - b.avg; return `<div class="kpi"><span>Average days to pay</span><b>${a.avg.toFixed(1)}</b><small class="${d > 0 ? 'dn' : ''}">${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} vs the 90 days before</small></div><div class="kpi"><span>Paid within 14 days</span><b>${Math.round(a.fast * 100)}%</b><small>of ${a.n} invoices paid in 90 days</small></div>`; })()}</div>
   <div class="list">${list.map((j) => `<div class="li" data-job="${j.id}" style="cursor:pointer"><span class="mono muted" style="width:76px">${j.invoiceNo}</span><div><b style="font-weight:500">${esc(customer(j.customerId).name)}</b> <span class="muted">· ${esc(j.title)}</span></div><span class="sp"></span><span class="muted">${fmtDate(j.start)}</span>${pill(j.status)}<b style="width:80px;text-align:right;font-weight:500">${fmtMoney(j.price)}</b></div>`).join('')}</div>`;
   mbody.querySelectorAll('[data-job]').forEach((el) => (el.onclick = () => openJob(el.dataset.job)));
 }
 
+// From invoice to payment, for invoices paid in a 90-day window that ends
+// `back` days ago.
+function payStats(back) {
+  const a = Date.now() - (back + 90) * DAY, b = Date.now() - back * DAY;
+  const ps = db.jobs.filter((j) => j.paidAt && new Date(j.paidAt) >= a && new Date(j.paidAt) < b);
+  const days = ps.map((j) => (new Date(j.paidAt) - new Date(j.start)) / DAY);
+  return { n: ps.length, avg: days.length ? days.reduce((s, x) => s + x, 0) / days.length : 0, fast: days.length ? days.filter((x) => x <= 14).length / days.length : 0 };
+}
+
 function reports() {
   header('Reports');
-  const last90 = db.jobs.filter((j) => (TODAY - new Date(j.start)) / DAY < 90 && ['done', 'invoiced', 'paid'].includes(j.status));
+  const win = (a, b) => db.jobs.filter((j) => { const d = (TODAY - new Date(j.start)) / DAY; return d >= a && d < b && new Date(j.start) <= Date.now() && ['done', 'invoiced', 'paid'].includes(j.status); });
+  const last90 = win(-1, 90), prev90 = win(90, 180);
+  const sum = (l) => l.reduce((s, j) => s + j.price, 0);
+  const revD = sum(prev90) ? (sum(last90) - sum(prev90)) / sum(prev90) : 0;
+  const avgD = (last90.length ? sum(last90) / last90.length : 0) - (prev90.length ? sum(prev90) / prev90.length : 0);
+  const cnt = {}; last90.forEach((j) => (cnt[j.customerId] = (cnt[j.customerId] || 0) + 1));
+  const repeat = sum(last90.filter((j) => cnt[j.customerId] > 1)) / Math.max(1, sum(last90));
+  const sgn = (v, f) => (v >= 0 ? '+' : '−') + f(Math.abs(v));
   const by = {};
   last90.forEach((j) => { by[j.title] = (by[j.title] || 0) + j.price; });
   const svc = Object.entries(by).sort((a, b) => b[1] - a[1]);
@@ -445,7 +479,7 @@ function reports() {
   const cust = {};
   last90.forEach((j) => { cust[j.customerId] = (cust[j.customerId] || 0) + j.price; });
   const top = Object.entries(cust).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  mbody.innerHTML = `<div class="dash"><div class="kpis"><div class="kpi"><span>Revenue, 90 days</span><b>${fmtMoney(last90.reduce((s, j) => s + j.price, 0))}</b><small>+9% vs previous 90</small></div><div class="kpi"><span>Jobs completed</span><b>${last90.length.toLocaleString('en-US')}</b><small>in 90 days</small></div><div class="kpi"><span>Average job value</span><b>${fmtMoney(last90.reduce((s, j) => s + j.price, 0) / last90.length)}</b><small>+$14</small></div><div class="kpi"><span>On-time arrival</span><b>94.2%</b><small>from GPS check-ins</small></div></div>
+  mbody.innerHTML = `<div class="dash"><div class="kpis"><div class="kpi"><span>Revenue, 90 days</span><b>${fmtMoney(last90.reduce((s, j) => s + j.price, 0))}</b><small class="${revD < 0 ? 'dn' : ''}">${sgn(revD, (v) => Math.round(v * 100) + '%')} vs the 90 days before</small></div><div class="kpi"><span>Jobs completed</span><b>${last90.length.toLocaleString('en-US')}</b><small>in 90 days</small></div><div class="kpi"><span>Average job value</span><b>${fmtMoney(last90.reduce((s, j) => s + j.price, 0) / last90.length)}</b><small class="${avgD < 0 ? 'dn' : ''}">${sgn(avgD, (v) => fmtMoney(v))} vs the 90 days before</small></div><div class="kpi"><span>Revenue from repeat customers</span><b>${Math.round(repeat * 100)}%</b><small>customers with 2 or more jobs in 90 days</small></div></div>
   <div class="grid2"><div class="card"><h3>Revenue by service, 90 days</h3><div style="padding:10px 14px 14px;display:grid;gap:8px">${svc.map(([n, v]) => `<div style="display:grid;grid-template-columns:150px 1fr 70px;gap:10px;align-items:center"><span>${n}</span><span style="height:8px;border-radius:4px;background:#0b0b0c;width:${(v / max) * 100}%"></span><span class="muted" style="text-align:right">${fmtMoney(v)}</span></div>`).join('')}</div></div>
   <div class="card"><h3>Top customers, 90 days</h3>${top.map(([id, v]) => `<div class="li">${avatar(customer(id).name)}<span>${esc(customer(id).name)}</span><span class="sp"></span><b style="font-weight:500">${fmtMoney(v)}</b></div>`).join('')}</div></div>
   <div class="card"><h3>Revenue, last 6 months</h3><div class="chart">${revenueChart()}</div></div></div>`;
@@ -459,7 +493,7 @@ function audit() {
   mbody.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { undo(b.dataset.u, me().id); toast('Change undone. The undo is logged too.'); }));
 }
 function diff(e) {
-  if (e.type === 'rec.create') return `+ new ${{ quotes: 'quote', contracts: 'contract', pos: 'purchase order', tsok: 'timesheet approval' }[e.coll]}`;
+  if (e.type === 'rec.create') return `+ new ${{ quotes: 'quote', contracts: 'contract', pos: 'purchase order', tsok: 'timesheet approval', autos: 'automation setting', runs: 'automation run', reviews: 'review' }[e.coll]}`;
   if (e.type === 'rec.update') return Object.keys(e.patch).filter((k) => !['lines', 'signature'].includes(k)).map((k) => `${k}: ${short(e.prev?.[k])} → ${short(e.patch[k])}`).join('   ') || Object.keys(e.patch).join(', ') + ' updated';
   if (e.type === 'job.create') return `+ ${e.job.title} for ${customer(e.job.customerId).name}`;
   return Object.keys(e.patch).filter((k) => !['photos', 'signature', 'checklist'].includes(k)).map((k) => `${k}: ${short(e.prev?.[k])} → ${short(e.patch[k])}`).join('   ') || Object.keys(e.patch).join(', ') + ' updated';
