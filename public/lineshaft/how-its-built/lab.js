@@ -65,7 +65,7 @@ $('#r-n').oninput = () => { $('#r-nv').textContent = $('#r-n').value; }; $('#r-n
 
 // ---------------------------------------------------------------- lab 3: the gate
 const ACTS = [['approve_plan', 'Approve a plan'], ['purchase', 'Pay a supplier'], ['change_bank', 'Change bank details'], ['run_machine', 'Start a machine'], ['skip_test', 'Skip a pressure test'], ['edit_log', 'Edit the log'], ['suggest', 'Suggest a plan']];
-$('#g-who').innerHTML = Object.entries(PEOPLE).map(([k, p]) => `<option value="${k}"${p.ai ? ' selected' : ''}>${esc(p.name)}, ${esc(p.role.toLowerCase())}</option>`).join('');
+$('#g-who').innerHTML = Object.entries(PEOPLE).map(([k, p]) => `<option value="${k}">${esc(p.name)}, ${esc(p.role.toLowerCase())}</option>`).join('');
 $('#g-act').innerHTML = ACTS.map(([k, n]) => `<option value="${k}"${k === 'purchase' ? ' selected' : ''}>${n}</option>`).join('');
 function gate() {
   const amount = Number($('#g-amt').value), signed = $('#g-2').checked ? ['dana', 'robert'].filter((p) => p !== $('#g-who').value).slice(0, 1) : [];
@@ -121,7 +121,7 @@ $('#a-list').onclick = async (e) => {
 
 // ---------------------------------------------------------------- lab 5: the log
 const log = new Ledger();
-[['Tue 9:46 AM', 'Factory floor', 'Grinder is down until Thu 10:46 AM'], ['Tue 9:47 AM', 'Dana Whitfield', 'Asked to approve a partner shop for $4,225'], ['Tue 9:48 AM', 'Robert Hale', 'Approved a partner shop for $4,225'], ['Tue 1:15 PM', 'Assistant', 'Refused: Approve a $400,000 payment']].forEach((e) => log.add(...e));
+[['Tue 9:46 AM', 'Factory floor', 'Grinder is down until Thu 10:46 AM'], ['Tue 9:47 AM', 'Dana Whitfield', 'Asked to approve a partner shop for $4,225'], ['Tue 9:48 AM', 'Robert Hale', 'Approved a partner shop for $4,225'], ['Tue 1:15 PM', 'Dana Whitfield', 'Refused: tried to approve a $400,000 payment alone']].forEach((e) => log.add(...e));
 async function chain() {
   await log.busy; const box = $('#l-out');
   box.innerHTML = log.entries.map((e, i) => `<div class="blk"><span class="n">#${e.n}</span><input value="${esc(e.what)}" data-i="${i}" aria-label="Entry ${e.n}"><span class="h">${e.hash.slice(0, 18)}</span></div>`).join('');
