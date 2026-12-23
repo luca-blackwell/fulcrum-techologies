@@ -5,19 +5,25 @@
 // the same everywhere, so a visitor only learns them once.
 //
 //   const guide = createGuide({
-//     base: '/demo/guide/',            // script.json and one folder per voice
+//     id: 'corva',                     // remembers who has seen the opening card
+//     base: '/demo/guide/',            // script.json and the recordings
 //     kicker, sentence,                // the opening card
 //     stage: { what: [line, line], problem: [...], ... },
 //     prepare: async () => true,       // get the demo ready; false = page reloads
+//     onSkip: () => {},                // the visitor explores alone
 //     onStart, onEnd: (how) => {},     // how: 'try' | 'exit' | a key from `more`
 //     more: [{ key, label } | { href, label }],   // extra links at the end
 //     live: () => string,              // real data for "Under the hood"
 //   });
 //
-// A stage line is { enter, during, point, wait }:
+// guide.welcome() shows the opening card on a first visit.
+//
+// A stage line is { enter, during, point, round, tick, wait }:
 //   enter  runs before she speaks, `during` while she speaks. Both get
 //          { first, sleep }; `first` is false when the visitor went back.
 //   point  () => Element the light goes to
+//   round  a circle of light this many pixels wide, for a spot on a map
+//   tick   (u) => {} on every frame, u from 0 to 1 while she speaks the line
 //   wait   { done: () => bool, press: () => void }: the visitor has to click the
 //          thing in the light. `press` does it for them.
 //
@@ -30,7 +36,7 @@ export const STEPS = [
   ['what', 'What this is'], ['problem', 'The problem'], ['does', 'What the system does'],
   ['decide', 'A person decides'], ['result', 'The result'], ['yours', 'Your turn'],
 ];
-export const VOICES = [['emma', 'Emma'], ['alice', 'Alice'], ['isabella', 'Isabella'], ['lily', 'Lily']];
+const VOICE = 'emma';
 const SILENT_PACE = 0.8;   // subtitles without sound run at 80% speed
 const GAP = 450;           // a breath between lines
 
@@ -50,10 +56,6 @@ const icon = (n) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden
 export function createGuide(cfg) {
   let run = null, card = null, data = null;
   const qs = new URLSearchParams(location.search);
-  const choosing = qs.has('voices');       // a voice menu, for picking one
-  let voice = cfg.voice || VOICES[0][0];
-  const asked = qs.get('voices') || (choosing && store('guide-voice'));
-  if (VOICES.some(([k]) => k === asked)) voice = asked;
 
   // One audio element for everything: phones only let an element play later if
   // it already played during a tap.
@@ -66,11 +68,16 @@ export function createGuide(cfg) {
   document.body.append(bubble);
 
   async function load() {
+    if (data) return;
     const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
-    const [script, v] = await Promise.all([data?.script || get(cfg.base + 'script.json'), get(`${cfg.base}${voice}/voice.json`)]);
+    const [script, v] = await Promise.all([get(cfg.base + 'script.json'), get(`${cfg.base}${VOICE}/voice.json`)]);
     data = { script, voice: v.lines };
   }
-  const clip = (key) => `${cfg.base}${voice}/${key}.mp3?v=${data.voice[key].hash}`;
+  const clip = (key) => `${cfg.base}${VOICE}/${key}.mp3?v=${data.voice[key].hash}`;
+
+  const saw = () => store(`guide-seen-${cfg.id}`, '1');
+  // True when the card is up.
+  function welcome() { if (store(`guide-seen-${cfg.id}`)) return false; open(); return true; }
 
   // ---------- opening card ----------
   function open({ again = false } = {}) {
@@ -83,7 +90,7 @@ export function createGuide(cfg) {
     document.body.append(card);
     bubble.hidden = true;
     const close = () => { card?.remove(); card = null; removeEventListener('keydown', key); };
-    const alone = () => { close(); bubble.hidden = false; cfg.onSkip?.(); };
+    const alone = () => { close(); bubble.hidden = false; saw(); cfg.onSkip?.(); };
     const key = (e) => { if (e.key === 'Escape') alone(); };
     addEventListener('keydown', key);
     card.querySelector('.fg-go').onclick = () => { close(); start(); };
@@ -128,7 +135,6 @@ export function createGuide(cfg) {
       </div>
       <div class="fg-ctl">
         <button data-c="back">Back</button><button data-c="pause" class="fg-ico"></button><button data-c="sound" class="fg-ico"></button>
-        ${choosing ? `<label class="fg-voice">Voice <select>${VOICES.map(([k, n]) => `<option value="${k}" ${k === voice ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
         <span class="fg-gap"></span>
         <button data-c="hood" class="fg-tab" aria-expanded="false" aria-controls="fg-hood">${icon('code')}<span>Under the hood</span></button>
         <button data-c="next" class="fg-next">Next</button>
@@ -224,6 +230,7 @@ export function createGuide(cfg) {
       mouth.style.transform = `scaleY(${(0.4 + T.open * 0.95).toFixed(2)})`;
       face.classList.toggle('talk', talking);
       const p = Math.min(1, T.phase === 'say' ? T.t / v.dur : T.phase === 'enter' ? 0 : 1);
+      L().act.tick?.(p);
       const group = lines.filter((x) => x.step === L().step), at = group.indexOf(L());
       const bar = box.querySelector('.fg-dots li.on i'); if (bar) bar.style.width = `${((at + p) / group.length) * 100}%`;
     }
@@ -266,10 +273,13 @@ export function createGuide(cfg) {
     }
     function track() {
       const el = T.phase === 'enter' ? null : target(), r = seen(el);
-      if (!r?.width) { spot.classList.remove('on'); return; }
+      if (!r?.width && !(r && L().act.round)) { spot.classList.remove('on'); return; }
       if (T.flying) return;
       const pad = 6, floor = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--guide-h')) || 0) - 4;
       const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), x2 = Math.min(innerWidth - 4, r.right + pad), y2 = Math.min(floor, r.bottom + pad);
+      const d = L().act.round;
+      spot.classList.toggle('round', !!d);
+      if (d) { Object.assign(spot.style, { left: `${(r.left + r.right - d) / 2}px`, top: `${(r.top + r.bottom - d) / 2}px`, width: `${d}px`, height: `${d}px` }); spot.classList.add('on'); return; }
       Object.assign(spot.style, { left: `${x}px`, top: `${y}px`, width: `${x2 - x}px`, height: `${Math.max(0, y2 - y)}px` });
       spot.classList.add('on'); spot.classList.toggle('press', waiting());
     }
@@ -277,7 +287,7 @@ export function createGuide(cfg) {
     function fly() {
       const r = seen(target());
       spot.classList.remove('on');
-      if (!r?.width || calm()) return;
+      if (!r || (!r.width && !L().act.round) || calm()) return;
       const a = face.getBoundingClientRect(), x0 = a.left + a.width / 2, y0 = a.top + 6, x1 = r.left + r.width / 2, y1 = Math.min(r.top + r.height / 2, innerHeight - 200);
       const cx = (x0 + x1) / 2 + (x1 > x0 ? -70 : 70), cy = Math.min(y0, y1) - 40, frames = [];
       for (let k = 0; k <= 14; k++) {
@@ -348,8 +358,6 @@ export function createGuide(cfg) {
       else if (c === 'sound') { T.sound = !T.sound; store('guide-sound', T.sound ? 'on' : 'off'); if (T.sound && T.phase === 'read') return go(T.i + 1); hush(); }
       else leave(c === 'more' ? b.dataset.k : c);
     };
-    const pick = $('.fg-voice select');
-    if (pick) pick.onchange = async () => { voice = pick.value; store('guide-voice', voice); quiet(); await load(); T.seen.add(T.i); go(T.i); };
 
     // The page behind is for looking at. Only the thing in the light can be
     // clicked, and only when she asks for it.
@@ -364,6 +372,7 @@ export function createGuide(cfg) {
       const typing = e.target.closest?.('input,textarea,select'), onButton = e.target.closest?.('button,a');
       if (e.key === 'Escape') { e.stopPropagation(); if (T.hood) toggleHood(false); else leave('exit'); return; }
       if (typing) return;
+      e.stopPropagation();   // the demo's own shortcuts rest meanwhile
       if (e.key === 'ArrowRight') { e.preventDefault(); if (T.phase !== 'end') next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
       else if (e.key === ' ' && !onButton) { e.preventDefault(); pause(); }
@@ -373,6 +382,7 @@ export function createGuide(cfg) {
     document.addEventListener('visibilitychange', hidden);
 
     size();
+    saw();
     cfg.onStart?.();
     box.tabIndex = -1; box.focus({ preventScroll: true });
     go(0);
@@ -380,5 +390,5 @@ export function createGuide(cfg) {
     if (qs.has('debug')) window.__guide = { T, lines, audio, go, next };
   }
 
-  return { open, start, active: () => !!run };
+  return { welcome, open, start, active: () => !!run };
 }

@@ -261,6 +261,7 @@ const stageFor = {
 async function syncedJob() { for (let i = 0; i < 80 && (F.outbox.length || F.syncing) && !F.conflict; i++) await new Promise((r) => setTimeout(r, 100)); }
 
 const guide = createGuide({
+  id: 'corva',
   base: '/demo/guide/',
   kicker: 'Live demo · Built by Fulcrum',
   sentence: `<b>${esc(IND.company)}</b> is a made-up company with ${parseInt(IND.size, 10)} people. One system runs all of it.`,
@@ -274,8 +275,7 @@ const guide = createGuide({
     if (clean()) return true;
     sessionStorage.setItem('corva-guide', '1'); reset(); return false;
   },
-  onStart: () => { localStorage.setItem('corva-guide-seen', '1'); toggleHood(false); },
-  onSkip: () => localStorage.setItem('corva-guide-seen', '1'),
+  onStart: () => toggleHood(false),
   onEnd: (how) => {
     if (how === 'full') { sessionStorage.setItem('corva-story', '1'); reset(); return; }
     closeOverlay(); company();
@@ -285,7 +285,7 @@ const guide = createGuide({
 play.onclick = () => { if (running) { cancel = true; return; } guide.start(); };
 if (sessionStorage.getItem('corva-story')) { sessionStorage.removeItem('corva-story'); setTimeout(story, 600); }
 else if (sessionStorage.getItem('corva-guide')) { sessionStorage.removeItem('corva-guide'); setTimeout(() => guide.start({ fromTap: false }), 400); }
-else if (!CFG.phoneMode && !live.room() && !localStorage.getItem('corva-guide-seen') && !h.startsWith('job=')) setTimeout(() => guide.open(), 400);
+else if (!CFG.phoneMode && !live.room() && !h.startsWith('job=')) setTimeout(() => guide.welcome(), 400);
 if (CFG.phoneMode) document.body.classList.add('noguide');
 
 window.__corva = { db, S, F, fieldApi, updateJob, live };

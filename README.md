@@ -20,7 +20,7 @@ Copy one `<article class="project">` block inside `#work`, swap the mock for a s
 
 `public/guide/` is the character who explains the demos. She is the same everywhere: six steps, one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`; Corva's is in `demo/js/app.js`).
 
-Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro) (Apache 2.0). After changing a line in `script.json`, run `tools/guide-voice/record.py`; only the changed lines are recorded again, and the tests fail if you forget. Add `?voices` to the URL for a menu to compare voices, and `?debug` to expose `window.__guide`.
+Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro) (Apache 2.0). After changing a line in `script.json`, run `tools/guide-voice/record.py`; only the changed lines are recorded again, and the tests fail if you forget. Add `?debug` to the URL to expose `window.__guide`.
 
 ## Sentinel demo
 
