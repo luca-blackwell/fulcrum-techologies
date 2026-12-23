@@ -30,7 +30,7 @@ kbd{font-family:var(--mono);font-size:10px;padding:1px 5px;border:1px solid var(
 .clock small{color:var(--mute);font-size:11px}
 .tr{display:flex;align-items:center;gap:6px}
 .who{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:11.5px;margin-right:6px}
-.who select{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:5px 8px;color:var(--ink);font-size:12px}
+.who select{-webkit-appearance:none;appearance:none;color-scheme:dark;background:rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c2c8cf' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;border:1px solid var(--line);border-radius:8px;padding:5px 26px 5px 8px;color:var(--ink);font-size:12px}
 .who select option{background:#111}
 .ghost{padding:7px 11px;border-radius:8px;color:var(--ink2);font-weight:500;font-size:12.5px;white-space:nowrap;display:inline-flex;gap:7px;align-items:center}
 .ghost:hover{background:rgba(255,255,255,.06);color:var(--ink)}
@@ -244,18 +244,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:11.5px}
 .toast.ok i{background:var(--green)}
 .toast.ai i{background:var(--violet)}
 
-/* intro + loading */
-.intro{position:absolute;inset:0 0 var(--tl) 0;z-index:40;display:grid;place-items:center;background:radial-gradient(70% 60% at 50% 40%,rgba(5,7,10,.35),rgba(5,7,10,.88))}
-.intro .card{max-width:560px;padding:30px 32px;border-radius:20px;background:rgba(12,14,18,.82);border:1px solid var(--line2);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);box-shadow:0 40px 100px -30px #000}
-.intro small{color:var(--mute);font-size:11.5px}
-.intro h1{font-size:30px;letter-spacing:-.03em;font-weight:600;margin:10px 0 12px}
-.intro p{color:var(--ink2);font-size:14px;line-height:1.6}
-.intro .ctas{display:flex;gap:8px;margin:20px 0 18px}
-.intro .ctas .btn{padding:10px 16px;font-size:13.5px}
-.intro ul{list-style:none;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:7px}
-.intro li{font-size:12.5px;color:var(--mute)}
-.intro li b{color:var(--ink);font-weight:500}
-.intro.gone{display:none}
+/* loading */
 .loading{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:12px;background:var(--bg);color:var(--mute);font-size:12.5px}
 .loading i{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.15);border-top-color:#fff;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -270,7 +259,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:11.5px}
   .caption{max-width:calc(100vw - 480px)}
   .layers{max-width:300px}
 }
-@media (max-width:820px){
+@media (max-width:820px),(max-height:500px){
   :root{--tl:52px}
   .brand span,.who span,.fl span,#hoodb,.clock small,.brand,.hm{display:none}
   .who select{max-width:118px}
@@ -289,8 +278,6 @@ table.tb{width:100%;border-collapse:collapse;font-size:11.5px}
   .hood{inset:8px 8px calc(var(--tl) + 8px) 8px}
   .hood .hb{grid-template-columns:1fr}
   .auto span{display:none}
-  .intro .card{margin:12px;padding:22px}
-  .intro h1{font-size:24px}
 }
 
 /* v2: guided chapters */
@@ -327,7 +314,7 @@ details.tech[open] summary::before{content:'－ '}
 details.tech>div{padding:0 11px 10px;font-size:12px;line-height:1.55;color:var(--ink2)}
 details.tech b{color:var(--ink)}
 @media (max-width:1100px){.caption.chap{max-width:calc(100vw - 480px)}}
-@media (max-width:820px){
+@media (max-width:820px),(max-height:500px){
   .caption.chap{left:8px;right:8px;transform:none;max-width:none;min-width:0;top:auto;bottom:calc(var(--tl) + 64px);padding:10px 12px}
   .chap p{font-size:12px;line-height:1.45}
   .chap h3{font-size:14px}
@@ -368,7 +355,7 @@ details.tech b{color:var(--ink)}
 .layers .lypop[hidden]{display:none}
 .props{right:auto;left:50%;transform:translateX(-50%);width:380px}
 @media (max-width:1100px){.layers{max-width:none;left:auto}}
-@media (max-width:820px){
+@media (max-width:820px),(max-height:500px){
   .guide{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--tl) + 64px);max-height:44vh}
   .guide .gintro{display:none}
   .guide.panelopen{display:none}
@@ -392,22 +379,13 @@ details.tech b{color:var(--ink)}
 #gclick>p{font-size:15.5px;line-height:1.5}
 #gclick p.gq{margin-top:8px;font-size:14px;line-height:1.5;color:var(--ink2)}
 .layers{right:384px}
-@media (max-width:820px){
+@media (max-width:820px),(max-height:500px){
   .guide .chap h3{font-size:16px}.guide .chap p{font-size:14.5px}.guide .gintro{display:none}
   #gclick>p{font-size:14px}
 }
-/* v4: intro strongly recommends the guided night */
-.intro .ctas{flex-direction:column;align-items:stretch;gap:10px}
-.intro #go{position:relative;padding:16px 20px;font-size:16.5px;font-weight:600;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 12px 40px -10px rgba(120,160,255,.55);animation:gopulse 2.4s ease-in-out infinite}
-.intro #go .rec{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;padding:3px 8px;border-radius:20px;background:rgba(0,0,0,.12)}
-.intro #go small{display:block;font-weight:400;font-size:12px;opacity:.7;color:inherit}
-.intro #explore{background:none;border:0;color:var(--mute);font-size:12.5px;padding:4px;text-decoration:underline;text-underline-offset:3px}
-.intro #explore:hover{color:var(--ink)}
 @keyframes gopulse{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.25),0 12px 40px -10px rgba(120,160,255,.45)}50%{box-shadow:0 0 0 4px rgba(255,255,255,.12),0 12px 50px -8px rgba(120,160,255,.75)}}
-@media (prefers-reduced-motion:reduce){.intro #go{animation:none}}
-.intro li a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line2)}
 a.ghost{text-decoration:none;display:inline-flex;align-items:center}
-@media (max-width:820px){a.hib{display:none}}
+@media (max-width:820px),(max-height:500px){a.hib{display:none}}
 
 /* v4: markers with a little life */
 .mk.hostile>.g::before{content:"";position:absolute;inset:-7px;border:1.5px solid rgba(255,90,78,.7);animation:mkp 1.8s ease-out infinite}
@@ -417,12 +395,26 @@ a.ghost{text-decoration:none;display:inline-flex;align-items:center}
 @keyframes mkp{0%{opacity:.9;transform:scale(.7)}100%{opacity:0;transform:scale(1.6)}}
 @keyframes mkspin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.mk.hostile>.g::before,.mk.pilot>.g{animation:none}}
-/* v5: 60-second tour + focus mode */
-.intro #go{animation:gopulse 2.4s ease-in-out infinite}
-.intro .ctas{margin-bottom:0}
-.intro .card{max-width:520px}
+/* v5: focus mode while the guide talks */
+:root{--guide-bottom:calc(var(--tl) + 14px)}
 .btn.link{background:none;border:0;color:var(--mute);text-decoration:underline;text-underline-offset:3px;box-shadow:none}
 .btn.link:hover{color:var(--ink)}
+<<<<<<< Updated upstream
+body.guiding .panel,body.guiding .rail,body.guiding .guide,body.guiding .layers,body.guiding .caption,body.guiding .props,body.guiding .views3d,body.guiding #toasts,body.guiding .timeline,body.guiding .hood{display:none!important}
+body.guiding.tourprops .props{display:flex!important;bottom:auto;top:16px;left:auto;right:16px;transform:none}
+body.guiding .props .prop:nth-child(n+2){display:none}
+body.guiding #map{bottom:0}
+body.guiding .mk.dev,body.guiding .mk.place:not(.big):not(.evac):not(.sat),body.guiding .mk.raw{opacity:.3}
+body.guiding .mk small{display:none}
+body.guiding .mk.spot{opacity:0}
+.guide{bottom:calc(var(--tl) + 76px)}
+@media (max-width:820px){
+  body.guiding.tourprops .props{left:8px;right:8px;width:auto;top:8px}
+  :root{--guide-bottom:calc(var(--tl) + 66px)}
+  #tourb{padding:7px 8px;font-size:12px}
+}
+.prop .cdn{font-weight:inherit}
+=======
 body.touring .panel,body.touring .rail,body.touring .guide,body.touring .layers,body.touring .caption,body.touring .props,body.touring .views3d,body.touring #toasts,body.touring .timeline,body.touring .hood{display:none!important}
 body.touring.tourprops .props{display:flex!important}
 body.touring #map{bottom:0}
@@ -453,7 +445,7 @@ body.touring .props .prop:nth-child(n+2){display:none}
 .tourend li::before{content:"✓";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:rgba(80,220,150,.16);color:#5fe0a0}
 .tourend .ctas{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .tourend #tryit{padding:13px 22px;font-size:15px;font-weight:600}
-@media (max-width:820px){
+@media (max-width:820px),(max-height:500px){
   .tourbar{bottom:12px;padding:13px 14px 12px}
   .tourbar h3{font-size:19px}.tourbar p{font-size:15px}.tourbar .tb-why{font-size:13px}
   .tb-top button{padding:5px 8px;font-size:12px}
@@ -462,7 +454,8 @@ body.touring .props .prop:nth-child(n+2){display:none}
 .prop .cdn{font-weight:inherit}
 .tb-n{font-family:inherit;font-size:12px;font-weight:600;color:var(--ink);padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.1);letter-spacing:0}
 body.touring #tourb{display:none}
-@media (max-width:820px){#tourb{padding:7px 8px;font-size:12px}}
+@media (max-width:820px),(max-height:500px){#tourb{padding:7px 8px;font-size:12px}}
+>>>>>>> Stashed changes
 /* v6: threat queue, rules, zones, public alert, crew phone, report */
 .thr .rank{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.08);font-size:11px;font-weight:700;margin-right:7px}
 .thr .score{font-size:15px;margin-left:8px}.score.red{color:var(--red)}.score.amber{color:var(--amber)}
@@ -499,3 +492,5 @@ ul.why li{display:flex;gap:8px;font-size:11.5px;color:var(--ink2)}ul.why li span
 .cr-alert{background:rgba(255,90,78,.16);color:#ffb3ad;border:1px solid rgba(255,90,78,.4);border-radius:12px;padding:8px 10px;margin-bottom:6px;font-size:12.5px;font-weight:600}
 .cr-ok{color:var(--green)!important;font-size:11.5px!important}
 .cr-msg time{color:var(--mute);font-family:var(--mono);font-size:10.5px;margin-right:4px}
+/* Phone held sideways: the sheet uses the full height, the opening card is compact. */
+@media (max-height:500px){.panel{top:8px;height:auto}.intro .card{margin:8px;padding:14px 20px}.intro h1{font-size:20px}.intro .card p{margin:6px 0 10px}}

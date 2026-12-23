@@ -1,0 +1,50 @@
+{
+  "steps": {
+    "what": {
+      "lines": [
+        "Hi, I'll show you around. This is Lineshaft. It runs a pump factory.",
+        "Every order has a truck waiting for it. Right now, they all ship on time."
+      ],
+      "hood": "The floor, the people and the calendar are one simulation. The 3D view is drawn from the plan and the clock alone, so any moment of the week can be shown without replaying it.",
+      "files": "engine.js · scene.js"
+    },
+    "problem": {
+      "lines": [
+        "Then the only grinder breaks, and everything after it has to wait.",
+        "If nobody acts, eleven orders ship late. That's what this number shows."
+      ],
+      "hood": "The breakdown is one event added to the week. The rest of the week is simulated again with that machine down, and the cost is the late fees that come out.",
+      "files": "events.js · session.js"
+    },
+    "does": {
+      "lines": [
+        "Lineshaft tries thousands of possible weeks, and finds the cheapest ways out."
+      ],
+      "hood": "Each way out is searched on its own background thread. A separate calculation gives a lower bound, so the page can say when no plan of that kind could cost less.",
+      "files": "planner.js · plan-pool.js"
+    },
+    "decide": {
+      "lines": [
+        "It suggests, but people decide. Dana said yes. Now you sign as Robert."
+      ],
+      "hood": "Anything over $2,500 needs two different people. The gate checks that whoever calls it, and each signature goes into a log where every entry carries the fingerprint of the one before.",
+      "files": "policy.js · ledger.js"
+    },
+    "result": {
+      "lines": [
+        "The factory changes plan, and the cost drops to a fraction of what it was.",
+        "Everyone who needs to know gets a message, with the right dates in it.",
+        "And if some steel is bad, it finds every pump made from it."
+      ],
+      "hood": "The messages are written from the difference between the old plan and the new one. The recall walks the links from a steel bar to each part, pump and customer.",
+      "files": "notes.js · trace.js"
+    },
+    "yours": {
+      "lines": [
+        "Now it's your turn. Break any machine, and see what happens."
+      ],
+      "hood": "You can load your own orders from a spreadsheet, and they never leave this browser. The build page lets you attack the approval rules and check any plan against the factory's.",
+      "files": "own.js · how-its-built/"
+    }
+  }
+}

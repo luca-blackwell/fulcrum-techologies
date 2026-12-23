@@ -1,0 +1,396 @@
+// The guide: one character who explains every demo in the same way.
+//
+// Each demo gives it a script (what she says) and a stage (what happens on
+// screen). The six steps, the box, the light, the subtitles and the buttons are
+// the same everywhere, so a visitor only learns them once.
+//
+//   const guide = createGuide({
+//     id: 'corva',                     // remembers who has seen the opening card
+//     base: '/demo/guide/',            // script.json and the recordings
+//     kicker, sentence,                // the opening card
+//     stage: { what: [line, line], problem: [...], ... },
+//     prepare: async () => true,       // get the demo ready; false = page reloads
+//     onSkip: () => {},                // the visitor explores alone
+//     onStart, onEnd: (how) => {},     // how: 'try' | 'exit' | a key from `more`
+//     more: [{ key, label } | { href, label }],   // extra links at the end
+//     live: () => string,              // real data for "Under the hood"
+//   });
+//
+// guide.welcome() shows the opening card on a first visit.
+//
+// A stage line is { enter, during, point, round, tick, wait }:
+//   enter  runs before she speaks, `during` while she speaks. Both get
+//          { first, sleep }; `first` is false when the visitor went back.
+//   point  () => Element the light goes to
+//   round  a circle of light this many pixels wide, for a spot on a map
+//   tick   (u) => {} on every frame, u from 0 to 1 while she speaks the line
+//   wait   { done: () => bool, press: () => void }: the visitor has to click the
+//          thing in the light. `press` does it for them.
+//
+// Sound is recorded in advance (tools/guide-voice) and only loads after the
+// visitor asks for the guide. Without sound the subtitles keep the same rhythm,
+// a little slower, and every step waits for Next.
+import { portrait } from './portrait.js';
+
+export const STEPS = [
+  ['what', 'What this is'], ['problem', 'The problem'], ['does', 'What the system does'],
+  ['decide', 'A person decides'], ['result', 'The result'], ['yours', 'Your turn'],
+];
+const VOICE = 'emma';
+const SILENT_PACE = 0.8;   // subtitles without sound run at 80% speed
+const GAP = 450;           // a breath between lines
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const make = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const I = {
+  play: '<path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/>',
+  pause: '<path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor"/>',
+  sound: '<path d="M2.5 6v4h2.6L8.5 13V3L5.1 6z" fill="currentColor"/><path d="M10.8 5.6a3.4 3.4 0 0 1 0 4.8M12.6 3.8a6 6 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  mute: '<path d="M2.5 6v4h2.6L8.5 13V3L5.1 6z" fill="currentColor"/><path d="m11 6 3.6 4M14.6 6 11 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  code: '<path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5l3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+const icon = (n) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${I[n]}</svg>`;
+
+export function createGuide(cfg) {
+  let run = null, card = null, data = null;
+  const qs = new URLSearchParams(location.search);
+
+  // One audio element for everything: phones only let an element play later if
+  // it already played during a tap.
+  const audio = new Audio();
+  audio.preload = 'auto';
+  const unlock = () => { audio.src = '/guide/silence.mp3'; return audio.play().then(() => true, () => false); };
+
+  const bubble = make('fg-bubble', `<span class="fg-face">${portrait()}</span><span>Show me around</span>`, 'button');
+  bubble.onclick = () => start();
+  document.body.append(bubble);
+
+  async function load() {
+    if (data) return;
+    const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
+    const [script, v] = await Promise.all([get(cfg.base + 'script.json'), get(`${cfg.base}${VOICE}/voice.json`)]);
+    data = { script, voice: v.lines };
+  }
+  const clip = (key) => `${cfg.base}${VOICE}/${key}.mp3?v=${data.voice[key].hash}`;
+
+  const saw = () => store(`guide-seen-${cfg.id}`, '1');
+  // True when the card is up.
+  function welcome() { if (store(`guide-seen-${cfg.id}`)) return false; open(); return true; }
+
+  // ---------- opening card ----------
+  function open({ again = false } = {}) {
+    if (card || run) return;
+    card = make('fg-cardwrap', `<div class="fg-card" role="dialog" aria-modal="true" aria-labelledby="fg-s">
+      <span class="fg-face big">${portrait()}</span><span class="fg-kick">${esc(cfg.kicker)}</span>
+      <p id="fg-s">${again ? 'Ready when you are.' : cfg.sentence}</p>
+      <button class="fg-go">${icon('play')}Show me around</button><small>One minute, with sound and subtitles</small>
+      <button class="fg-alone">Explore alone</button></div>`);
+    document.body.append(card);
+    bubble.hidden = true;
+    const close = () => { card?.remove(); card = null; removeEventListener('keydown', key); };
+    const alone = () => { close(); bubble.hidden = false; saw(); cfg.onSkip?.(); };
+    const key = (e) => { if (e.key === 'Escape') alone(); };
+    addEventListener('keydown', key);
+    card.querySelector('.fg-go').onclick = () => { close(); start(); };
+    card.querySelector('.fg-alone').onclick = alone;
+    card.querySelector('.fg-go').focus({ preventScroll: true, focusVisible: false });
+  }
+
+  // ---------- the guide itself ----------
+  // `fromTap` is false when the page reloaded itself first. Browsers may then
+  // refuse sound, so the visitor gets the button once more.
+  async function start({ fromTap = true } = {}) {
+    if (run) return;
+    const R = run = {};
+    bubble.hidden = true;
+    const ok = await unlock();
+    if (!ok && !fromTap) { run = null; return open({ again: true }); }
+    if (cfg.prepare && !(await cfg.prepare())) return;
+    try { await load(); } catch { run = null; bubble.hidden = false; return; }
+    if (run !== R) return;
+    begin(ok);
+  }
+
+  function begin(canPlay) {
+    const lines = STEPS.flatMap(([id, title], step) => data.script.steps[id].lines.map((text, i, all) => ({
+      key: `${id}-${i + 1}`, id, title, step, text, last: i === all.length - 1, act: cfg.stage[id]?.[i] || {},
+    })));
+    const T = {
+      i: -1, token: 0, t: 0, phase: 'enter', paused: false, hood: false, sound: canPlay && store('guide-sound') !== 'off',
+      seen: new Set(), acting: null, fast: false, last: performance.now(), over: false, rest: 0, playing: false,
+    };
+    run = T;
+
+    const box = make('fg-box', `
+      <div class="fg-hood" id="fg-hood" hidden></div>
+      <div class="fg-main">
+        <span class="fg-face">${portrait()}</span>
+        <div class="fg-body">
+          <div class="fg-top"><ol class="fg-dots" aria-hidden="true">${STEPS.map(() => '<li><i></i></li>').join('')}</ol><span class="fg-step"></span></div>
+          <p class="fg-sub"></p>
+        </div>
+        <button class="fg-x" aria-label="Close the guide">×</button>
+      </div>
+      <div class="fg-ctl">
+        <button data-c="back">Back</button><button data-c="pause" class="fg-ico"></button><button data-c="sound" class="fg-ico"></button>
+        <span class="fg-gap"></span>
+        <button data-c="hood" class="fg-tab" aria-expanded="false" aria-controls="fg-hood">${icon('code')}<span>Under the hood</span></button>
+        <button data-c="next" class="fg-next">Next</button>
+      </div>
+      <div class="fg-end" hidden><button data-c="try" class="fg-next">Try it yourself</button><button data-c="again">Watch again</button>
+        ${(cfg.more || []).map((m) => (m.href ? `<a href="${esc(m.href)}">${esc(m.label)}</a>` : `<button data-c="more" data-k="${esc(m.key)}">${esc(m.label)}</button>`)).join('')}</div>`);
+    box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Guide');
+    const spot = make('fg-spot'), light = make('fg-light');
+    document.body.append(spot, light, box);
+    document.body.classList.add('guiding');
+    const $ = (s) => box.querySelector(s);
+    const face = $('.fg-main .fg-face'), mouth = face.querySelector('.p-mouth'), sub = $('.fg-sub'), hood = $('.fg-hood');
+    // The demo keeps clear of the box: its height is a CSS variable. The hood
+    // opens over the page, so it doesn't push anything around.
+    const size = () => document.documentElement.style.setProperty('--guide-h', `${Math.round(innerHeight - $('.fg-main').getBoundingClientRect().top)}px`);
+    const ro = new ResizeObserver(size); ro.observe(box); addEventListener('resize', size);
+
+    const L = () => lines[T.i], V = () => data.voice[L().key];
+    const target = () => { try { return L()?.act.point?.() || null; } catch { return null; } };
+    const waiting = () => T.phase === 'wait';
+    const sleep = (ms) => new Promise((res) => {
+      if (T.fast || T.over) return res();
+      const at = performance.now() + ms, h = setInterval(() => { if (T.fast || T.over || performance.now() >= at) { clearInterval(h); res(); } }, 30);
+    });
+    const act = async (fn, first) => { try { await fn?.({ first, sleep }); } catch (e) { console.warn('guide', e); } };
+
+    async function go(i) {
+      if (T.over || i < 0) return;
+      const token = ++T.token;
+      quiet();
+      if (T.acting) { T.fast = true; await T.acting; T.fast = false; if (token !== T.token || T.over) return; }
+      if (i >= lines.length) return;
+      T.i = i; T.t = 0; T.phase = 'enter'; T.paused = false; T.shown = -1; T.toDo = false;
+      const l = L(), first = !T.seen.has(i);
+      T.seen.add(i);
+      sub.innerHTML = l.text.split(' ').map((w) => `<span>${esc(w)}</span>`).join(' ');
+      sub.toggleAttribute('data-new', true); void sub.offsetWidth; sub.removeAttribute('data-new');
+      $('.fg-step').innerHTML = `<b>${l.step + 1} of ${STEPS.length}</b> ${l.title}`;
+      box.querySelectorAll('.fg-dots li').forEach((d, k) => { d.className = k < l.step ? 'done' : k === l.step ? 'on' : ''; });
+      if (T.hood) drawHood();
+      buttons();
+      preload(i + 1);
+      // A visitor who skips ahead still gets everything this line does, only
+      // at once, so the next line finds the demo as it should be.
+      const doing = T.acting = (async () => {
+        await act(l.act.enter, first);
+        if (T.over) return;
+        if (token === T.token) {
+          T.toDo = !!l.act.wait && !l.act.wait.done();
+          fly();
+          T.phase = 'say'; T.last = performance.now();
+          if (T.sound && !T.paused && !T.hood) voiceOn();
+        }
+        await act(l.act.during, first);
+      })();
+      await doing;
+      if (T.acting === doing) T.acting = null;
+    }
+
+    // Her words are over: move on, or wait for the visitor.
+    function spoken() {
+      const l = L();
+      if (l.act.wait && !l.act.wait.done()) { T.phase = 'wait'; buttons(); return; }
+      if (T.i === lines.length - 1) { T.phase = 'end'; buttons(); return; }
+      if (!T.sound && l.last) { T.phase = 'read'; buttons(); return; }
+      T.phase = 'gap'; T.rest = GAP;
+    }
+
+    function frame(now) {
+      if (T.over) return;
+      requestAnimationFrame(frame);
+      const dt = Math.min(100, now - T.last), idle = T.paused || T.hood;
+      T.last = now;
+      track();
+      if (T.i < 0) return;
+      const v = V();
+      // The visitor did what she asked, maybe before she finished asking.
+      if (T.toDo && L().act.wait.done()) { T.toDo = false; return void go(T.i + 1); }
+      if (T.phase === 'say' && !idle) {
+        if (T.playing) T.t = Math.max(T.t, audio.currentTime);
+        else if (!T.loading) T.t += (dt / 1000) * (T.sound ? 1 : SILENT_PACE);
+        if (audio.ended && T.playing) T.t = v.dur;
+        if (T.t >= v.dur) spoken();
+      } else if (T.phase === 'gap' && !idle && !T.acting) {
+        T.rest -= dt; if (T.rest <= 0) return void go(T.i + 1);
+      }
+      const talking = T.phase === 'say' && !idle;
+      let n = 0; while (n < v.words.length && v.words[n] <= T.t + 0.04) n++;
+      if (T.phase !== 'say' && T.phase !== 'enter') n = v.words.length;
+      if (n !== T.shown) { T.shown = n; [...sub.children].forEach((s, k) => { s.className = k < n - 1 ? 'said' : k === n - 1 ? (T.phase === 'say' ? 'now' : 'said') : ''; }); }
+      const open = talking ? +(v.mouth[Math.floor(T.t * 20)] || 0) / 9 : 0;
+      T.open = (T.open || 0) + (open - (T.open || 0)) * 0.45;
+      mouth.style.transform = `scaleY(${(0.4 + T.open * 0.95).toFixed(2)})`;
+      face.classList.toggle('talk', talking);
+      const p = Math.min(1, T.phase === 'say' ? T.t / v.dur : T.phase === 'enter' ? 0 : 1);
+      L().act.tick?.(p);
+      const group = lines.filter((x) => x.step === L().step), at = group.indexOf(L());
+      const bar = box.querySelector('.fg-dots li.on i'); if (bar) bar.style.width = `${((at + p) / group.length) * 100}%`;
+    }
+
+    // ---------- sound ----------
+    function preload(i) { const l = lines[i]; if (T.sound && l) fetch(clip(l.key)).catch(() => {}); }
+    function quiet() { T.playing = false; T.loading = false; audio.pause(); }
+    function voiceOn() {
+      const token = T.token, src = new URL(clip(L().key), location.href).href;
+      if (audio.src !== src) audio.src = src;
+      try { audio.currentTime = T.t; } catch { /* not loaded yet, starts at 0 */ }
+      T.loading = true;
+      // If the sound is slow to arrive, the subtitles go on without it.
+      const late = setTimeout(() => { if (token === T.token && T.loading) { T.loading = false; audio.pause(); } }, 4000);
+      audio.play().then(() => {
+        clearTimeout(late);
+        if (token !== T.token || T.over || !T.loading) return void (T.playing || audio.pause());
+        T.loading = false;
+        if (T.paused || T.hood || !T.sound) audio.pause(); else T.playing = true;
+      }, (e) => {
+        clearTimeout(late);
+        if (token !== T.token || e.name === 'AbortError') return;
+        T.loading = false; T.sound = false; buttons();   // no sound here: subtitles only
+      });
+    }
+    const hush = () => { if (T.paused || T.hood || !T.sound) quiet(); else if (T.phase === 'say') voiceOn(); buttons(); };
+
+    // ---------- the light ----------
+    // The part of an element that is really on screen, not what a scrolling
+    // panel cuts off.
+    function seen(el) {
+      if (!el) return null;
+      let { left, top, right, bottom } = el.getBoundingClientRect();
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflowY === 'visible') continue;
+        const r = p.getBoundingClientRect();
+        left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom);
+      }
+      return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+    }
+    function track() {
+      const el = T.phase === 'enter' ? null : target(), r = seen(el);
+      if (!r?.width && !(r && L().act.round)) { spot.classList.remove('on'); return; }
+      if (T.flying) return;
+      const pad = 6, floor = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--guide-h')) || 0) - 4;
+      const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), x2 = Math.min(innerWidth - 4, r.right + pad), y2 = Math.min(floor, r.bottom + pad);
+      const d = L().act.round;
+      spot.classList.toggle('round', !!d);
+      if (d) { Object.assign(spot.style, { left: `${(r.left + r.right - d) / 2}px`, top: `${(r.top + r.bottom - d) / 2}px`, width: `${d}px`, height: `${d}px` }); spot.classList.add('on'); return; }
+      Object.assign(spot.style, { left: `${x}px`, top: `${y}px`, width: `${x2 - x}px`, height: `${Math.max(0, y2 - y)}px` });
+      spot.classList.add('on'); spot.classList.toggle('press', waiting());
+    }
+    // From her hand to the thing she talks about, in a soft curve.
+    function fly() {
+      const r = seen(target());
+      spot.classList.remove('on');
+      if (!r || (!r.width && !L().act.round) || calm()) return;
+      const a = face.getBoundingClientRect(), x0 = a.left + a.width / 2, y0 = a.top + 6, x1 = r.left + r.width / 2, y1 = Math.min(r.top + r.height / 2, innerHeight - 200);
+      const cx = (x0 + x1) / 2 + (x1 > x0 ? -70 : 70), cy = Math.min(y0, y1) - 40, frames = [];
+      for (let k = 0; k <= 14; k++) {
+        const t = k / 14, u = 1 - t;
+        frames.push({ transform: `translate(${u * u * x0 + 2 * u * t * cx + t * t * x1}px,${u * u * y0 + 2 * u * t * cy + t * t * y1}px) scale(${1 - 0.3 * Math.sin(Math.PI * t)})`, opacity: k === 0 || k === 14 ? 0 : 1 });
+      }
+      T.flying = true;
+      const land = () => { T.flying = false; };
+      const an = light.animate(frames, { duration: 620, easing: 'cubic-bezier(.45,.05,.3,1)' });
+      an.onfinish = land; an.oncancel = land;
+    }
+
+    // ---------- buttons ----------
+    function buttons() {
+      const end = T.phase === 'end', l = L();
+      $('.fg-ctl').hidden = end; $('.fg-end').hidden = !end;
+      if (end) $('.fg-end .fg-next').focus({ preventScroll: true, focusVisible: false });
+      $('[data-c=back]').disabled = T.i <= 0;
+      const p = $('[data-c=pause]'), s = $('[data-c=sound]'), n = $('.fg-ctl .fg-next');
+      p.innerHTML = icon(T.paused ? 'play' : 'pause'); p.setAttribute('aria-label', T.paused ? 'Play' : 'Pause');
+      s.innerHTML = icon(T.sound ? 'sound' : 'mute'); s.setAttribute('aria-label', T.sound ? 'Turn sound off' : 'Turn sound on');
+      n.textContent = l?.act.wait && !l.act.wait.done() ? 'Do it for me' : 'Next';
+      n.classList.toggle('glow', T.phase === 'read');
+      box.classList.toggle('paused', T.paused);
+      $('[data-c=hood]').setAttribute('aria-expanded', T.hood);
+      // With sound off, a screen reader reads the subtitles instead.
+      sub.setAttribute('aria-live', T.sound ? 'off' : 'polite');
+    }
+    function drawHood() {
+      const s = data.script.steps[L().id];
+      let raw = ''; try { raw = cfg.live?.(L().id) || ''; } catch { /* nothing yet */ }
+      hood.innerHTML = `<div class="fg-hh"><span>under-the-hood / ${L().id}</span><span class="fg-files">${esc(s.files || '')}</span></div><p>${esc(s.hood)}</p>${raw ? `<pre>${esc(raw)}</pre>` : ''}${cfg.built ? `<a href="${esc(cfg.built)}">How it's built →</a>` : ''}`;
+    }
+    function toggleHood(on = !T.hood) { T.hood = on; if (on) drawHood(); hood.hidden = !on; hush(); }
+    async function next() {
+      if (T.hood) toggleHood(false);
+      const w = L()?.act.wait;
+      if (w && !w.done()) {
+        // Her click for them. The step's own actions have to be finished first.
+        const token = T.token;
+        if (T.acting) { T.fast = true; await T.acting; T.fast = false; if (token !== T.token) return; }
+        return w.press();   // the frame loop sees it's done once she stops
+      }
+      // Skipping the last line ends it. She doesn't start it again.
+      if (T.i === lines.length - 1) { T.token++; quiet(); T.phase = 'end'; buttons(); return; }
+      go(T.i + 1);
+    }
+    const back = () => { if (T.hood) toggleHood(false); go(T.i - 1); };
+    const pause = () => { if (T.phase === 'end') return; T.paused = !T.paused; hush(); };
+
+    async function leave(how) {
+      if (T.over) return;
+      T.over = true; T.token++; quiet();
+      removeEventListener('keydown', key, true); removeEventListener('resize', size); document.removeEventListener('visibilitychange', hidden);
+      for (const t of ['pointerdown', 'mousedown', 'click']) removeEventListener(t, guard, true);
+      ro.disconnect(); box.remove(); spot.remove(); light.remove();
+      document.body.classList.remove('guiding');
+      document.documentElement.style.removeProperty('--guide-h');
+      await T.acting;
+      run = null; bubble.hidden = false;
+      if (how === 'again') return start();
+      cfg.onEnd?.(how);
+    }
+
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-c],.fg-x'); if (!b) return;
+      const c = b.dataset.c;
+      if (!c) leave('exit');
+      else if (c === 'next') next(); else if (c === 'back') back(); else if (c === 'pause') pause(); else if (c === 'hood') toggleHood();
+      else if (c === 'sound') { T.sound = !T.sound; store('guide-sound', T.sound ? 'on' : 'off'); if (T.sound && T.phase === 'read') return go(T.i + 1); hush(); }
+      else leave(c === 'more' ? b.dataset.k : c);
+    };
+
+    // The page behind is for looking at. Only the thing in the light can be
+    // clicked, and only when she asks for it.
+    const guard = (e) => {
+      if (!e.isTrusted || box.contains(e.target)) return;
+      if (L()?.act.wait && !T.acting && target()?.contains(e.target)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.type === 'click') { box.classList.remove('nudge'); void box.offsetWidth; box.classList.add('nudge'); }
+    };
+    for (const t of ['pointerdown', 'mousedown', 'click']) addEventListener(t, guard, true);
+    const key = (e) => {
+      const typing = e.target.closest?.('input,textarea,select'), onButton = e.target.closest?.('button,a');
+      if (e.key === 'Escape') { e.stopPropagation(); if (T.hood) toggleHood(false); else leave('exit'); return; }
+      if (typing) return;
+      e.stopPropagation();   // the demo's own shortcuts rest meanwhile
+      if (e.key === 'ArrowRight') { e.preventDefault(); if (T.phase !== 'end') next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+      else if (e.key === ' ' && !onButton) { e.preventDefault(); pause(); }
+    };
+    addEventListener('keydown', key, true);
+    const hidden = () => { if (document.hidden && !T.paused && T.phase !== 'end') pause(); };
+    document.addEventListener('visibilitychange', hidden);
+
+    size();
+    saw();
+    cfg.onStart?.();
+    box.tabIndex = -1; box.focus({ preventScroll: true });
+    go(0);
+    requestAnimationFrame(frame);
+    if (qs.has('debug')) window.__guide = { T, lines, audio, go, next };
+  }
+
+  return { welcome, open, start, active: () => !!run };
+}

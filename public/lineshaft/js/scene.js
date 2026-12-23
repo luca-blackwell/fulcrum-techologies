@@ -114,8 +114,8 @@ export function createScene(host, { onPick, onHover, quality }) {
     // Aisles, and a bay for each pallet waiting to ship.
     for (const z of [-4.6, 7.6]) { x.fillStyle = 'rgba(255,255,255,.34)'; x.fillRect(-32, z - 0.85, 56, 1.7); x.fillStyle = '#fff'; x.fillRect(-32, z - 0.9, 56, 0.09); x.fillRect(-32, z + 0.81, 56, 0.09); }
     x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 0.07; for (let i = 0; i < 16; i++) { const p = SHIP(i); x.strokeRect(p.x - 1, p.z - 1.15, 2, 2.3); }
-    x.fillStyle = 'rgba(40,42,48,.42)'; x.font = '600 1.25px Inter, system-ui, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left';
-    for (const [t, a, b] of [['Machining', -26, 15.2], ['Assembly', 2, 15.2], ['Shipping', 22.2, 3.1]]) x.fillText(t, a, b);
+    x.fillStyle = 'rgba(40,42,48,.42)'; x.font = '600 50px Inter, system-ui, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    for (const [t, a, b] of [['Machining', -26, 15.2], ['Assembly', 2, 15.2], ['Shipping', 22.2, 3.1]]) { x.save(); x.translate(a, b); x.scale(0.025, 0.025); x.fillText(t, 0, 0); x.restore(); } // drawn big: Safari spaces tiny letters unevenly
     const soft = (a, b, w, d, o) => { x.save(); x.translate(a, b); x.scale(w / 2, d / 2); const g = x.createRadialGradient(0, 0, 0.25, 0, 0, 1); g.addColorStop(0, `rgba(20,22,28,${o})`); g.addColorStop(0.6, `rgba(20,22,28,${o * 0.42})`); g.addColorStop(1, 'rgba(20,22,28,0)'); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); };
     for (const m of MACHINES) { soft(m.x, m.z, 7.2, 5, 0.34); soft(m.x, m.z, 5.2, 3.4, 0.4); }
     for (const p of RACK) soft(p.x, p.z, 5.2, 5, 0.5);
@@ -334,7 +334,7 @@ export function createScene(host, { onPick, onHover, quality }) {
   cam.position.set(...HOME.p); ctl.target.set(...HOME.t);
   const focusMachine = (i, ms) => { const m = MACHINES[i], f = small ? 1.5 : 1; lookAt([m.x - 11 * f, 27 * f, m.z + 39 * f], [m.x + (small ? 0 : 2), 0, m.z + (small ? 6 : 7)], ms); };
   // Step back on squarer screens so the whole floor stays in view.
-  const home = (ms) => { const f = small ? 1 : Math.max(1, 2.05 / (host.clientWidth / Math.max(1, host.clientHeight))); lookAt(HOME.p.map((v, i) => HOME.t[i] + (v - HOME.t[i]) * f), HOME.t, ms); };
+  const home = (ms) => { const f = small ? 1 : Math.max(1, 2.05 / (host.clientWidth / Math.max(1, host.clientHeight))); scene.fog.near = 95 * f; scene.fog.far = 190 * f; lookAt(HOME.p.map((v, i) => HOME.t[i] + (v - HOME.t[i]) * f), HOME.t, ms); };
   ctl.addEventListener('start', () => { fly = null; });
 
   // ------------------------------------------------------------ picking

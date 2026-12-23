@@ -13,12 +13,12 @@ import { app, actions, $, START, FRIDAY, shown, nowWall, stamp, totalCost, isDow
 import { machineCard, itemCard, orderCard, closeCard } from './cards.js';
 import { thinking, progress, choices, closeSheet, ask, sign } from './sheet.js';
 import { openPanel, closePanel, panelTick } from './panels.js';
-import { openingCard } from './tour.js';
-import { tour, TOUR_T } from './story.js';
+import { stage, sheet, TOUR_T } from './story.js';
+import { createGuide } from '/guide/guide.js';
 import { storm, stormAction } from './storm.js';
 import { health, nextFail } from './health.js';
 import { rearrange } from './session.js';
-import { esc, money, num, when, clock, dayName, clamp, plural } from './util.js';
+import { compact, esc, money, num, when, clock, dayName, clamp, plural } from './util.js';
 
 const BUDGET = 1400; // weeks simulated for each way out
 const params = new URLSearchParams(location.search);
@@ -144,7 +144,7 @@ function declined() { show(true); scene.home(1500); setSpeed(1); setPlay(true); 
 function tell() {
   if (!app.notes?.length) return;
   const go = () => openPanel('inbox', { out: true });
-  if (innerWidth > 760) go(); else setTimeout(() => { if (app.notes && $('#panel').hidden) notify('Tell everyone', `${plural(app.notes.length, 'message')} ready to send`, go); }, 1500);
+  if (!compact()) go(); else setTimeout(() => { if (app.notes && $('#panel').hidden) notify('Tell everyone', `${plural(app.notes.length, 'message')} ready to send`, go); }, 1500);
 }
 function setAB(v) {
   app.showAlt = v === 'without';
@@ -224,7 +224,7 @@ $('#play').onclick = () => { if (app.storm) return; if (nowWall() >= FRIDAY - 1)
 $('#spd').onclick = () => setSpeed({ 1: 2, 2: 4, 4: 1 }[app.speed]);
 $('#gx').onclick = () => setSchedule(!gantt.open);
 $('#reset').onclick = () => reset();
-$('#tourb').onclick = () => { setSchedule(false); tour(); };
+$('#tourb').onclick = () => guide.start();
 $('#tools').onclick = (e) => {
   const name = e.target.closest('[data-tool]')?.dataset.tool; if (name) tool(name);
 };
@@ -242,14 +242,21 @@ addEventListener('keydown', (e) => {
 Object.assign(actions, { reset, orders, mark, toast, land, disrupt, approved, declined, setAB, setPlay, openPanel, closePanel, stormAction, follow, tool, moveAction: async (a) => (await import('./move.js')).act(a) });
 reset(); requestAnimationFrame(frame);
 
-// ---------------------------------------------------------------- the first visit
+// ---------------------------------------------------------------- the guide
 const hint = () => { $('#hint').hidden = false; };
-const remember = () => { try { localStorage.setItem('lineshaft-seen', '1'); } catch { /* private mode */ } };
-let seen = params.has('skip'); try { seen ||= localStorage.getItem('lineshaft-seen') === '1'; } catch { /* private mode */ }
-if (seen) hint();
-else openingCard({
-  kicker: 'Lineshaft', sentence: 'This is a pump factory in Ohio. <b>Break any machine</b> and watch it save the week.',
-  primary: 'Watch the 60-second tour', secondary: 'Break something myself',
-  onPrimary: () => { remember(); tour(); }, onSecondary: () => { remember(); hint(); },
+const guide = createGuide({
+  id: 'lineshaft',
+  base: '/lineshaft/guide/',
+  kicker: 'Live demo · Built by Fulcrum',
+  sentence: 'This is a pump factory in Ohio. <b>Lineshaft</b> plans its week, and saves it when a machine breaks.',
+  stage,
+  built: '/lineshaft/how-its-built/',
+  more: [{ href: '/lineshaft/how-its-built/', label: "How it's built" }],
+  // The newest entry in the signed log.
+  live: () => { const e = app.log.entries.at(-1); return e ? `// newest entry in the log\n${JSON.stringify({ n: e.n, at: e.at, who: e.who, what: e.what, prev: `${e.prev.slice(0, 12)}…`, hash: `${e.hash.slice(0, 12)}…` })}` : ''; },
+  onStart: () => { setSchedule(false); app.tour = true; reset(); $('#hint').hidden = true; },
+  onSkip: hint,
+  onEnd: () => { app.tour = false; sheet(true); reset(); hint(); },
 });
-if (params.has('debug')) window.__lineshaft = { app, scene, gantt, disrupt, ask, sign, tour, storm, reset, openPanel, setAB, orderCard, machineCard, setSchedule, setPlay, tool, follow };
+if (params.has('skip') || !guide.welcome()) hint();
+if (params.has('debug')) window.__lineshaft = { app, scene, gantt, disrupt, ask, sign, guide, storm, reset, openPanel, setAB, orderCard, machineCard, setSchedule, setPlay, tool, follow };

@@ -1,0 +1,41 @@
+// The guide's scripts: the same six steps in every demo, lines that fit two
+// rows of subtitles, and a recording that matches the words.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+
+const STEPS = ['what', 'problem', 'does', 'decide', 'result', 'yours'];
+const root = new URL('../public/', import.meta.url);
+const demos = readdirSync(root).filter((d) => existsSync(new URL(`${d}/guide/script.json`, root)));
+
+test('at least one demo has a guide', () => assert.ok(demos.length));
+
+for (const demo of demos) {
+  const dir = new URL(`${demo}/guide/`, root);
+  const { steps } = JSON.parse(readFileSync(new URL('script.json', dir)));
+  const lines = STEPS.flatMap((s) => (steps[s]?.lines || []).map((text, i) => [`${s}-${i + 1}`, text]));
+
+  test(`${demo}: six steps, short lines, a note for engineers`, () => {
+    assert.deepEqual(Object.keys(steps), STEPS);
+    for (const s of STEPS) assert.ok(steps[s].lines.length && steps[s].hood, s);
+    for (const [k, t] of lines) assert.ok(t.length <= 78, `${k} is ${t.length} characters`);
+    const words = lines.reduce((n, [, t]) => n + t.split(' ').length, 0);
+    assert.ok(words <= 170, `${words} words is more than about a minute`);
+  });
+
+  for (const voice of readdirSync(dir).filter((f) => statSync(new URL(f, dir)).isDirectory())) {
+    test(`${demo}: ${voice} was recorded from the current script`, () => {
+      const v = JSON.parse(readFileSync(new URL(`${voice}/voice.json`, dir))).lines;
+      assert.deepEqual(Object.keys(v), lines.map(([k]) => k));
+      for (const [k, t] of lines) {
+        const { hash, words, dur, mouth } = v[k];
+        assert.equal(hash, createHash('sha256').update(`2|bf_${voice}|${t}`).digest('hex').slice(0, 12), `${k}: run tools/guide-voice/record.py`);
+        assert.equal(words.length, t.split(' ').length, k);
+        assert.ok(words.every((x, i) => x < dur && (!i || x >= words[i - 1])), `${k}: words in order`);
+        assert.ok(Math.abs(mouth.length / 20 - dur) < 0.1, k);
+        assert.ok(statSync(new URL(`${voice}/${k}.mp3`, dir)).size > 5000, k);
+      }
+    });
+  }
+}

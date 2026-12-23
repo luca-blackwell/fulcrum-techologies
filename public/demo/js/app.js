@@ -7,7 +7,7 @@ import { mountHood, toggle as toggleHood } from './hood.js';
 import { toast, ic, openOverlay, closeOverlay } from './ui.js';
 import { INDUSTRIES } from './industries.js';
 import * as live from './live.js';
-import { runTour, openingCard } from './tour.js';
+import { createGuide } from '/guide/guide.js';
 
 const CFG = globalThis.CORVA;
 load();
@@ -205,75 +205,87 @@ async function story() {
     await sleep(6500);
   } catch { /* stopped */ }
   endCoach(); running = false; cancel = false;
-  play.classList.remove('running'); play.lastChild.textContent = 'Watch the tour';
+  play.classList.remove('running'); play.lastChild.textContent = 'Show me around';
 }
 const el = (s) => document.querySelector(s);
 
-// ---------- the 60-second tour ----------
-// Six steps, one app on screen at a time, following one job from request to
-// profit. The longer story above stays available as "Full story".
+// ---------- the guide ----------
+// What happens on screen while the guide talks. Her words are in
+// guide/script.json, the box itself in /guide/guide.js. The longer story above
+// stays available as "Full story".
 const clean = () => { const j = db.byId.get(STORY_JOB); return j.status === 'scheduled' && !j.enRoute && !F.outbox.length && F.online; };
-let touring = false;
-function tour() {
-  if (running || touring) return;
-  if (!clean()) { sessionStorage.setItem('corva-tour', '1'); reset(); return; }
-  touring = true;
-  localStorage.setItem('corva-tour-seen', '1');
-  const T = IND.story, tech = db.staffById.get('t1').name.split(' ')[0];
-  const one = (v) => { setView(v); };
-  let qid = null;
-  const steps = [
-    { title: 'A customer asks for work', line: `${T.Client} asks for a new job in ${IND.company.split(' ')[0]}'s customer portal.`, why: 'No emails or phone calls that get lost.', target: () => el('#askf') || el('#portalview .pj'),
-      async enter({ first, sleep }) { one('portal'); if (!first) return; portalApi.ask(); await sleep(2600); qid = portalApi.request(); await sleep(400); } },
-    { title: 'The office sends a quote', line: 'The quote fills itself in from the price list. One click sends it.', why: 'A quote in two minutes instead of two days.', target: () => el('.modal.wide') || el('#office .mbody'),
-      async enter({ first, sleep }) { one('office'); setRole('owner'); route('quotes'); if (!first) return; ops.openQuote(qid); await sleep(3000); el('#qf')?.requestSubmit(); await sleep(700); } },
-    { title: 'The customer signs it', line: `${T.Client} signs on screen, and the quote becomes a booked job by itself.`, why: 'Nothing gets typed in twice.', target: () => el('#signf') || el('#portalview'),
-      async enter({ first, sleep }) { one('portal'); if (!first) return; portalApi.sign(qid); await sleep(700); portalApi.autoSign(); await sleep(2400); portalApi.accept(qid); await sleep(800); } },
-    { title: `The ${IND.worker} does the work`, line: `${tech} checks in by GPS, takes a photo and gets a signature, even with no signal.`, why: "Work done offline is saved on the phone and syncs when it's back.", target: () => el('.phone'), ms: 9500,
-      async enter({ first, sleep }) {
-        one('field'); if (!first) { fieldApi.open(STORY_JOB); return; }
-        fieldApi.open(STORY_JOB); await sleep(600); fieldApi.onMyWay(STORY_JOB); await sleep(900); fieldApi.checkIn(STORY_JOB); await sleep(1100);
-        setOnline(false); await sleep(900); fieldApi.tick(STORY_JOB); await sleep(500); fieldApi.photo(STORY_JOB); await sleep(600); fieldApi.sign(STORY_JOB); await sleep(600);
+let qid = null; // the quote the customer asks for in this run
+const quote = () => db.quotes.find((q) => q.id === qid);
+const company = () => setView(wide() ? 'all' : 'office');
+const costInView = () => { const b = el('.drawer .db'), c = el('.drawer .cost'); if (b && c) b.scrollTop += c.getBoundingClientRect().top - b.getBoundingClientRect().top - 90; };
+const inView = (sel) => el(sel)?.scrollIntoView({ block: 'center' });
+const stageFor = {
+  what: [
+    { enter() { closeOverlay(); company(); setRole('owner'); route('dash'); } },
+    { enter: company, point: () => (wide() ? stage : el('#office')) },
+  ],
+  problem: [
+    { async enter({ first, sleep }) { closeOverlay(); setView('portal'); if (first) portalApi.ask(); await sleep(400); }, point: () => el('#askf') || el('#portalview') },
+    { enter() { closeOverlay(); setView('portal'); }, point: () => el('#askf textarea') || el('#portalview') },
+  ],
+  does: [
+    { async enter({ first, sleep }) { closeOverlay(); if (first) { qid = portalApi.request(); await sleep(500); } setView('office'); setRole('owner'); route('quotes'); await sleep(300); }, point: () => el(`#office [data-q="${qid}"]`) || el('#office .mbody') },
+    { async enter({ sleep }) { setView('office'); ops.openQuote(qid); await sleep(300); }, point: () => el('.modal.wide .qt') },
+  ],
+  decide: [
+    { enter() { setView('office'); if (!el('#qf')) ops.openQuote(qid); el('#qf .btn.pri')?.scrollIntoView({ block: 'nearest' }); }, point: () => el('#qf .btn.pri') || el('.modal.wide') || el('#office .mbody'),
+      wait: { done: () => quote()?.status !== 'requested' && quote()?.status !== 'draft', press: () => el('#qf')?.requestSubmit() } },
+  ],
+  result: [
+    { async enter({ sleep }) { await sleep(500); closeOverlay(); setView('portal'); if (quote().status === 'sent') portalApi.sign(qid); await sleep(300); }, point: () => el('#signf') || el('#portalview'),
+      async during({ first, sleep }) { if (!first) return; await sleep(1200); inView('#qpad'); await sleep(300); portalApi.autoSign(); inView('#qpad'); await sleep(1900); portalApi.accept(qid); await sleep(700); } },
+    { async enter({ sleep }) { closeOverlay(); setView('field'); fieldApi.open(STORY_JOB); await sleep(300); }, point: () => el('.phone'),
+      async during({ first, sleep }) {
+        if (!first) return;
+        fieldApi.onMyWay(STORY_JOB); await sleep(600); fieldApi.checkIn(STORY_JOB); await sleep(1100);
+        setOnline(false); await sleep(600); fieldApi.tick(STORY_JOB); await sleep(400); fieldApi.photo(STORY_JOB); await sleep(500); fieldApi.sign(STORY_JOB);
         const pb = el('#phone .pbody'); if (pb) pb.scrollTop = 9999;
-        const note = el('#nt'); if (note) { note.value = T.techNote; fieldApi.draft(STORY_JOB).note = note.value; }
-        await sleep(500); fieldApi.complete(STORY_JOB); await sleep(1300); setOnline(true); await sleep(1400);
-        if (F.conflict) { resolve('merge'); await sleep(600); }
+        const note = el('#nt'); if (note) { note.value = IND.story.techNote; fieldApi.draft(STORY_JOB).note = note.value; }
+        await sleep(400); fieldApi.complete(STORY_JOB); await sleep(1000); setOnline(true); await syncedJob();
+        if (F.conflict) resolve('merge');
       } },
-    { title: 'The customer pays online', line: `The invoice goes out and ${T.client} pays by card in the portal.`, why: 'Paid in minutes, and it lands in QuickBooks on its own.', target: () => el('#portalview .pay') || el('#portalview'),
-      async enter({ first, sleep }) {
-        if (first) { openJob(STORY_JOB); await sleep(300); el('.drawer [data-act="invoice"]')?.click(); await sleep(500); }
-        one('portal'); if (!first) return; portalApi.pay(STORY_JOB); await sleep(2600); portalApi.submitPay(STORY_JOB); await sleep(1500);
-      } },
-    { title: 'The owner sees the real profit', line: `${tech}'s hours and the parts he used become the job's true cost.`, why: 'Every job shows what it actually made, not a guess.', target: () => el('.drawer .cost') || el('.drawer'),
-      async enter({ sleep }) {
-        one('office'); openJob(STORY_JOB); await sleep(400);
-        const b = el('.drawer .db'), c = el('.drawer .cost'); if (b && c) b.scrollTop += c.getBoundingClientRect().top - b.getBoundingClientRect().top - 90;
-        await sleep(300);
-      } },
-  ];
-  play.classList.add('running');
-  runTour({
-    steps,
-    outro: { ticks: ['A customer request turned into a signed, booked job, with no retyping', `A ${IND.worker} finishing the job offline without losing anything`, 'Payment and real profit, recorded on their own'] },
-    onEnd: (how) => {
-      touring = false; play.classList.remove('running');
-      if (how === 'full') { sessionStorage.setItem('corva-story', '1'); reset(); return; }
-      if (wide()) setView('all');
-      if (how === 'try') toast(`It's yours now. Click any job, switch apps at the top, or press "On your phone" to run the ${IND.worker}'s app on your own phone.`);
-    },
-  });
-}
+    { async enter({ first, sleep }) {
+      if (first) { setView('office'); openJob(STORY_JOB); await sleep(200); el('.drawer [data-act="invoice"]')?.click(); await sleep(300); }
+      setView('portal'); if (first) portalApi.pay(STORY_JOB); await sleep(200);
+    }, point: () => el('#portalview .pay') || el('#portalview'), async during({ first, sleep }) { if (!first) return; await sleep(2400); portalApi.submitPay(STORY_JOB); await sleep(1500); } },
+    { async enter({ sleep }) { setView('office'); openJob(STORY_JOB); await sleep(300); costInView(); await sleep(200); }, point: () => el('.drawer .cost') || el('.drawer') },
+  ],
+  yours: [{ enter: company }],
+};
+// The phone sends its saved changes one by one. Resolves when it's done.
+async function syncedJob() { for (let i = 0; i < 80 && (F.outbox.length || F.syncing) && !F.conflict; i++) await new Promise((r) => setTimeout(r, 100)); }
 
-play.onclick = () => { if (running) { cancel = true; return; } tour(); };
+const guide = createGuide({
+  id: 'corva',
+  base: '/demo/guide/',
+  kicker: 'Live demo · Built by Fulcrum',
+  sentence: `<b>${esc(IND.company)}</b> is a made-up company with ${parseInt(IND.size, 10)} people. One system runs all of it.`,
+  stage: stageFor,
+  built: '/demo/how-its-built/',
+  more: [{ key: 'full', label: 'Full story' }, { href: '/demo/how-its-built/', label: "How it's built" }],
+  // The newest change in the visitor's own copy, as it is stored.
+  live: () => { const e = ownEvents().at(-1); return e ? `// latest change in your copy\n${JSON.stringify(e, (k, v) => (typeof v === 'string' && v.length > 60 ? `${v.slice(0, 40)}…` : v))}` : ''; },
+  prepare: async () => {
+    if (running) { cancel = true; while (running) await new Promise((r) => setTimeout(r, 50)); }
+    if (clean()) return true;
+    sessionStorage.setItem('corva-guide', '1'); reset(); return false;
+  },
+  onStart: () => toggleHood(false),
+  onEnd: (how) => {
+    if (how === 'full') { sessionStorage.setItem('corva-story', '1'); reset(); return; }
+    closeOverlay(); company();
+  },
+});
+
+play.onclick = () => { if (running) { cancel = true; return; } guide.start(); };
 if (sessionStorage.getItem('corva-story')) { sessionStorage.removeItem('corva-story'); setTimeout(story, 600); }
-else if (sessionStorage.getItem('corva-tour')) { sessionStorage.removeItem('corva-tour'); setTimeout(tour, 500); }
-else if (!CFG.phoneMode && !live.room() && !localStorage.getItem('corva-tour-seen') && !h.startsWith('job=')) {
-  setTimeout(() => openingCard({
-    kicker: 'Live demo · Built by Fulcrum',
-    sentence: `<b>${esc(IND.company)}</b> is a made-up ${esc(IND.label.toLowerCase())} company with ${parseInt(IND.size, 10)} people. This is the one system that runs it: the office, the ${esc(IND.workers)}' phones and the customer portal.`,
-    primary: 'Watch the 60-second tour', secondary: 'Explore on my own',
-    onPrimary: tour, onSecondary: () => localStorage.setItem('corva-tour-seen', '1'),
-  }), 400);
-}
+else if (sessionStorage.getItem('corva-guide')) { sessionStorage.removeItem('corva-guide'); setTimeout(() => guide.start({ fromTap: false }), 400); }
+else if (!CFG.phoneMode && !live.room() && !h.startsWith('job=')) setTimeout(() => guide.welcome(), 400);
+if (CFG.phoneMode) document.body.classList.add('noguide');
 
 window.__corva = { db, S, F, fieldApi, updateJob, live };

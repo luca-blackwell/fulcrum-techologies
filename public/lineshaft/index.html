@@ -13,6 +13,7 @@
 <link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="lineshaft.css">
+<link rel="stylesheet" href="/guide/guide.css">
 <link rel="modulepreload" href="/sentinel/js/vendor/three.core.min.js">
 <link rel="modulepreload" href="/sentinel/js/vendor/three.module.min.js">
 <link rel="modulepreload" href="/sentinel/js/vendor/OrbitControls.js">
@@ -46,7 +47,8 @@
 <link rel="modulepreload" href="js/read.js">
 <link rel="modulepreload" href="js/notes.js">
 <link rel="modulepreload" href="js/design.js">
-<link rel="modulepreload" href="js/tour.js">
+<link rel="modulepreload" href="/guide/guide.js">
+<link rel="modulepreload" href="/guide/portrait.js">
 <link rel="modulepreload" href="js/story.js">
 <link rel="modulepreload" href="js/storm.js">
 <meta property="og:type" content="website">
@@ -64,7 +66,7 @@
 <header class="top">
   <a class="fl" href="/" title="Back to Fulcrum"><img src="/img/fulcrum-icon.png" alt="" width="22" height="22"><span>Built by <b>Fulcrum</b></span></a>
   <div class="brand"><b>Lineshaft</b><span id="where">Brightwater Pumps, Dayton, Ohio</span></div>
-  <div class="tr"><button class="ghost" id="tourb">Watch the tour</button><a class="ghost" id="hib" href="how-its-built/">How it's built</a><button class="ghost" id="reset">Start over</button></div>
+  <div class="tr"><button class="ghost" id="tourb">Show me around</button><a class="ghost" id="hib" href="how-its-built/">How it's built</a><button class="ghost" id="reset">Start over</button></div>
 </header>
 
 <main id="app">
@@ -92,7 +94,7 @@
   <aside class="panel glass" id="panel" hidden></aside>
   <div class="card glass" id="card" hidden></div>
   <section class="sheet glass" id="sheet" hidden aria-live="polite"></section>
-  <div class="hint" id="hint" hidden>Click any machine to break it</div>
+  <div class="hint" id="hint" hidden><span class="ms">Click</span><span class="tc">Tap</span> any machine to break it</div>
   <div class="ping glass" id="ping" hidden role="status"></div>
   <div class="toast" id="toast" hidden role="status"></div>
 </main>
