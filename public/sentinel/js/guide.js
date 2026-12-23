@@ -78,7 +78,7 @@ export const EXPLAIN = {
   clock: D('Clock', 'The time in the story.', ''),
   play: D('Play / pause', 'Plays or pauses the night.', ''),
   speed: D('Speed', 'Faster or slower.', ''),
-  guideb: D('Guide', 'Turns the guided tour on or off.', ''),
+  guideb: D('Story', 'Tells the night in short chapters, or stops telling it.', ''),
   timeline: D('Timeline', 'The whole night. Drag to jump anywhere.', 'Change a decision and the rest of the night changes.'),
   auto: D('Auto-approve', 'Off means you make the decisions.', ''),
   reset: D('Restart', 'Starts the night again.', ''),

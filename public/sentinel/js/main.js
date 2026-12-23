@@ -13,7 +13,8 @@ import { SATS, look, toLocal } from './sat.js';
 import { SATPASS } from './engine.js';
 import { restoreTech, trackName } from './panels2.js';
 import { drawZones, drawTrails, saveForReport } from './ops.js';
-import { CHAPTERS, chapterAt, textOf, readTime, TOUR, TOUR_STEP_MS, val } from './story.js';
+import { CHAPTERS, chapterAt, textOf, readTime, val } from './story.js';
+import { createGuide } from '/guide/guide.js';
 import { whatWasClicked, nameFor, explainHtml, INTRO } from './guide.js';
 
 export const S = {
@@ -65,18 +66,13 @@ let dirty = true;
   $('#loading').classList.add('gone');
   initGuide();
   M.onPick(onPick);
-  $('#go').onclick = () => { closeIntro(); startTour(); };
-  $('#explore').onclick = () => { closeIntro(); exploreMode(); };
-  $('#tourb').onclick = () => { if (S.intro) closeIntro(); endTour(); startTour(); };
-  $('#tryit').onclick = () => { endTour(); exploreMode(); };
-  $('#fullstory').onclick = () => { endTour(); fullStory(); };
-  bindTour();
+  $('#tourb').onclick = () => guide.start();
+  if (!guide.welcome()) { closeIntro(); exploreMode(); }
   $('#guideb').onclick = () => { S.guided = !S.guided; S.chap = -1; S.hold = null; S.userMoved = false; dirty = true; };
   bindChapter();
   $('#hoodb').onclick = () => toggleHood();
   addEventListener('keydown', e => {
     if (e.target.closest('input,select,textarea')) return;
-    if (tourKey(e)) return;
     if (e.key === ' ') { e.preventDefault(); togglePlay(); }
     if (e.key === 'Escape') { select(null); $('#hood').hidden = true; S.drawing = null; $('#map').classList.remove('picking'); }
     if (e.key === 'ArrowRight') seek(S.t + 5);
@@ -89,92 +85,94 @@ let dirty = true;
 function exploreMode() { S.guided = false; S.chap = -1; S.hold = null; S.playing = false; setPlayIcon(); seek(96); lastEvT = S.t; M.flyTo(0.2, -1.8, 9, 0.85); if (innerWidth >= 820 && !S.panel) setPanel('overview'); if (innerWidth < 820) { $('#guide').classList.add('min'); $('#gmin').textContent = '+'; } }
 function fullStory() { S.story = true; S.guided = true; $('#story').checked = true; S.t = 0; lastEvT = 0; S.playing = true; S.chap = -1; S.hold = null; S.userMoved = 0; setPlayIcon(); dirty = true; }
 
-// ---------------- 60-second tour ----------------
-// Six steps. Each one plays the real simulation from t0 to t1 while the
-// camera holds on the subject. Everything else is hidden or dimmed.
-function startTour() {
-  S.story = true; $('#story').checked = true; S.guided = false; S.playing = false; setPlayIcon();
-  S.tour = { k: -1, start: 0, paused: false, pausedAt: 0 };
-  document.body.classList.add('touring');
-  $('#tourend').hidden = true;
-  tourGo(0);
-}
-function tourGo(k) {
-  if (k >= TOUR.length) { finishTour(); return; }
-  k = Math.max(0, k);
-  const st = TOUR[k];
-  S.tour.k = k; S.tour.start = performance.now(); S.tour.paused = false;
-  S.t = st.t0; lastEvT = S.t; dirty = true;
-  const [x, y, d, tilt, az] = st.shot, off = (innerWidth < 820 ? 0.22 : 0.08) * d * Math.sin(tilt);
-  M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, d, tilt, az);
-  for (const [k2, on] of Object.entries(st.layers || {})) if (S.layers[k2] !== on) setLayer(k2, on);
-  document.body.classList.toggle('tourprops', !!st.props);
-  renderTour(true);
-}
-function tourElapsed() { const T = S.tour; return T.paused ? T.pausedAt - T.start : performance.now() - T.start; }
-function tourPause(p = !S.tour.paused) {
-  const T = S.tour; if (p === T.paused) return;
-  if (p) T.pausedAt = performance.now(); else T.start += performance.now() - T.pausedAt;
-  T.paused = p; renderTour(true);
-}
-function stepTour() {
-  const T = S.tour; if (!T || T.k < 0) return;
-  const st = TOUR[T.k], u = Math.min(1, tourElapsed() / TOUR_STEP_MS);
-  S.t = st.t0 + (st.t1 - st.t0) * u;
-  if (u >= 1 && !T.paused) tourGo(T.k + 1);
-  else renderTour();
-}
-function renderTour(force) {
-  const el = $('#tourbar'), T = S.tour;
-  if (!T || T.k < 0) { el.hidden = true; return; }
-  el.hidden = false;
-  if (force || el.dataset.k !== String(T.k)) {
-    const st = TOUR[T.k];
-    el.dataset.k = T.k;
-    el.innerHTML = `<div class="tb-top"><span class="tb-n">${T.k + 1}/${TOUR.length}</span><span class="sp"></span>
-      <button data-tb="prev" ${T.k ? '' : 'disabled'}>← Back</button><button data-tb="pause">${T.paused ? 'Play' : 'Pause'}</button><button data-tb="next">${T.k === TOUR.length - 1 ? 'Finish' : 'Next →'}</button><button data-tb="exit" class="tb-x" aria-label="Exit tour">×</button></div>
-      <h3>${esc(st.title)}</h3><p>${esc(val(st.line))}</p><p class="tb-why">${esc(val(st.why))}</p><div class="tb-bar"><i></i></div>`;
-    el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
-  } else {
-    const b = el.querySelector('[data-tb="pause"]'); if (b && b.textContent !== (T.paused ? 'Play' : 'Pause')) b.textContent = T.paused ? 'Play' : 'Pause';
-  }
-  const bar = el.querySelector('.tb-bar i');
-  if (bar) bar.style.width = (Math.min(1, tourElapsed() / TOUR_STEP_MS) * 100).toFixed(1) + '%';
-}
-function bindTour() {
-  $('#tourbar').addEventListener('click', e => {
-    const b = e.target.closest('[data-tb]'); if (!b) return;
-    const v = b.dataset.tb;
-    if (v === 'pause') tourPause();
-    else if (v === 'next') tourGo(S.tour.k + 1);
-    else if (v === 'prev') tourGo(S.tour.k - 1);
-    else if (v === 'exit') { endTour(); exploreMode(); }
-  });
-}
-function tourKey(e) {
-  if (!S.tour) return false;
-  if (S.tour.k < 0) { if (e.key === 'Escape') { endTour(); exploreMode(); return true; } return false; }
-  if (e.key === 'ArrowRight') tourGo(S.tour.k + 1);
-  else if (e.key === 'ArrowLeft') tourGo(S.tour.k - 1);
-  else if (e.key === ' ') { e.preventDefault(); tourPause(); }
-  else if (e.key === 'Escape') { endTour(); exploreMode(); }
-  else return false;
-  return true;
-}
-function finishTour() {
-  S.tour.k = -1; $('#tourbar').hidden = true;
-  document.body.classList.remove('tourprops');
-  view('all');
-  $('#tourend').hidden = false;
-}
-function endTour() {
-  S.tour = null; $('#tourbar').hidden = true; $('#tourend').hidden = true;
-  document.body.classList.remove('touring', 'tourprops');
-  M.unmark && M.unmark('spot');
-  dirty = true;
-}
+// ---------------- the guide ----------------
+// What the map shows while the guide talks. Her words are in guide/script.json.
+// Each line plays the real simulation from one moment to another while the
+// camera holds on the subject. Everything else is hidden.
+const COUNTY = [-1.2, 0.2, 17, 0.75, -0.45];
+const PLANT = [-4.4, -1.6], VEH = [-3.73, -2.3], RIDGE = [4.75, -4.05], HOMES = [2.0, -2.8];
+const middle = a => a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a.reduce((s, x) => s + x.p[1], 0) / a.length] : null;
+const intruders = f => middle(f.tracks.filter(x => x.domain === 'air'));
+const ourDrone = f => { const d = f.drones.find(x => x.id === 'D-2'); return d && d.alt > 0 ? d.p : null; };
+const asked = () => { const p = SIM.props.P1; return p && p.status === 'pending'; };
 
-function closeIntro() { $('#intro').classList.add('gone'); S.intro = false; }
+function line({ from, to, shot, hold, spot, round = 190, layers = {}, enter, ...rest }) {
+  return {
+    round: spot && round,
+    point: spot && (() => { const el = $('.mk.spot'); return el?.style.display === 'none' ? null : el; }),
+    enter: async o => {
+      S.tour = { spot }; S.playing = false; S.t = lastEvT = val(from); dirty = true;
+      document.body.classList.remove('tourprops');
+      const small = innerWidth < 820, [X, Y, d, tilt, az] = shot, off = (small ? 0.22 : 0.13) * d * Math.sin(tilt);
+      const [x, y] = small && hold || [X, Y]; // a phone is narrow, so the subject goes in the middle
+      M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, d, tilt, az);
+      for (const [k, on] of Object.entries({ odds: false, ...layers })) if (S.layers[k] !== on) setLayer(k, on);
+      await enter?.(o);
+      await o.sleep(700); // let the camera arrive
+    },
+    tick: u => { const t = val(from) + (val(to) - val(from)) * u; if (t !== S.t) { S.t = lastEvT = t; dirty = true; } },
+    ...rest,
+  };
+}
+// The drones reach the fence and the system asks to send ours. It keeps
+// waiting until the visitor approves, then the night goes on by itself.
+const asking = () => { S.actions = [{ type: 'mode', story: false, t: 0, by: roleName() }]; rerun(); };
+const autoApprove = () => { if (!S.actions.some(a => a.type === 'mode' && a.story)) { S.actions.push({ type: 'mode', story: true, t: askAt() + 0.1, by: roleName() }); rerun(); } };
+const askAt = () => SIM.props.P1.at + 1;
+const guideStage = {
+  what: [
+    line({ from: 1, to: 2, shot: COUNTY, hold: [-2.6, -0.4] }),
+    line({ from: 2, to: 3, shot: COUNTY, hold: [-2.6, -0.4], spot: () => PLANT }),
+  ],
+  problem: [
+    line({ from: 12, to: 16, shot: [-6.7, -0.95, 4.6, 0.8, -1.1], spot: intruders }),
+    line({ from: 16, to: 19, shot: [-6.4, -0.95, 3.4, 0.8, -1.1], spot: intruders }),
+  ],
+  does: [
+    line({ from: 19, to: 23.5, shot: [-3.9, -2.0, 3.6, 0.6, -0.6], hold: VEH, spot: () => VEH }),
+    line({ from: 23.5, to: 25.5, shot: [-3.9, -2.0, 3.6, 0.6, -0.6], hold: VEH, spot: () => VEH }),
+  ],
+  decide: [
+    line({ from: askAt, to: askAt, shot: [-4.1, -1.9, 3.6, 0.88, -0.6], round: 0,
+      enter: () => { asking(); document.body.classList.add('tourprops'); renderProps(); },
+      point: () => $('#props [data-ok="P1"]'),
+      wait: { done: () => !asked(), press: () => $('#props [data-ok="P1"]')?.click() } }),
+  ],
+  result: [
+    line({ from: 34, to: 68, enter: autoApprove, shot: [-4.0, -1.0, 6, 0.8, -0.5], hold: [-3.7, -1.6], spot: f => ourDrone(f) || f.vehicle?.p || VEH }),
+    line({ from: 72, to: 88, shot: [1.6, -2.6, 12, 0.7, -0.35], hold: RIDGE, spot: () => RIDGE }),
+    line({ from: 90, to: 104, shot: [3.2, -3.4, 8, 0.85, -0.3], hold: RIDGE, spot: () => RIDGE, round: 300, layers: { odds: true } }),
+    line({ from: 118, to: 175, shot: [0.6, -2.4, 6.5, 0.8, -0.35], hold: HOMES, spot: () => HOMES, round: 260 }),
+  ],
+  yours: [line({ from: 175, to: 176, shot: COUNTY, hold: [1.5, -1.5] })],
+};
+const guide = createGuide({
+  id: 'sentinel',
+  base: '/sentinel/guide/',
+  kicker: 'Live demo · Built by Fulcrum · all data is made up',
+  sentence: '<b>Sentinel</b> is a control room that spots drones and fires, and lets a person decide.',
+  stage: guideStage,
+  built: '/sentinel/how-its-built/',
+  more: [{ key: 'full', label: 'Full story' }, { href: '/sentinel/how-its-built/', label: "How it's built" }],
+  // What the tracker knows right now, as it is stored.
+  live: () => { const k = frame().tracks.find(x => x.domain === 'air') || frame().tracks[0]; return k ? `// track ${k.id} at ${clock(S.t)}\n${JSON.stringify({ p: k.p, v: k.v, conf: k.conf, sensors: k.sensors, alt: k.alt }, (_, v) => typeof v === 'number' ? +v.toFixed(3) : v)}` : ''; },
+  onStart: () => {
+    if (S.intro) closeIntro();
+    S.story = true; $('#story').checked = true; S.guided = false; setPlayIcon();
+    S.role = 'officer'; $('#role').value = 'officer'; asking();
+    if (S.sel) select(null);
+    $('#hood').hidden = true;
+  },
+  onSkip: () => { closeIntro(); exploreMode(); },
+  onEnd: how => {
+    S.tour = null; document.body.classList.remove('tourprops');
+    if (S.layers.odds) setLayer('odds', false);
+    S.actions = []; rerun(); // the whole night, as it runs on its own
+    if (how === 'full') fullStory(); else exploreMode();
+  },
+});
+
+function closeIntro() { S.intro = false; }
 
 export function view(v) {
   if (v === 'all') M.flyTo(-1.2, 1.0, 17, 0.75, -0.45);
@@ -463,7 +461,7 @@ function bindTimeline() {
   $('#reset').onclick = () => { S.actions = []; S.audit = []; S.t = 0; S.unmasked = false; S.story = true; $('#story').checked = true; S.whatif = null; rerun(); writeOverlay(); S.playing = true; setPlayIcon(); S.seen = 0; select(null); view('all'); S.chap = -1; S.hold = null; S.userMoved = false; };
   new ResizeObserver(drawTicks).observe(tr);
 }
-export function togglePlay() { if (S.tour) { if (S.tour.k >= 0) tourPause(); return; } if (S.t >= END) S.t = 0; S.playing = !S.playing; setPlayIcon(); if (S.intro) closeIntro(); }
+export function togglePlay() { if (S.tour) return; if (S.t >= END) S.t = 0; S.playing = !S.playing; setPlayIcon(); if (S.intro) closeIntro(); }
 function setPlayIcon() { $('#playi').setAttribute('d', S.playing ? 'M4 2.5h3v11H4zM9 2.5h3v11H9z' : 'M4 2.5v11l9-5.5z'); }
 function drawTicks() {
   const cv = $('#ticks'), r = cv.getBoundingClientRect();
@@ -564,8 +562,7 @@ function initGuide() {
 // Rings the thing the chapter is about.
 function spotlight(f) {
   if (S.tour) {
-    if (S.tour.k < 0) return;
-    const p = TOUR[S.tour.k].spot(f);
+    const p = S.tour.spot?.(f);
     if (p) { M.mark('spot', '<span class="ring"></span>', 'spot'); M.placeMark('spot', p[0], p[1], 30); }
     return;
   }
@@ -741,7 +738,6 @@ function loop(now) {
     if (S.t >= END) { S.playing = false; setPlayIcon(); }
     dirty = true;
   }
-  if (S.tour) stepTour();
   const f = frame();
   mapUpdate(f);
   M.setBusy(S.playing || dirty || !!S.hold || !!S.tour);
@@ -750,7 +746,7 @@ function loop(now) {
   if (!S.ens && S.ensProg == null && S.t >= 90) startEnsemble();
   // clock + scrubber
   $('#clk').textContent = clock(S.t);
-  $('#tplus').textContent = S.tour ? '60-second tour' : !S.playing ? 'Paused' : S.hold && guideOn() ? 'Slowed while you read' : `Replay ${S.speed}×`;
+  $('#tplus').textContent = S.tour ? 'Guided' : !S.playing ? 'Paused' : S.hold && guideOn() ? 'Slowed while you read' : `Replay ${S.speed}×`;
   $('#fill').style.width = (S.t / END * 100) + '%';
   $('#knob').style.left = (S.t / END * 100) + '%';
   // toasts for events crossed while playing
