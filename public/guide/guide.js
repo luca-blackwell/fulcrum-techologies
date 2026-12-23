@@ -41,7 +41,11 @@ const SILENT_PACE = 0.8;   // subtitles without sound run at 80% speed
 const GAP = 450;           // a breath between lines
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const make = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+// The only place that writes HTML. Atlas allows no other (Trusted Types), and
+// everything that isn't written here goes through esc() first.
+const policy = globalThis.trustedTypes?.createPolicy('guide', { createHTML: (s) => s });
+const fill = (e, html) => { e.innerHTML = policy ? policy.createHTML(html) : html; return e; };
+const make = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; return fill(e, html); };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 const I = {
@@ -149,7 +153,7 @@ export function createGuide(cfg) {
     const face = $('.fg-main .fg-face'), mouth = face.querySelector('.p-mouth'), sub = $('.fg-sub'), hood = $('.fg-hood');
     // The demo keeps clear of the box: its height is a CSS variable. The hood
     // opens over the page, so it doesn't push anything around.
-    const size = () => document.documentElement.style.setProperty('--guide-h', `${Math.round(innerHeight - $('.fg-main').getBoundingClientRect().top)}px`);
+    const size = () => document.documentElement.style.setProperty('--guide-h', `${Math.round(innerHeight - box.offsetTop)}px`);
     const ro = new ResizeObserver(size); ro.observe(box); addEventListener('resize', size);
 
     const L = () => lines[T.i], V = () => data.voice[L().key];
@@ -170,9 +174,9 @@ export function createGuide(cfg) {
       T.i = i; T.t = 0; T.phase = 'enter'; T.paused = false; T.shown = -1; T.toDo = false;
       const l = L(), first = !T.seen.has(i);
       T.seen.add(i);
-      sub.innerHTML = l.text.split(' ').map((w) => `<span>${esc(w)}</span>`).join(' ');
+      fill(sub, l.text.split(' ').map((w) => `<span>${esc(w)}</span>`).join(' '));
       sub.toggleAttribute('data-new', true); void sub.offsetWidth; sub.removeAttribute('data-new');
-      $('.fg-step').innerHTML = `<b>${l.step + 1} of ${STEPS.length}</b> ${l.title}`;
+      fill($('.fg-step'), `<b>${l.step + 1} of ${STEPS.length}</b> ${l.title}`);
       box.querySelectorAll('.fg-dots li').forEach((d, k) => { d.className = k < l.step ? 'done' : k === l.step ? 'on' : ''; });
       if (T.hood) drawHood();
       buttons();
@@ -307,8 +311,8 @@ export function createGuide(cfg) {
       if (end) $('.fg-end .fg-next').focus({ preventScroll: true, focusVisible: false });
       $('[data-c=back]').disabled = T.i <= 0;
       const p = $('[data-c=pause]'), s = $('[data-c=sound]'), n = $('.fg-ctl .fg-next');
-      p.innerHTML = icon(T.paused ? 'play' : 'pause'); p.setAttribute('aria-label', T.paused ? 'Play' : 'Pause');
-      s.innerHTML = icon(T.sound ? 'sound' : 'mute'); s.setAttribute('aria-label', T.sound ? 'Turn sound off' : 'Turn sound on');
+      fill(p, icon(T.paused ? 'play' : 'pause')); p.setAttribute('aria-label', T.paused ? 'Play' : 'Pause');
+      fill(s, icon(T.sound ? 'sound' : 'mute')); s.setAttribute('aria-label', T.sound ? 'Turn sound off' : 'Turn sound on');
       n.textContent = l?.act.wait && !l.act.wait.done() ? 'Do it for me' : 'Next';
       n.classList.toggle('glow', T.phase === 'read');
       box.classList.toggle('paused', T.paused);
@@ -319,7 +323,7 @@ export function createGuide(cfg) {
     function drawHood() {
       const s = data.script.steps[L().id];
       let raw = ''; try { raw = cfg.live?.(L().id) || ''; } catch { /* nothing yet */ }
-      hood.innerHTML = `<div class="fg-hh"><span>under-the-hood / ${L().id}</span><span class="fg-files">${esc(s.files || '')}</span></div><p>${esc(s.hood)}</p>${raw ? `<pre>${esc(raw)}</pre>` : ''}${cfg.built ? `<a href="${esc(cfg.built)}">How it's built →</a>` : ''}`;
+      fill(hood, `<div class="fg-hh"><span>under-the-hood / ${L().id}</span><span class="fg-files">${esc(s.files || '')}</span></div><p>${esc(s.hood)}</p>${raw ? `<pre>${esc(raw)}</pre>` : ''}${cfg.built ? `<a href="${esc(cfg.built)}">How it's built →</a>` : ''}`);
     }
     function toggleHood(on = !T.hood) { T.hood = on; if (on) drawHood(); hood.hidden = !on; hush(); }
     async function next() {

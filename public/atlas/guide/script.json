@@ -1,0 +1,50 @@
+{
+  "steps": {
+    "what": {
+      "lines": [
+        "Hi, I'll show you around. This is Atlas, and that's a real city at night.",
+        "You put a stadium anywhere you like, and see what one game does to it."
+      ],
+      "hood": "Real streets, buildings, stations and car parks from open map data. The engine is written in Rust and runs in your browser as WebAssembly, on a few background threads.",
+      "files": "city.js · engine/src/"
+    },
+    "problem": {
+      "lines": [
+        "Say they build it here. Forty thousand fans arrive, and the roads turn red.",
+        "This is the time other drivers lose in one night. They aren't even going."
+      ],
+      "hood": "Every hour is solved twice, with the game and without it. Drivers keep changing route until nobody can find a faster one, and the difference between the two is the cost.",
+      "files": "roads.rs · evening.rs"
+    },
+    "does": {
+      "lines": [
+        "So Atlas plays the same night again, in more than a hundred other places.",
+        "Green places cost the city less. Red places cost it more."
+      ],
+      "hood": "A quick estimate runs for every place first, spread over the background threads. The best five are then checked hour by hour, and the winner of that is the one you see.",
+      "files": "engine.js · worker.js"
+    },
+    "decide": {
+      "lines": [
+        "It found a better place. But you decide. Press put it there."
+      ],
+      "hood": "The answer is never applied on its own. Tests check the traffic against official road counts, and the build page says how far off it still is in each city.",
+      "files": "story.js · how-its-built/"
+    },
+    "result": {
+      "lines": [
+        "Same game, same crowd. Now look how much less time the city loses.",
+        "It also shows who pays for it, one neighborhood at a time."
+      ],
+      "hood": "Lost time is kept for every trip between two zones, so it can be added up for the people of one neighborhood instead of the whole city.",
+      "files": "facts.js"
+    },
+    "yours": {
+      "lines": [
+        "Now it's your turn. Pick any spot on the map, and build your own."
+      ],
+      "hood": "Every night fits in a link, because the same choices always give the same answer. The report page lists every number and where it comes from.",
+      "files": "code.js · report/"
+    }
+  }
+}

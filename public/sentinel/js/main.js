@@ -87,7 +87,6 @@ let dirty = true;
 function exploreMode() { S.guided = false; S.chap = -1; S.hold = null; S.playing = false; setPlayIcon(); seek(96); lastEvT = S.t; M.flyTo(0.2, -1.8, 9, 0.85); if (!small() && !S.panel) setPanel('overview'); if (small()) { $('#guide').classList.add('min'); $('#gmin').textContent = '+'; } }
 function fullStory() { S.story = true; S.guided = true; $('#story').checked = true; S.t = 0; lastEvT = 0; S.playing = true; S.chap = -1; S.hold = null; S.userMoved = 0; setPlayIcon(); dirty = true; }
 
-<<<<<<< Updated upstream
 // ---------------- the guide ----------------
 // What the map shows while the guide talks. Her words are in guide/script.json.
 // Each line plays the real simulation from one moment to another while the
@@ -98,92 +97,6 @@ const middle = a => a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a.
 const intruders = f => middle(f.tracks.filter(x => x.domain === 'air'));
 const ourDrone = f => { const d = f.drones.find(x => x.id === 'D-2'); return d && d.alt > 0 ? d.p : null; };
 const asked = () => { const p = SIM.props.P1; return p && p.status === 'pending'; };
-=======
-// ---------------- 60-second tour ----------------
-// Six steps. Each one plays the real simulation from t0 to t1 while the
-// camera holds on the subject. Everything else is hidden or dimmed.
-function startTour() {
-  S.story = true; $('#story').checked = true; S.guided = false; S.playing = false; setPlayIcon();
-  S.tour = { k: -1, start: 0, paused: false, pausedAt: 0 };
-  document.body.classList.add('touring');
-  $('#tourend').hidden = true;
-  tourGo(0);
-}
-function tourGo(k) {
-  if (k >= TOUR.length) { finishTour(); return; }
-  k = Math.max(0, k);
-  const st = TOUR[k];
-  S.tour.k = k; S.tour.start = performance.now(); S.tour.paused = false;
-  S.t = st.t0; lastEvT = S.t; dirty = true;
-  const [x, y, d, tilt, az] = st.shot, off = (small() ? 0.22 : 0.08) * d * Math.sin(tilt);
-  M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, d, tilt, az);
-  for (const [k2, on] of Object.entries(st.layers || {})) if (S.layers[k2] !== on) setLayer(k2, on);
-  document.body.classList.toggle('tourprops', !!st.props);
-  renderTour(true);
-}
-function tourElapsed() { const T = S.tour; return T.paused ? T.pausedAt - T.start : performance.now() - T.start; }
-function tourPause(p = !S.tour.paused) {
-  const T = S.tour; if (p === T.paused) return;
-  if (p) T.pausedAt = performance.now(); else T.start += performance.now() - T.pausedAt;
-  T.paused = p; renderTour(true);
-}
-function stepTour() {
-  const T = S.tour; if (!T || T.k < 0) return;
-  const st = TOUR[T.k], u = Math.min(1, tourElapsed() / TOUR_STEP_MS);
-  S.t = st.t0 + (st.t1 - st.t0) * u;
-  if (u >= 1 && !T.paused) tourGo(T.k + 1);
-  else renderTour();
-}
-function renderTour(force) {
-  const el = $('#tourbar'), T = S.tour;
-  if (!T || T.k < 0) { el.hidden = true; return; }
-  el.hidden = false;
-  if (force || el.dataset.k !== String(T.k)) {
-    const st = TOUR[T.k];
-    el.dataset.k = T.k;
-    el.innerHTML = `<div class="tb-top"><span class="tb-n">${T.k + 1}/${TOUR.length}</span><span class="sp"></span>
-      <button data-tb="prev" ${T.k ? '' : 'disabled'}>← Back</button><button data-tb="pause">${T.paused ? 'Play' : 'Pause'}</button><button data-tb="next">${T.k === TOUR.length - 1 ? 'Finish' : 'Next →'}</button><button data-tb="exit" class="tb-x" aria-label="Exit tour">×</button></div>
-      <h3>${esc(st.title)}</h3><p>${esc(val(st.line))}</p><p class="tb-why">${esc(val(st.why))}</p><div class="tb-bar"><i></i></div>`;
-    el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
-  } else {
-    const b = el.querySelector('[data-tb="pause"]'); if (b && b.textContent !== (T.paused ? 'Play' : 'Pause')) b.textContent = T.paused ? 'Play' : 'Pause';
-  }
-  const bar = el.querySelector('.tb-bar i');
-  if (bar) bar.style.width = (Math.min(1, tourElapsed() / TOUR_STEP_MS) * 100).toFixed(1) + '%';
-}
-function bindTour() {
-  $('#tourbar').addEventListener('click', e => {
-    const b = e.target.closest('[data-tb]'); if (!b) return;
-    const v = b.dataset.tb;
-    if (v === 'pause') tourPause();
-    else if (v === 'next') tourGo(S.tour.k + 1);
-    else if (v === 'prev') tourGo(S.tour.k - 1);
-    else if (v === 'exit') { endTour(); exploreMode(); }
-  });
-}
-function tourKey(e) {
-  if (!S.tour) return false;
-  if (S.tour.k < 0) { if (e.key === 'Escape') { endTour(); exploreMode(); return true; } return false; }
-  if (e.key === 'ArrowRight') tourGo(S.tour.k + 1);
-  else if (e.key === 'ArrowLeft') tourGo(S.tour.k - 1);
-  else if (e.key === ' ') { e.preventDefault(); tourPause(); }
-  else if (e.key === 'Escape') { endTour(); exploreMode(); }
-  else return false;
-  return true;
-}
-function finishTour() {
-  S.tour.k = -1; $('#tourbar').hidden = true;
-  document.body.classList.remove('tourprops');
-  view('all');
-  $('#tourend').hidden = false;
-}
-function endTour() {
-  S.tour = null; $('#tourbar').hidden = true; $('#tourend').hidden = true;
-  document.body.classList.remove('touring', 'tourprops');
-  M.unmark && M.unmark('spot');
-  dirty = true;
-}
->>>>>>> Stashed changes
 
 function line({ from, to, shot, hold, spot, round = 190, layers = {}, enter, ...rest }) {
   return {
@@ -192,7 +105,7 @@ function line({ from, to, shot, hold, spot, round = 190, layers = {}, enter, ...
     enter: async o => {
       S.tour = { spot }; S.playing = false; S.t = lastEvT = val(from); dirty = true;
       document.body.classList.remove('tourprops');
-      const small = innerWidth < 820, [X, Y, d, tilt, az] = shot, off = (small ? 0.22 : 0.13) * d * Math.sin(tilt);
+      const sm = small(), [X, Y, d, tilt, az] = shot, off = (sm ? 0.22 : 0.13) * d * Math.sin(tilt);
       const [x, y] = small && hold || [X, Y]; // a phone is narrow, so the subject goes in the middle
       M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, d, tilt, az);
       for (const [k, on] of Object.entries({ odds: false, ...layers })) if (S.layers[k] !== on) setLayer(k, on);

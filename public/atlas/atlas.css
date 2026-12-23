@@ -30,3 +30,15 @@ footer a{color:inherit}
 .acts .picks{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .acts button.pick{flex:none;font-size:16px;padding:12px 18px;border-radius:14px}
 .acts button.pick[aria-pressed=true]{background:#fff;color:#05070c}
+
+/* While the guide talks, the page keeps quiet: only the words and the button she points at */
+body .fg-bubble{top:max(12px,env(safe-area-inset-top));bottom:auto}
+.guiding footer{bottom:calc(var(--guide-h,200px) + 8px)}
+.guiding .acts{visibility:hidden;bottom:calc(var(--guide-h,200px) + 64px)}
+.guiding .acts .more,.guiding .acts .picks,.guiding .acts button:not(.go){display:none}
+.guiding.choosing .acts .go{visibility:visible}
+.guiding .say{width:fit-content;padding:4px 14px;max-width:calc(100% - 40px);left:0;right:0;margin:0 auto}
+.guiding .say,.guiding .say p{visibility:hidden}
+.guiding[data-words=title] h1,.guiding[data-words=both] .say,.guiding[data-words=both] .say p{visibility:visible}
+.guiding h1{font-size:clamp(28px,4vw,54px)}
+@media (max-width:640px){.guiding .acts{bottom:calc(var(--guide-h,200px) + 76px)}}

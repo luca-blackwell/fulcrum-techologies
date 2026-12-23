@@ -3,6 +3,7 @@ import { CITIES, cityOf } from './cities.js';
 import { City, loadCity } from './city.js';
 import { Engine } from './engine.js';
 import { readRoads } from './facts.js';
+import { atlasGuide } from './guide.js';
 import { Say } from './say.js';
 import { SEALS } from './seals.js';
 import { Story } from './story.js';
@@ -81,7 +82,10 @@ async function main() {
 
   pointer(city, story, say);
   addEventListener('hashchange', () => { if (cityOf(location.hash) !== where) location.reload(); else if (!story.busy || say.resting) story.replay(location.hash); });
-  if (!await story.replay(location.hash)) story.ask();
+  const guide = atlasGuide(story, city, CITIES[where].name);
+  if (await story.replay(location.hash)) return; // somebody shared a night, so show that
+  story.ask();
+  if (guide.welcome()) story.untouched = false;
 }
 
 main().catch(stop);
