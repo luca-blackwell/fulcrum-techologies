@@ -22,6 +22,7 @@ import { APPROVAL } from './approvals.js';
 import { ATLAS, atlas } from './atlas.js';
 import { COUNT, LINK, NUMBERS, counter, isBot, read } from './counts.js';
 import { canMail, mail } from './mail.js';
+import { DEMOS } from '../public/js/kinds.js';
 
 export { Approvals } from './approvals.js';
 export { Counter } from './counts.js';
@@ -85,12 +86,13 @@ async function contact(req, env, ctx) {
   let d; try { d = JSON.parse(raw); } catch { return json({ ok: false, error: 'bad' }, 400); }
   const f = (k, n) => String(d?.[k] ?? '').trim().slice(0, n);
   const name = f('name', 120), company = f('company', 160), email = f('email', 200), problem = f('problem', 5000), tools = f('tools', 500);
+  const demo = Object.hasOwn(DEMOS, f('from', 20)) ? DEMOS[f('from', 20)] : ''; // the demo they came from
   if (f('website', 200)) return json({ ok: true }); // honeypot: bots fill it, people never see it
   if (!(await limit(env, req, 'contact', 5, 3600))) return json({ ok: false, error: 'rate' }, 429);
   if (!name || !company || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || problem.length < 10) return json({ ok: false, error: 'invalid' }, 400);
   const esc = (x) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const text = `${name} from ${company} (${email})\n\nWhat's not working today:\n${problem}\n\n${tools ? 'What they use now: ' + tools + '\n\n' : ''}Reply to this email to answer them directly.`;
-  const html = `<p><b>${esc(name)}</b> from <b>${esc(company)}</b> · <a href="mailto:${esc(email)}">${esc(email)}</a></p><p><b>What's not working today</b><br>${esc(problem).replace(/\n/g, '<br>')}</p>${tools ? `<p><b>What they use now</b><br>${esc(tools)}</p>` : ''}<p style="color:#888">Reply to this email to answer them directly.</p>`;
+  const text = `${name} from ${company} (${email})\n\nWhat's not working today:\n${problem}\n\n${tools ? 'What they use now: ' + tools + '\n\n' : ''}${demo ? `Came from the ${demo} demo.\n\n` : ''}Reply to this email to answer them directly.`;
+  const html = `<p><b>${esc(name)}</b> from <b>${esc(company)}</b> · <a href="mailto:${esc(email)}">${esc(email)}</a></p><p><b>What's not working today</b><br>${esc(problem).replace(/\n/g, '<br>')}</p>${tools ? `<p><b>What they use now</b><br>${esc(tools)}</p>` : ''}${demo ? `<p><b>Came from</b><br>The ${demo} demo</p>` : ''}<p style="color:#888">Reply to this email to answer them directly.</p>`;
   const sent = await mail(env, { reply_to: email, subject: `${company}: ${problem.split(/[.\n]/)[0].slice(0, 70)}`.replace(/[\r\n\t]+/g, ' '), text, html });
   if (!sent) return json({ ok: false, error: 'send' }, 502);
   ctx.waitUntil(counter(env).add('home', 'sent'));

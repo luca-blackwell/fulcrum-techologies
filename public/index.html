@@ -140,6 +140,7 @@
         <div>
           <span class="kicker">Start here</span>
           <h2>Tell me what's slowing your team down.</h2>
+          <p class="from" id="cfrom" hidden></p>
           <p class="sub">Describe one problem in a few sentences. I'll reply myself.</p>
           <ol class="next">
             <li><b>You tell me the problem.</b></li>
@@ -156,12 +157,13 @@
           <label>Work email<input name="email" type="email" autocomplete="email" required></label>
           <label>What's not working today?<textarea name="problem" rows="4" required placeholder="e.g. We schedule 40 technicians from a spreadsheet and invoices go out a week late."></textarea></label>
           <label><span>What do you use for it now? <small>Optional</small></span><input name="tools" placeholder="e.g. Excel, QuickBooks, an old internal tool"></label>
+          <input type="hidden" name="from">
           <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;height:0;width:0;opacity:0">
           <button class="btn dark" type="submit">Send it to Luca</button>
           <p class="fine">It goes straight to me, not a sales team. I only use it to reply to you. <a href="/privacy/">Privacy</a></p>
-          <p class="err" id="cerr" hidden></p>
+          <p class="err" id="cerr" role="alert" hidden></p>
         </form>
-        <div class="cdone" id="cdone" hidden>
+        <div class="cdone" id="cdone" tabindex="-1" hidden>
           <div id="csent"><h3>Thanks, it's with me.</h3>
           <p>I'll reply to your email myself.</p></div>
           <div id="cmail"><h3>Your email is ready to send.</h3>
