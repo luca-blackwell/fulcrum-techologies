@@ -25,7 +25,10 @@ export function tonight(periods) {
   const list = periods.slice(0, 24), hour = (p) => Number(p.startTime.slice(11, 13));
   const p = hour(list[0]) >= 19 ? list[0] : list.find((q) => hour(q) === 19);
   const chance = p.probabilityOfPrecipitation?.value ?? 0;
-  return { text: String(p.shortForecast).toLowerCase().slice(0, 50), degrees: p.temperature, rain: chance >= 50 };
+  const text = String(p.shortForecast).toLowerCase().slice(0, 50);
+  // "Scattered rain showers" can come with a 45% chance. The page must not call that dry.
+  const wet = chance >= 50 || (/rain|shower|storm|snow|sleet|drizzle/.test(text) && !/chance|isolated/.test(text));
+  return { text, degrees: p.temperature, rain: wet };
 }
 
 /** Which hour of the Atlas evening it is there, 0 at 4 PM to 8 at midnight, or -1. */
@@ -35,7 +38,8 @@ export function hourThere(zone, now = new Date()) {
 }
 
 async function weather(city) {
-  return tonight((await get(`https://api.weather.gov/gridpoints/${city.grid}/forecast/hourly`, KEEP.weather)).properties.periods);
+  const ask = () => get(`https://api.weather.gov/gridpoints/${city.grid}/forecast/hourly`, KEEP.weather);
+  return tonight((await ask().catch(ask)).properties.periods); // it often fails once and then answers
 }
 
 async function traffic(city, env, now) {
