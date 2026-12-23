@@ -1,0 +1,52 @@
+{
+  "steps": {
+    "what": {
+      "lines": [
+        "Hi, I'll show you around. This is Corva, a made-up company.",
+        "One system runs all of it: the office, the team outside, and the customers."
+      ],
+      "hood": "Three apps read one list of changes. There is no framework and no build step. Each app redraws itself when a new change lands, so a tap on the phone shows up in the office right away.",
+      "files": "data.js · office.js · field.js · portal.js"
+    },
+    "problem": {
+      "lines": [
+        "A customer needs work done. Usually, that's an email or a phone call.",
+        "Then someone types it in again, and again. That's how things get lost."
+      ],
+      "hood": "Every change is checked by the same validator in the browser and on the server. Unknown fields, wrong types and oversized values are refused before they touch the data.",
+      "files": "guard.js · portal.js"
+    },
+    "does": {
+      "lines": [
+        "Here, the customer sends it once, and it's in the office.",
+        "The quote is already written, with the prices filled in."
+      ],
+      "hood": "The quote is worked out, not guessed by a model. Labor is the job's standard hours times the hourly rate. Parts come from the catalog at cost plus 60%.",
+      "files": "data.js, quoteLines()"
+    },
+    "decide": {
+      "lines": [
+        "The system prepares it, but a person decides. Press the send button."
+      ],
+      "hood": "The send button only exists for roles that may send quotes. Sending adds one change with who did it, when, and the values before and after, so the history can always be read back.",
+      "files": "ops.js, sendQuote()"
+    },
+    "result": {
+      "lines": [
+        "The customer signs on screen, and the quote becomes a booked job.",
+        "On site, Mike has no signal. He keeps working, and nothing is lost.",
+        "The customer pays online, right from the invoice.",
+        "And the owner sees what the job really made, after hours and parts."
+      ],
+      "hood": "With no signal, changes wait in a queue on the phone and are replayed in order when it's back. If the office changed the same field meanwhile, the app asks which to keep instead of overwriting.",
+      "files": "field.js, sync() · biz.js"
+    },
+    "yours": {
+      "lines": [
+        "That's Corva. Now it's your turn. Click anything, you can't break it."
+      ],
+      "hood": "You have your own private copy, saved in this browser. The build page lets you attack the validator, break the history and search 100,000 jobs with the code this demo runs.",
+      "files": "how-its-built/"
+    }
+  }
+}

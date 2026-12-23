@@ -16,6 +16,12 @@ Copy one `<article class="project">` block inside `#work`, swap the mock for a s
 
 `src/worker.js` serves the static site and one API route, `/api/room/:id`, a WebSocket backed by a Durable Object (`Room`) that holds one live demo session. It lets a visitor's phone and desktop share the demo. Sessions delete themselves after 24 hours. Run it locally with `npx wrangler dev`.
 
+## The guide
+
+`public/guide/` is the character who explains the demos. She is the same everywhere: six steps, one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`; Corva's is in `demo/js/app.js`).
+
+Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro) (Apache 2.0). After changing a line in `script.json`, run `tools/guide-voice/record.py`; only the changed lines are recorded again, and the tests fail if you forget. Add `?debug` to the URL to expose `window.__guide`.
+
 ## Sentinel demo
 
 `public/sentinel/` is a second, standalone demo: a security and emergency operations center for a fictional coastal county. Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step. `data/elev.bin` is 512×512 Int16 elevation (decimetres) from public terrain tiles. `js/engine.js` re-runs the whole scenario from the action log, so every decision changes what follows; `fusion.js` (Kalman filter + Hungarian assignment), `tdoa.js` (radio multilateration), `sat.js` (Kepler + J2 orbits), `fire.js` + `ensemble.js`/`ensemble-worker.js` (fire model, 100-run ensemble on a Web Worker), `evac.js` (point-queue traffic model), `net.js` and `analysis.js` hold the computation. `story.js` is the guided chapter story. `public/_headers` allows `worker-src 'self'` for `/sentinel/*` only. Add `?debug` to the URL to expose `window.__sentinel` for tests.

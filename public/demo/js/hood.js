@@ -24,7 +24,7 @@ const KINDS = {
 const TABS = [['feed', 'Live feed', "What's happening"], ['map', 'System map', 'How it connects'], ['sec', 'Security', 'Is it safe?'], ['perf', 'Speed', 'How fast?']];
 // One line per tab telling a visitor what to do next (plain mode only).
 const TRY = {
-  feed: 'Click any job in the demo, or press <b>Watch the tour</b>, and watch each step appear here.',
+  feed: 'Click any job in the demo, or press <b>Show me around</b>, and watch each step appear here.',
   map: 'Change something in the demo and watch the dot travel from the app that made the change to everywhere it needs to go.',
   sec: 'Press any of the four buttons. Each one tries a real attack on this demo, and you will see it get stopped.',
   perf: 'Click around the demo, then come back. Press <b>Run a speed test</b> to time the whole system on your device.',
@@ -73,7 +73,7 @@ export function mountHood() {
     <div class="hmode" role="group" aria-label="Explanation level"><button data-m="0">Plain English</button><button data-m="1">Developer</button></div>
     <button class="hx" aria-label="Close">×</button></div>
     <div class="hintro" id="hintro"><p><b>What is this?</b> Behind every screen in the demo is one shared record of everything that happens. This panel lets you watch it, and test how safe it is.</p>
-    <ol><li>Click something in the demo, or press <b>Watch the tour</b>.</li><li>Watch it appear here, step by step.</li><li>Open <b>Is it safe?</b> and try to break it.</li></ol><button id="hgot">Got it</button></div>
+    <ol><li>Click something in the demo, or press <b>Show me around</b>.</li><li>Watch it appear here, step by step.</li><li>Open <b>Is it safe?</b> and try to break it.</li></ol><button id="hgot">Got it</button></div>
     <nav class="htabs">${TABS.map(([k]) => `<button data-t="${k}"></button>`).join('')}</nav>
     <div class="htry" id="htry"></div>
     <div class="hbody" id="hbody"></div>
@@ -367,7 +367,7 @@ const ATTACKS = {
     await extendChain();
     const copy = JSON.parse(JSON.stringify(db.log));
     const i = copy.findIndex((e) => e.type === 'job.update' && e.patch) ;
-    if (i < 0 || copy.length < 2) return report({ ok: true, info: true, title: 'Nothing to edit yet', plain: 'Press Watch the tour at the top (or change a job yourself), then try again.', dev: 'Log has no job.update events yet.' });
+    if (i < 0 || copy.length < 2) return report({ ok: true, info: true, title: 'Nothing to edit yet', plain: 'Press Show me around at the top (or change a job yourself), then try again.', dev: 'Log has no job.update events yet.' });
     const e = copy[i]; const k = Object.keys(e.patch)[0];
     e.patch[k] = typeof e.patch[k] === 'number' ? Math.round(e.patch[k] / 10) : 'edited';
     const t0 = performance.now(); const fresh = await hashAll(copy); const ms = performance.now() - t0;
