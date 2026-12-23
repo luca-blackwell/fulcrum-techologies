@@ -93,46 +93,4 @@ export const chapterAt = t => { let k = 0; for (let i = 0; i < CHAPTERS.length; 
 export const textOf = c => typeof c.text === 'function' ? c.text() : c.text;
 export const readTime = c => Math.min(7, Math.max(3.5, textOf(c).split(/\s+/).length / 3.4)); // seconds
 
-// The 60-second tour: six headline moments, one plain sentence each.
-// Each step plays the real simulation from t0 to t1 while the camera holds
-// on the subject, so what you see is the system running, not a recording.
-export const TOUR = [
-  {
-    t0: 9, t1: 20, shot: [-6.4, -0.95, 3.4, 0.8, -1.1], spot: f => { const a = f.tracks.filter(x => x.domain === 'air'); return a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a.reduce((s, x) => s + x.p[1], 0) / a.length] : [-7, -0.8]; },
-    title: 'Drones head for the power plant',
-    line: 'Radar and radio pick up three drones coming in low over the sea.',
-    why: 'Two different sensors agree, so it isn\'t a bird.',
-  },
-  {
-    t0: 19, t1: 25.5, shot: [-3.9, -2.0, 3.6, 0.6, -0.6], spot: () => VEH,
-    title: 'It finds the pilot',
-    line: `Timing the remote control's radio points to a gray SUV parked nearby.`,
-    why: 'No faces needed. Just radio and math.',
-  },
-  {
-    t0: 25.5, t1: 33, shot: [-4.1, -1.9, 3.6, 0.88, -0.6], spot: f => { const d = f.drones.find(x => x.id === 'D-2'); return d && d.alt > 0 ? d.p : [-4.4, -1.6]; }, props: true,
-    title: 'A person approves every move',
-    line: 'The system suggests sending our drone to follow. The officer approves.',
-    why: 'It suggests. People decide.',
-  },
-  {
-    t0: 72, t1: 88, shot: [1.6, -2.6, 12, 0.7, -0.35], spot: () => [4.75, -4.05],
-    title: 'A fire, seen from space',
-    line: 'A passing satellite spots a hot spot on the ridge before anyone calls it in.',
-    why: 'Minutes earlier means a much smaller fire.',
-  },
-  {
-    t0: 90, t1: 104, shot: [3.2, -3.4, 8, 0.85, -0.3], spot: () => [4.75, -4.05], layers: { odds: true },
-    title: 'It predicts where the fire goes',
-    line: 'The forecast runs 100 times on the real hills. Red is where it will likely spread.',
-    why: 'Crews go where they will actually matter.',
-  },
-  {
-    t0: 118, t1: 175, shot: [0.6, -2.4, 6.5, 0.8, -0.35], spot: () => [2.0, -2.8], layers: { odds: false },
-    title: 'Everyone gets out in time',
-    line: () => `It plans the evacuation. Every one of ${evacRun('split').cars} cars is simulated, using both roads out.`,
-    why: () => `Everyone is out in ${Math.round(evacRun('split').clearMin)} minutes instead of ${Math.round(evacRun('west').clearMin)}.`,
-  },
-];
-export const TOUR_STEP_MS = 8000;
 export const val = v => typeof v === 'function' ? v() : v;

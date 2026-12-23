@@ -331,6 +331,8 @@ export function createGuide(cfg) {
         if (T.acting) { T.fast = true; await T.acting; T.fast = false; if (token !== T.token) return; }
         return w.press();   // the frame loop sees it's done once she stops
       }
+      // Skipping the last line ends it. She doesn't start it again.
+      if (T.i === lines.length - 1) { T.token++; quiet(); T.phase = 'end'; buttons(); return; }
       go(T.i + 1);
     }
     const back = () => { if (T.hood) toggleHood(false); go(T.i - 1); };

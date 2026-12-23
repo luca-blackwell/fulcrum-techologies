@@ -13,6 +13,7 @@
 <link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="sentinel.css">
+<link rel="stylesheet" href="/guide/guide.css">
 <link rel="modulepreload" href="js/vendor/three.core.min.js">
 <link rel="modulepreload" href="js/vendor/three.module.min.js">
 <meta property="og:type" content="website">
@@ -33,7 +34,7 @@
   <div class="clock"><span id="clk">01:52:00</span><small id="tplus">Live replay</small></div>
   <div class="tr">
     <label class="who" title="Each role sees and can do different things"><span>Signed in as</span><select id="role" aria-label="Role"></select></label>
-    <button class="ghost" id="tourb">Watch the tour</button>
+    <button class="ghost" id="tourb">Show me around</button>
     <button class="ghost" id="hoodb" title="See how the system works as it runs">Under the hood</button>
     <a class="ghost hib" id="hib" href="how-its-built/">How it's built</a>
   </div>
@@ -48,8 +49,8 @@
   <div class="layers" id="layers" aria-label="Map layers"></div>
 
   <div class="props" id="props"></div>
-  <aside class="guide" id="guide" hidden aria-label="Guide">
-    <div class="gh"><div><b>Guide</b><span>What you're seeing, in plain words</span></div><button id="gmin" aria-label="Minimise guide" title="Minimise">–</button></div>
+  <aside class="guide" id="guide" hidden aria-label="Notes">
+    <div class="gh"><div><b>Notes</b><span>What you're seeing, in plain words</span></div><button id="gmin" aria-label="Minimise notes" title="Minimise">–</button></div>
     <div class="gb">
       <section class="gsec gintro"><span class="gl">What this is</span><p id="gintro"></p></section>
       <section class="gsec"><span class="gl">What's happening now</span><div class="chap" id="caption" aria-live="polite"></div></section>
@@ -60,7 +61,7 @@
   <footer class="timeline">
     <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 16 16" width="14" height="14"><path id="playi" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></button>
     <button class="spd" id="spd" title="Playback speed">1×</button>
-    <button class="ghost sm guideb on" id="guideb" title="Show or hide the guided story">Guide</button>
+    <button class="ghost sm guideb on" id="guideb" title="Show or hide the story in the notes">Story</button>
     <div class="track" id="track"><canvas id="ticks"></canvas><div class="fill" id="fill"></div><div class="knob" id="knob"></div><div class="tip" id="tip" hidden></div></div>
     <label class="auto" title="When on, the watch officer approves each suggestion after a few seconds. Turn off to decide yourself."><input type="checkbox" id="story" checked><span>Auto-approve</span></label>
     <button class="ghost sm" id="reset" title="Start the night again">Restart</button>
@@ -68,26 +69,6 @@
 
 
   <div class="hood" id="hood" hidden></div>
-  <div class="intro" id="intro">
-    <div class="card">
-      <small>Live demo · Built by Fulcrum · all data is made up</small>
-      <h1>One night in Calder County.</h1>
-      <p>A control room that spots drones and a wildfire, suggests what to do, and lets a person decide.</p>
-      <div class="ctas"><button class="btn pri" id="go">▶ Watch the 60-second tour</button><button class="btn link" id="explore">Explore on my own</button></div>
-    </div>
-  </div>
-  <div class="tourbar" id="tourbar" hidden></div>
-  <div class="tourend" id="tourend" hidden>
-    <div class="card">
-      <h2>You saw:</h2>
-      <ul>
-        <li>Drones caught, and their pilot found by radio alone</li>
-        <li>A fire spotted from space and forecast 100 times</li>
-        <li>A person approving every action</li>
-      </ul>
-      <div class="ctas"><button class="btn pri" id="tryit">Try it yourself</button><a class="btn link" href="how-its-built/">How it's built</a><button class="btn link" id="fullstory">Full story</button></div>
-    </div>
-  </div>
   <div class="loading" id="loading"><i></i><span>Loading terrain</span></div>
 </main>
 <div id="toasts" aria-live="polite"></div>

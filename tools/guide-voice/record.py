@@ -20,7 +20,7 @@ import numpy as np
 
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 CACHE = pathlib.Path.home() / ".cache/guide-voice"
-WPM = 155          # calm, and easy to read along with
+SPEED = 0.84       # about 155 words a minute: calm, and easy to read along with
 LOUDNESS = 0.085   # RMS of the spoken parts, the same for every line
 MOUTH_FPS = 20
 FORMAT = "2"       # change it to force every line to be recorded again
@@ -68,13 +68,13 @@ def word_starts(text, timings, phonemize):
         else:
             groups[-1][1] = t.end
     words = text.split()
-    starts, g, i = [], 0, 0
+    starts, g, i, shared = [], 0, 0, len(words) - len(groups)
     while i < len(words) and g < len(groups):
         start, end = groups[g]
         starts.append(round(start, 2))
-        if i + 1 < len(words) and " " not in phonemize(f"{words[i]} {words[i + 1]}", "en-gb").strip():
+        if shared > 0 and i + 1 < len(words) and " " not in phonemize(f"{words[i]} {words[i + 1]}", "en-gb").strip():
             starts.append(round(start + (end - start) * 0.45, 2))
-            i += 1
+            i, shared = i + 1, shared - 1
         i, g = i + 1, g + 1
     if len(starts) != len(words) or g != len(groups):
         raise SystemExit(f"{len(words)} words don't line up with {len(groups)} spoken groups in: {text}\nReword the line.")
@@ -102,19 +102,13 @@ def main():
     index = out / "voice.json"
     saved = json.loads(index.read_text()) if index.exists() else {}
     old = saved.get("lines", {})
-    speed = saved.get("speed")
     keep = {k: old[k] for k, t in lines.items() if old.get(k, {}).get("hash") == digest(t, a.voice) and (out / f"{k}.mp3").exists()}
     todo = [k for k in lines if k not in keep]
     if todo:
         k = model()
-        make = lambda text, speed: k.create_timed(text, a.voice, speed, "en-gb", sentence_pause=0.32, clause_pause=0.14)
-        if not speed:  # one speed for the whole script, so she never rushes a line
-            probe = [make(t, 1.0)[0] for t in lines.values()]
-            wpm = sum(len(t.split()) for t in lines.values()) / (sum(map(len, probe)) / 24000 / 60)
-            speed = round(max(0.75, min(1.1, WPM / wpm)), 2)
-            print(f"{a.voice}: {wpm:.0f} words a minute at speed 1, using {speed}")
+        make = lambda text: k.create_timed(text, a.voice, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
         for key in todo:
-            audio, rate, timings = make(lines[key], speed)
+            audio, rate, timings = make(lines[key])
             loud = np.abs(audio) > 0.02
             audio = audio * (LOUDNESS / np.sqrt((audio[loud] ** 2).mean()))
             audio = np.tanh(audio * 1.05) / 1.05  # no clipped peaks
@@ -126,7 +120,7 @@ def main():
     for f in out.glob("*.mp3"):
         if f.stem not in lines:
             f.unlink()
-    index.write_text(json.dumps({"speed": speed, "lines": {key: keep[key] for key in lines}}, separators=(",", ":")) + "\n")
+    index.write_text(json.dumps({"speed": SPEED, "lines": {key: keep[key] for key in lines}}, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":
