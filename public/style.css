@@ -167,7 +167,6 @@ a.shot:active{transform:scale(.99);transition-duration:.06s}
 .view.compact .narrow{max-width:1040px}
 .view.compact .kicker{margin-bottom:14px}
 .view.compact .big{font-size:clamp(20px,min(2.2vw,3.6vh),27px)}
-#work>.in>.kicker{margin-bottom:12px}
 #work{padding-top:clamp(30px,4.5vh,56px)}
 @media(max-width:640px){.hero{padding:88px 0 28px}.hero h1{font-size:34px}.view.compact .big{font-size:20px}.hero .ctas{flex-wrap:nowrap;gap:8px}.hero .btn{padding:13px 16px;font-size:14px;white-space:nowrap}}
 .hero{min-height:clamp(440px,56vh,640px)}
@@ -181,7 +180,8 @@ a.shot:active{transform:scale(.99);transition-duration:.06s}
 .hero .in{width:100%}
 .hero{min-height:70vh;min-height:70svh}
 
-#work{scroll-margin-top:52px}
+#work{scroll-margin-top:80px}
+#founder{scroll-margin-top:20px}
 #work .sub{max-width:none}
 .shot.pic.light{background:#ececec;border-color:rgba(255,255,255,.85)}
 /* the four demos, side by side so a visitor sees the choice */
@@ -202,6 +202,7 @@ a.shot:active{transform:scale(.99);transition-duration:.06s}
 .plain p{color:#3a3a3a}
 .plain .choice{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px;font-size:15px}
 .plain .btn{border:0;cursor:pointer;font-family:inherit;color:var(--ink);margin:0}
+.plain .btn.dark{color:#fff}
 .plain [hidden]{display:none}
 .plain .fine{text-align:left;margin-top:48px}
 footer a{text-underline-offset:3px}
