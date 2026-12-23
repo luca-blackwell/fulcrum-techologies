@@ -65,7 +65,12 @@ export function createGuide(cfg) {
   // it already played during a tap.
   const audio = new Audio();
   audio.preload = 'auto';
-  const unlock = () => { audio.src = '/guide/silence.mp3'; return audio.play().then(() => true, () => false); };
+  // On a computer with no speakers the browser may never answer. She then starts
+  // without sound instead of not at all.
+  const unlock = () => {
+    audio.src = '/guide/silence.mp3';
+    return Promise.race([audio.play().then(() => true, () => false), new Promise((r) => { setTimeout(r, 4000, false); })]);
+  };
 
   const bubble = make('fg-bubble', `<span class="fg-face">${portrait()}</span><span>Show me around</span>`, 'button');
   bubble.onclick = () => start();
