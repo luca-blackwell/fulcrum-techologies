@@ -176,7 +176,7 @@ for e in edges:
     rows.append(struct.pack('<HHBbBBHHf', e.a, e.b, kinds.index(e.kind), e.oneway, len(line), min(lanes, 9) | (128 if e.ramp else 0), lanes * each, round(e.speed or speed), e.length)
                 + struct.pack(f'<{line.size}h', *line.ravel()))
 (OUT / 'roads.bin').write_bytes(struct.pack('<III', len(xy), len(rows), len(zones)) + pts.astype('<f4').tobytes() + b''.join(rows)
-    + np.array(zones, '<u2').tobytes() + struct.pack('<f', 1.0) + trips.astype('<f4').tobytes())
+    + np.array(zones, '<u2').tobytes() + struct.pack('<f', 1.0) + trips.astype('<f4').tobytes() + bytes(2 * len(rows)))  # the last part is for calibrate
 km = lambda pick: round(sum(e.length for e, t in zip(edges, targets) if pick(e, t)) / 1000)
 print(len(same), 'highway ends joined;', len(xy), 'corners', len(rows), 'roads', len(picked), 'gates', (OUT / 'roads.bin').stat().st_size, 'bytes;', sum(t > 0 for t in targets), 'roads counted,', km(lambda e, t: t > 0), 'of', km(lambda e, t: True), 'km')
 

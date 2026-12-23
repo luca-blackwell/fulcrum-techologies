@@ -1,5 +1,5 @@
 //! Change who drives where until the streets carry what the government counted.
-//! cargo run --release --example calibrate -- <data folder> <counts.bin> <rush>
+//! cargo run --release --example calibrate -- <data folder> <counts.bin> <rush> [streets]
 //!
 //! `rush` is how many times as long a trip takes in the evening rush as on empty roads.
 //!
@@ -8,8 +8,11 @@
 //! It also learns how fast each street really is: the map knows the speed limit, but not
 //! the lights and the turning cars. A street that carries more than Atlas says must be quicker
 //! than it looks, and so must the rest of that street nearby.
+//! Zones know nothing of short trips inside a neighborhood, so what is still missing on a street
+//! afterwards becomes local traffic that keeps to it.
 //! One counted road in five is left out, so there is something honest to check against:
-//! check.json lists those, with what was counted and what Atlas says.
+//! check.json lists those, with what was counted and what Atlas says. With `streets` it hides
+//! one whole street in five instead, a much harder test, and only writes streets.json.
 use atlas_engine::{geo::apart, roads::{Roads, Tree, DRY}};
 use std::{env, fs, thread};
 
@@ -22,6 +25,14 @@ const NEAR: f64 = 800.0;
 const DOUBT: f64 = 0.5;
 /// A street is at least and at most this many times as fast as the map says.
 const SPEEDS: [f64; 2] = [0.625, 1.35];
+/// Where nobody counted: metres after which another count on the same street, or on a street
+/// like it, says much less, and how sure each of those is next to a real count.
+const SAME: f64 = 250.0;
+const SAME_SURE: f64 = 0.4;
+const LIKE: f64 = 1500.0;
+const LIKE_SURE: f64 = 0.15;
+/// At most this much of a street's traffic is short trips.
+const SHORT: f64 = 0.5;
 const NAMELESS: u32 = u32::MAX;
 
 /// Traffic on each road, both ways.
@@ -59,6 +70,36 @@ fn learn(net: &Roads, street: &[u32], quick: &mut [f64], miss: &dyn Fn(usize) ->
     }
 }
 
+/// What each road should carry, and how sure that is. Where nobody counted, the nearest counts
+/// on the same street say it, less surely.
+fn goals(net: &Roads, street: &[u32], known: &dyn Fn(usize) -> Option<f64>) -> Vec<(f64, f64)> {
+    let mid = |i: usize| net.roads[i].line[net.roads[i].line.len() / 2];
+    let alike = |i: usize, j: usize| {
+        let (a, b) = (&net.roads[i], &net.roads[j]);
+        street[i] == street[j] && street[i] != NAMELESS && a.ramp == b.ramp && a.lanes.len() == b.lanes.len()
+    };
+    let counts: Vec<(usize, f64)> = (0..street.len()).filter_map(|i| Some((i, known(i)?))).collect();
+    (0..street.len()).map(|i| {
+        if let Some(n) = known(i) {
+            return (n, 1.0);
+        }
+        let near = counts.iter().filter(|&&(j, _)| alike(i, j)).map(|&(j, n)| ((-f64::from(apart(mid(i), mid(j))) / SAME).exp(), n));
+        let (weight, sum) = near.fold((0.0, 0.0), |s, (k, n)| (s.0 + k, s.1 + k * n));
+        if weight > 0.02 {
+            return (sum / weight, SAME_SURE * weight.min(1.0));
+        }
+        // Nobody counted this street at all: what streets like it carry around here.
+        let road = &net.roads[i];
+        if road.class == 0 {
+            return (0.0, 0.0);
+        }
+        let near = counts.iter().filter(|&&(j, _)| { let r = &net.roads[j]; (r.class, r.wide, r.lanes.len()) == (road.class, road.wide, road.lanes.len()) })
+            .map(|&(j, n)| ((-f64::from(apart(mid(i), mid(j))) / LIKE).exp(), n));
+        let (weight, sum) = near.fold((0.0, 0.0), |s, (k, n)| (s.0 + k, s.1 + k * n));
+        if weight > 0.1 { (sum / weight, LIKE_SURE) } else { (0.0, 0.0) }
+    }).collect()
+}
+
 fn main() {
     let dir = env::args().nth(1).expect("data folder");
     let mut file = fs::read(format!("{dir}/roads.bin")).unwrap();
@@ -69,7 +110,10 @@ fn main() {
     let want: Vec<f64> = counts.chunks_exact(4).map(|b| f64::from(f32::from_le_bytes(b.try_into().unwrap()))).collect();
     let street: Vec<u32> = streets.chunks_exact(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
     let rush: f64 = env::args().nth(3).and_then(|x| x.parse().ok()).expect("rush");
-    let held = |i: usize| i % 5 == 2;
+    let whole = env::args().nth(4).is_some();
+    let held = |i: usize| if whole && street[i] != NAMELESS { street[i] % 5 == 2 } else { i % 5 == 2 };
+    let goal = goals(&net, &street, &|i| (want[i] > 0.0 && !held(i)).then_some(want[i]));
+    let mut short = vec![0.0f64; want.len()];
     // Where each road's speed is in the file, and what the map says it is.
     let mut speeds = Vec::new();
     let mut byte = 12 + 8 * net.xy.len();
@@ -84,7 +128,7 @@ fn main() {
     for round in 0..=ROUNDS + 4 {
         let end = round == ROUNDS + 4;
         let still = round >= ROUNDS;
-        let flow = net.settle(&net.everyday, &DRY, None, None, if still { 1e-4 } else { 2e-3 }, if still { 600 } else { 40 });
+        let flow = net.settle(&net.everyday, &DRY, Some(&net.local), None, if still { 1e-4 } else { 2e-3 }, if still { 600 } else { 40 });
         let got = both(&net, &flow.x);
         if round % 10 == 0 || end {
             println!("{round}: used {} | held back {} | of those, streets only {}", fit(&got, &want, |i| !held(i)), fit(&got, &want, held), fit(&got, &want, |i| held(i) && net.roads[i].class > 0));
@@ -98,7 +142,8 @@ fn main() {
                 let list: Vec<String> = (0..want.len()).filter(|&i| want[i] > 0.0 && held(i))
                     .map(|i| format!("[{i},{:.0},{:.0}]", want[i], got[i])).collect();
                 let used = want.iter().enumerate().filter(|&(i, &w)| w > 0.0 && !held(i)).count();
-                fs::write(format!("{dir}/check.json"), format!("{{\"used\":{used},\"held\":[{}]}}\n", list.join(","))).unwrap();
+                let name = if whole { "streets" } else { "check" };
+                fs::write(format!("{dir}/{name}.json"), format!("{{\"used\":{used},\"held\":[{}]}}\n", list.join(","))).unwrap();
                 break;
             }
             if still || round < ROUNDS - 6 {
@@ -109,16 +154,25 @@ fn main() {
             continue;
         }
         if round > 4 {
-            learn(&net, &street, &mut quick, &|i| if want[i] > 0.0 && !held(i) { Some((want[i] / got[i].max(20.0)).ln().clamp(-1.0, 1.0)) } else { None });
+            learn(&net, &street, &mut quick, &|i| (goal[i].1 == 1.0).then(|| (goal[i].0 / got[i].max(20.0)).ln().clamp(-1.0, 1.0)));
             for (l, free) in net.lanes.iter_mut().zip(&before) {
                 let r = l.road as usize;
                 l.free = (free - 4.0) * speeds[r].1 / speed(&quick, r) + 4.0;
+            }
+            // What is still missing on a street are short trips.
+            for (i, r) in net.roads.iter().enumerate().filter(|(_, r)| r.class > 0) {
+                let most = SHORT * goal[i].0;
+                short[i] = (short[i] + 0.25 * (goal[i].0 - got[i])).clamp(0.0, most.min(9e4));
+                for &l in &r.lanes {
+                    net.local[l as usize] = (short[i] / r.lanes.len() as f64).round();
+                }
             }
         }
         // How far off each lane is, and how much that matters.
         let off: Vec<(f64, f64)> = net.lanes.iter().map(|l| {
             let r = l.road as usize;
-            if want[r] > 0.0 && !held(r) { ((want[r] / got[r].max(1.0)).ln().clamp(-1.5, 1.5), want[r].sqrt()) } else { (0.0, 0.0) }
+            let (n, sure) = goal[r];
+            if sure > 0.0 { ((n / got[r].max(1.0)).ln().clamp(-1.5, 1.5), sure * n.sqrt()) } else { (0.0, 0.0) }
         }).collect();
         let t = net.times(&flow.x, &DRY);
         let parts = thread::available_parallelism().map_or(2, usize::from);
@@ -144,11 +198,19 @@ fn main() {
         });
         net.everyday = new;
     }
+    if whole {
+        return;
+    }
     for (r, &(at, _)) in speeds.iter().enumerate() {
         file[at..at + 2].copy_from_slice(&(speed(&quick, r) as u16).to_le_bytes());
     }
     let n = net.everyday.len();
-    let from = file.len() - 4 * n * n;
+    let m = net.roads.len();
+    let end = file.len() - 2 * m;
+    for (i, r) in net.roads.iter().enumerate() {
+        file[end + 2 * i..][..2].copy_from_slice(&(net.local[r.lanes[0] as usize] as u16).to_le_bytes());
+    }
+    let from = end - 4 * n * n;
     file[from - 4..from].copy_from_slice(&(net.slow as f32).to_le_bytes());
     for (i, t) in net.everyday.iter().enumerate() {
         let mut to = t.to.iter();

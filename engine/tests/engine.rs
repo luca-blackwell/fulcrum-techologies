@@ -45,7 +45,7 @@ fn rush_hour_is_as_slow_as_the_real_one() {
 }
 
 fn rush(net: &Roads) -> f64 {
-    let x = net.settle(&net.everyday, &DRY, None, None, 1e-3, 400).x;
+    let x = net.settle(&net.everyday, &DRY, Some(&net.local), None, 1e-3, 400).x;
     let mut tree = Tree::new(net.xy.len());
     let mut spent = |x: &[f64]| net.load(&mut tree, &net.times(x, &DRY), &net.everyday).1;
     spent(&x) / spent(&vec![0.0; x.len()])

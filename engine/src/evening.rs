@@ -66,6 +66,8 @@ pub struct City {
     /// The whole evening compared with its two worst hours, before the game and after
     /// (tests/engine.rs checks this holds).
     worth: [f64; 2],
+    /// The zone nearest to each lane, whose people make its short trips.
+    home: Vec<usize>,
     /// Traffic without the stadium on other kinds of night, once worked out.
     other: Mutex<HashMap<Kind, Vec<f64>>>,
 }
@@ -189,12 +191,15 @@ impl City {
             .map(|_| (0..m).map(|_| r.f32(0.0, 1e6).map(f64::from)).collect::<Option<Vec<f64>>>())
             .collect::<Option<_>>()?;
         r.done()?;
-        Some(City { roads, places, ordinary, worth, other: Mutex::default() })
+        let zones: Vec<Point> = roads.everyday.iter().map(|t| roads.xy[t.from as usize]).collect();
+        let home = roads.lanes.iter().map(|l| nearest(roads.xy[l.a as usize], &zones)).collect::<Option<_>>()?;
+        Some(City { roads, places, ordinary, worth, home, other: Mutex::default() })
     }
 
     /// Work out one hour of evening.bin.
     pub fn study(roads: &Roads, hour: usize) -> Vec<f64> {
-        roads.settle(&everyday(roads, hour, Night::new(0)), &DRY, None, None, 1e-5, 1500).x
+        let night = Night::new(0);
+        roads.settle(&everyday(roads, hour, night), &DRY, Some(&local(roads, hour, night)), None, 1e-5, 1500).x
     }
 
     /// Whether a stadium fits here.
@@ -339,7 +344,7 @@ impl City {
         let usual = self.ordinary.get(hour)?;
         let night = night.chosen(&plan.choice);
         let roads = &self.roads;
-        let people = everyday(roads, hour, night);
+        let (people, near) = (everyday(roads, hour, night), local(roads, hour, night));
         let open = Day { dry: night.dry, closed: Vec::new() };
         let day = Day { dry: night.dry, closed: plan.choice.closed.and_then(|r| self.lanes_of(r)).cloned().unwrap_or_default() };
         let without = if night.everyday == 1.0 && night.dry == 1.0 {
@@ -351,7 +356,7 @@ impl City {
                 Some(x) => x,
                 None => {
                     let warm = usual.iter().map(|x| x * night.everyday).collect();
-                    let x = roads.settle(&people, &open, None, Some(warm), gap, rounds).x;
+                    let x = roads.settle(&people, &open, Some(&near), Some(warm), gap, rounds).x;
                     let mut other = self.other.lock().ok()?;
                     if other.len() >= MOST_KINDS {
                         other.clear();
@@ -369,17 +374,21 @@ impl City {
         let before = roads.times(&without, &open);
         let mut warm = without.clone();
         roads.detour(&mut warm, &day);
+        let mut moved = near.clone();
+        roads.detour(&mut moved, &day);
         let extra = roads.load(&mut tree, &roads.times(&warm, &day), &fans).0;
         warm.iter_mut().zip(&extra).for_each(|(a, b)| *a += b);
         // Fans who leave a zone that everyday drivers leave too can share its routes.
-        let mut flow = roads.settle(&merge(&people, &fans), &day, None, Some(warm), gap, rounds);
+        let mut flow = roads.settle(&merge(&people, &fans), &day, Some(&moved), Some(warm), gap, rounds);
         if plan.choice.signs && fans.iter().flat_map(|t| &t.to).map(|(_, n)| n).sum::<f64>() > WORTH_SIGNS * plan.cars {
-            flow = self.guide(&people, &fans, &day, &without, flow, (gap, 2 * rounds));
+            flow = self.guide((&people, &moved), &fans, &day, &without, flow, (gap, 2 * rounds));
         }
         let after = roads.times(&flow.x, &day);
         let mut spent = |t: &[f64]| roads.load(&mut tree, t, &people).1;
-        let lost = (spent(&after) - spent(&before)) / 3600.0;
-        let who = self.who(&people, &before, &after);
+        // What short trips lose, lane by lane.
+        let short: Vec<f64> = (0..near.len()).map(|l| (moved[l] * after[l] - near[l] * before[l]) / 3600.0).collect();
+        let lost = (spent(&after) - spent(&before)) / 3600.0 + short.iter().sum::<f64>();
+        let who = self.who(&people, &short, &before, &after);
         let fans = self.driven(&fans, &after);
         Some(Hour { lost, with: flow.x, without, gap: flow.gap, who, fans })
     }
@@ -387,13 +396,13 @@ impl City {
     /// Signs send some of the fans where they do the least harm, and everyone else
     /// adjusts. Each round improves the signs with what the last one did to traffic;
     /// the round that costs everyday drivers least is kept, or none if none helps.
-    fn guide(&self, people: &[Trips], fans: &[Trips], day: &Day, usual: &[f64], start: Flow, (gap, rounds): (f64, usize)) -> Flow {
+    fn guide(&self, (people, near): (&[Trips], &[f64]), fans: &[Trips], day: &Day, usual: &[f64], start: Flow, (gap, rounds): (f64, usize)) -> Flow {
         let roads = &self.roads;
         let mut tree = Tree::new(roads.xy.len());
         let part = |share: f64| { let mut t = fans.to_vec(); scale(&mut t, share); t };
         let (follow, others) = (part(FOLLOW), part(1.0 - FOLLOW));
         let rest = merge(people, &others);
-        let mut cost = |x: &[f64]| roads.load(&mut tree, &roads.times(x, day), people).1;
+        let mut cost = |x: &[f64]| { let t = roads.times(x, day); roads.load(&mut tree, &t, people).1 + near.iter().zip(&t).map(|(n, t)| n * t).sum::<f64>() };
         let (mut least, mut best) = (cost(&start.x), None);
         let mut x = start.x.clone();
         let mut led: Option<Vec<f64>> = None;
@@ -414,7 +423,8 @@ impl City {
                 }
                 Some(old) => x.iter().zip(old).zip(&now).map(|((x, o), n)| (x - o + n).max(0.0)).collect(),
             };
-            let flow = roads.settle(&rest, day, Some(&now), Some(warm), gap, rounds);
+            let fixed: Vec<f64> = now.iter().zip(near).map(|(a, b)| a + b).collect();
+            let flow = roads.settle(&rest, day, Some(&fixed), Some(warm), gap, rounds);
             x.clone_from(&flow.x);
             let c = cost(&x);
             if c < least {
@@ -426,9 +436,12 @@ impl City {
     }
 
     /// Hours lost by the people of each zone, in the order of `Roads::everyday`.
-    fn who(&self, people: &[Trips], before: &[f64], after: &[f64]) -> Vec<f64> {
+    fn who(&self, people: &[Trips], short: &[f64], before: &[f64], after: &[f64]) -> Vec<f64> {
         let zone: Vec<u32> = people.iter().map(|t| t.from).collect();
         let mut out = vec![0.0; zone.len()];
+        for (&z, lost) in self.home.iter().zip(short) {
+            out[z] += lost;
+        }
         let (mut a, mut b) = (Tree::new(self.roads.xy.len()), Tree::new(self.roads.xy.len()));
         for (i, t) in people.iter().enumerate() {
             a.grow(&self.roads, &[t.from], after);
@@ -486,6 +499,10 @@ fn everyday(roads: &Roads, hour: usize, night: Night) -> Vec<Trips> {
     let mut trips = roads.everyday.clone();
     scale(&mut trips, EVERYDAY[hour] * night.everyday);
     trips
+}
+
+fn local(roads: &Roads, hour: usize, night: Night) -> Vec<f64> {
+    roads.local.iter().map(|x| x * EVERYDAY[hour] * night.everyday).collect()
 }
 
 /// Join trips that start at the same corner, so its routes are worked out once.

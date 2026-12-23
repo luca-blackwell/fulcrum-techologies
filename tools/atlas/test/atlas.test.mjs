@@ -66,6 +66,8 @@ test('every city has all its files, and its check holds', () => {
     assert.ok(names.hoods.length > 25);
     const f = fit(check.held);
     assert.ok(f.roads > 300 && f.explained > 0.7 && f.miss < 0.35, `${about.name} ${JSON.stringify(f)}`);
+    const hard = fit(json(`${city}/streets.json`).held); // whole streets hidden
+    assert.ok(hard.roads > 300 && hard.explained > 0.4, `${about.name} ${JSON.stringify(hard)}`);
     assert.equal(cityOf(`#${about.code}-1-2`), city);
   }
 });

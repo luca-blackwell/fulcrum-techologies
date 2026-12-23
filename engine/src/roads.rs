@@ -47,6 +47,9 @@ pub struct Roads {
     pub slow: f64,
     /// Everyday traffic in the busiest hour.
     pub everyday: Vec<Trips>,
+    /// Short trips inside a neighborhood in that hour, per lane. They are too small for
+    /// `everyday`, which only knows trips between zones, and they keep to their street.
+    pub local: Vec<f64>,
 }
 
 const MOST_ZONES: usize = 200;
@@ -88,7 +91,7 @@ impl Roads {
     /// u16 a, u16 b, u8 class, i8 one-way, u8 points, u8 traffic lanes each way (plus 128
     /// for a ramp), u16 cars an hour each way before it clogs, u16 km/h, f32 length, then
     /// i16 x,y per point in half metres; per zone u16 corner; f32 `slow`; then f32 cars in the busiest
-    /// hour from each zone to each other.
+    /// hour from each zone to each other; per road u16 local cars in the busiest hour, each way.
     pub fn parse(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader(bytes);
         let (n, m, z) = (r.count(20_000)?, r.count(40_000)?, r.count(MOST_ZONES)?);
@@ -122,6 +125,7 @@ impl Roads {
             let to = zones.iter().map(|&v| Some((v, f64::from(r.f32(0.0, 1e5)?)))).collect::<Option<Vec<_>>>()?;
             everyday.push(Trips { from, to: to.into_iter().enumerate().filter(|&(j, _)| j != i).map(|(_, t)| t).collect() });
         }
+        let around = (0..m).map(|_| r.u16().map(f64::from)).collect::<Option<Vec<_>>>()?;
         r.done()?;
         lanes.sort_by_key(|l| l.a);
         let mut first = vec![0u32; n + 1];
@@ -132,7 +136,8 @@ impl Roads {
         for v in 0..n {
             first[v + 1] += first[v];
         }
-        let net = Roads { xy, roads, lanes, first, slow, everyday };
+        let local = lanes.iter().map(|l| around[l.road as usize]).collect();
+        let net = Roads { xy, roads, lanes, first, slow, everyday, local };
         // Every corner must be reachable from every zone.
         let free: Vec<f64> = net.lanes.iter().map(|l| l.free).collect();
         let mut tree = Tree::new(n);
