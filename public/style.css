@@ -144,6 +144,12 @@ a.shot:active{transform:scale(.99);transition-duration:.06s}
 .fine{font-size:13px;color:var(--mute);text-align:center}
 .cdone .fine{text-align:left}
 .err{color:#c0352b;font-size:14px}
+.cform [aria-invalid=true]{border-color:#c0352b;box-shadow:0 0 0 3px rgba(192,53,43,.12)}
+.cgrid .from{font-size:16px;font-weight:500;margin-bottom:8px;max-width:26em}
+.cdone:focus{outline:0}
+:focus-visible{outline:2px solid var(--black);outline-offset:3px}
+/* people who turned see-through surfaces off on their device get solid ones */
+@media(prefers-reduced-transparency:reduce){#nav,#nav.scrolled,.btn.glass,.glasspanel{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}
 .cdone h3{font-size:24px}
 @media(max-width:860px){.cgrid{grid-template-columns:minmax(0,1fr)}.cform .row2{grid-template-columns:1fr}}
 .ccard.glasspanel{max-width:none}

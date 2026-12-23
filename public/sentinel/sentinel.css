@@ -452,3 +452,7 @@ ul.why li{display:flex;gap:8px;font-size:11.5px;color:var(--ink2)}ul.why li span
 
 /* Phone held sideways: the sheet uses the full height, the opening card is compact. */
 @media (max-height:500px){.panel{top:8px;height:auto}.intro .card{margin:8px;padding:14px 20px}.intro h1{font-size:20px}.intro .card p{margin:6px 0 10px}}
+/* room for "Talk to Luca" in the top bar */
+@media (max-width:1360px){.brand span,.who span{display:none}}
+@media (max-width:1000px){a.hib,.clock small{display:none}}
+@media (max-width:360px){.who select{max-width:84px}.top{padding:0 8px;gap:8px}.top .ghost{padding:7px 4px}}

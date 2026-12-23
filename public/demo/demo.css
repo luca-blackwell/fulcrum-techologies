@@ -656,3 +656,5 @@ button.rkr{cursor:pointer}button.rkr:hover{background:var(--hover)}
 .tscroll{overflow-x:auto}.tscroll .qt{min-width:560px}
 /* a phone held sideways has no room for the intro line */
 @media (max-height:500px) and (orientation:landscape){.hint{display:none}}
+/* a phone's top bar: Reset is an arrow, so the view switch and "Talk to Luca" fit */
+@media(max-width:640px){.top{gap:8px;padding:0 10px}.top .tr{gap:0;flex:none}.top .views{max-width:none;min-width:0}.top .ghost{padding:7px 6px}#reset{font-size:0}#reset::before{content:"↺";font-size:18px;line-height:1}}

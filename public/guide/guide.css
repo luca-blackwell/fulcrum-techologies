@@ -74,6 +74,11 @@
 .fg-spot.round{border-radius:50%}
 .fg-light{position:fixed;left:-13px;top:-13px;z-index:86;width:26px;height:26px;border-radius:50%;opacity:0;pointer-events:none;background:radial-gradient(circle,#fff 0 22%,#aeb8ff 45%,rgba(120,132,255,0) 72%);box-shadow:0 0 34px 12px rgba(130,142,255,.65)}
 
+/* "Talk to Luca" in every demo's top bar. On smaller screens it takes the place
+   of the bar's "Show me around", because her face in the corner does the same. */
+.fg-meet{white-space:nowrap}
+@media(max-width:1279px),(max-height:500px){#tourb,.story#play{display:none!important}}
+
 /* where she waits when she isn't needed */
 .fg-bubble{position:fixed;z-index:40;right:var(--guide-right,16px);bottom:var(--guide-bottom,16px);display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:17px;font-size:13px;font-weight:600;color:#fff;background:#101018;box-shadow:0 16px 34px -14px rgba(10,10,30,.6),inset 0 1px 0 rgba(255,255,255,.14)}
 .fg-bubble:hover{background:#24242f}

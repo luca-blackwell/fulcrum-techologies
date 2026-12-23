@@ -81,6 +81,8 @@ export function createGuide(cfg) {
   const bubble = make('fg-bubble', `<span class="fg-face">${portrait()}</span><span>Show me around</span>`, 'button');
   bubble.onclick = () => start();
   document.body.append(bubble);
+  // The link in the demo's own top bar, for people who explore alone.
+  document.querySelector('.fg-meet')?.addEventListener('click', () => tally('talk'));
 
   async function load() {
     if (data) return;
@@ -157,7 +159,7 @@ export function createGuide(cfg) {
       </div>
       <div class="fg-end" hidden><button data-c="try" class="fg-next">Try it yourself</button><button data-c="again">Watch again</button>
         ${(cfg.more || []).map((m) => (m.href ? `<a href="${esc(m.href)}">${esc(m.label)}</a>` : `<button data-c="more" data-k="${esc(m.key)}">${esc(m.label)}</button>`)).join('')}
-        <a class="fg-talk" href="/#contact">Talk to Luca</a></div>`);
+        <a class="fg-talk" href="/?from=${esc(cfg.id)}#contact">Talk to Luca</a></div>`);
     box.querySelector('.fg-talk').onclick = () => tally('talk');
     box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Guide');
     const spot = make('fg-spot'), light = make('fg-light');
