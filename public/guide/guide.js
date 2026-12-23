@@ -30,7 +30,7 @@
 // Sound is recorded in advance (tools/guide-voice) and only loads after the
 // visitor asks for the guide. Without sound the subtitles keep the same rhythm,
 // a little slower, and every step waits for Next.
-import { portrait } from './portrait.js';
+import { portrait, MOUTHS } from './portrait.js';
 
 export const STEPS = [
   ['what', 'What this is'], ['problem', 'The problem'], ['does', 'What the system does'],
@@ -236,7 +236,8 @@ export function createGuide(cfg) {
       if (n !== T.shown) { T.shown = n; [...sub.children].forEach((s, k) => { s.className = k < n - 1 ? 'said' : k === n - 1 ? (T.phase === 'say' ? 'now' : 'said') : ''; }); }
       const open = talking ? +(v.mouth[Math.floor(T.t * 20)] || 0) / 9 : 0;
       T.open = (T.open || 0) + (open - (T.open || 0)) * 0.45;
-      mouth.style.transform = `scaleY(${(0.4 + T.open * 0.95).toFixed(2)})`;
+      const m = Math.round(Math.min(1, T.open * 1.15) * MOUTHS);
+      if (m !== T.mouth) { T.mouth = m; mouth.style.opacity = m ? 1 : 0; if (m) mouth.style.backgroundPositionX = `${((2 + m) / 7) * 100}%`; }
       face.classList.toggle('talk', talking);
       const p = Math.min(1, T.phase === 'say' ? T.t / v.dur : T.phase === 'enter' ? 0 : 1);
       L().act.tick?.(p);
