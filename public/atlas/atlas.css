@@ -31,6 +31,13 @@ footer a{color:inherit}
 .acts button.pick{flex:none;font-size:16px;padding:12px 18px;border-radius:14px}
 .acts button.pick[aria-pressed=true]{background:#fff;color:#05070c}
 
+/* A phone held sideways: everything smaller and in fewer rows, so the city stays in view */
+@media (max-height:500px){.say{top:46px}h1{font-size:27px}.say p{margin-top:4px;font-size:15.5px;max-width:none}
+.acts{bottom:max(34px,calc(env(safe-area-inset-bottom) + 28px));gap:8px}.acts button{flex:none;font-size:15px;padding:11px 18px;border-radius:13px}
+.acts .picks{flex-basis:auto;gap:6px}.acts button.pick{font-size:13.5px;padding:9px 12px;border-radius:11px}
+.acts button.link{font-size:14px;padding:5px 2px}.acts .more{font-size:14px;gap:0 18px}#labels div{font-size:13px;padding:5px 9px}
+footer{font-size:10.5px;bottom:max(8px,env(safe-area-inset-bottom))}}
+
 /* While the guide talks, the page keeps quiet: only the words and the button she points at */
 body .fg-bubble{top:max(12px,env(safe-area-inset-top));bottom:auto}
 .guiding footer{bottom:calc(var(--guide-h,200px) + 8px)}

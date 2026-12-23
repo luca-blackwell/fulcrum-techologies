@@ -23,6 +23,8 @@ test('only our two routes exist', () => {
 test("tonight is 7 PM, or now if that has passed", () => {
   assert.deepEqual(tonight([period(15), period(19, 80), period(20)]), { text: 'rain showers', degrees: 69, rain: true });
   assert.equal(tonight([period(22), period(23)]).degrees, 72);
+  const says = (shortForecast, value) => tonight([{ ...period(19), shortForecast, probabilityOfPrecipitation: { value } }]).rain;
+  assert.ok(says('Scattered Rain Showers', 45) && !says('Slight Chance Light Rain', 20) && !says('Clear', 0));
 });
 
 test('the hour is the one in that city', () => {

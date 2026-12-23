@@ -41,7 +41,7 @@
   <h1>Try it before you build it.</h1>
   <p class="lead">Atlas works out one game night, hour by hour, on the real streets of Atlanta, Denver or Chicago. Below is how it does that. Change things and watch it react.</p>
   <div class="stats">
-    <div><b>130,000</b><span>Atlanta drivers in the busiest hour, each finding their own way</span></div>
+    <div><b>107,000</b><span>Atlanta drivers crossing town in the busiest hour, each finding their own way</span></div>
     <div><b>4,988</b><span>real traffic counts set how full each city's streets are</span></div>
     <div><b>123</b><span>places in Atlanta compared when it looks for the best one</span></div>
     <div><b>0</b><span>servers doing the maths. It runs on your device</span></div>
@@ -91,12 +91,15 @@ lost       Σ everyday trips · (time with − time without)</div>
     <div class="plain"><span class="tag">In plain words</span>
       <p>The US government counts cars on thousands of roads. Atlas changes who drives where until its streets carry what was counted.</p>
       <p>It also learns how fast each street really is. The map knows the speed limit, but not the lights or the cars turning left.</p>
+      <p>Then it adds the short trips, like a drive to the shop, on streets that still look too empty.</p>
       <p>One counted road in five is hidden from it. Afterwards we look at those, to see if Atlas got them right without help.</p>
+      <p>A hidden stretch often has a counted one next to it, which helps. So we also hide whole streets. That is much harder, and Atlas does worse.</p>
       <p class="why">We tried Philadelphia too. It didn't pass this check, so it isn't here.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>Matrix estimation from counts.</b> The first guess follows floor space and distance between 120 or so zones. Then, for 60 rounds, traffic settles and every trip is scaled by how far off the counted roads on its route are.</p>
 <div class="math">trips ← trips · exp( 0.55 · mean of ln(counted / got) on the route )</div>
-      <p><b>Street speeds.</b> Where a street carries more than Atlas says, its speed goes up a little, and so does the rest of that street nearby. It stays between 0.6 and 1.35 times the mapped speed, and highways don't change. On the hidden streets, this and the cleaner counts took Atlanta from 47% explained to 56%.</p>
+      <p><b>Street speeds.</b> Where a street carries more than Atlas says, its speed goes up a little, and so does the rest of that street nearby. It stays between 0.6 and 1.35 times the mapped speed, and highways don't change.</p>
+      <p><b>Short trips.</b> Trips between 120 zones can't fill every street. What is still missing becomes local traffic that stays on its street, at most half of what drives there. A road nobody counted borrows from the nearest count on the same street, or from streets like it nearby. That took Chicago's hidden streets from 20% explained to 70%.</p>
       <p>Counts are <a href="https://www.fhwa.dot.gov/policyinformation/hpms.cfm" rel="noopener">HPMS 2024</a>, matched to map roads by place, direction and kind. A day's count becomes a rush hour with the measured share, or 7% on highways and 8.5% on streets where there is none. A count no road of that size could carry is thrown out as a mismatch. So is one count shared by express and local lanes, because nobody says how the cars split.</p>
       <p>Road engineers want 85% of roads under GEH 5 before they trust a model. Atlas is far from that, so it is good for comparing places and not for designing a junction.</p>
       <span class="src">tools/atlas/build_roads.py · engine/examples/calibrate.rs</span></div>
@@ -177,7 +180,7 @@ the signs     t(x) + x · t′(x),  what one more car costs everyone</div>
       <p class="why">To find the best place, it takes a quick look at more than 100 places. Then it runs the whole evening for the best five. It stays away from the edge of the map, where it can't see what is on the other side.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>Seeded scenarios.</b> Each night draws its own everyday traffic (8% spread), turnout (70 to 100%) and rain (3 in 10 nights: roads carry 12% less, more fans drive).</p>
-      <p><b>Quick look.</b> The evening's total is estimated from its two worst hours. It is 3% off on average, and 20% at the worst place in Chicago. We also ran the whole evening for every place on all three maps, and the winner was the same.</p>
+      <p><b>Quick look.</b> The evening's total is estimated from its two worst hours. It is 2% to 5% off on average, and 25% at the worst place in Denver. We also ran the whole evening for every place on all three maps, and the winner was the same.</p>
       <p><b>Tonight's weather</b> comes from the <a href="https://www.weather.gov" rel="noopener">National Weather Service</a>, through our own server. Under "Change the game" you can run the night with it.</p>
       <p>Work is spread over up to four background threads.</p>
       <span class="src">engine/src/evening.rs · public/atlas/js/engine.js</span></div>
@@ -247,7 +250,7 @@ the signs     t(x) + x · t′(x),  what one more car costs everyone</div>
       <li>Where each driver is going. We know how many cars pass, not who is in them</li>
       <li>How traffic changes from hour to hour, how full car parks are and when fans leave</li>
       <li>The timing of the traffic lights, and how each driver behaves</li>
-      <li>Smaller streets. Atlas knows highways much better, and Chicago's streets are its weakest spot</li>
+      <li>Streets nobody has counted. There, Atlas is often far off</li>
       <li>Small changes in where fans park can move an answer by up to 10%</li>
       <li>Each hour is worked out on its own, so a jam doesn't carry over to the next one</li>
       <li>Buses, taxis and accidents are left out, and streets under the stadium stay open</li>

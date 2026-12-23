@@ -153,8 +153,8 @@ function scatter(canvas, held, roads) {
 }
 
 async function counts(city) {
-  const [check, map] = await Promise.all([sealed(`data/${city}/check.json`), sealed(`data/${city}/roads.bin`)]);
-  const { used, held } = JSON.parse(new TextDecoder().decode(check)), roads = readRoads(map), off = (v) => `${Math.round(v * 100)}%`;
+  const [check, hard, map] = await Promise.all(['check.json', 'streets.json', 'roads.bin'].map((f) => sealed(`data/${city}/${f}`)));
+  const { used, held } = JSON.parse(new TextDecoder().decode(check)), whole = fit(JSON.parse(new TextDecoder().decode(hard)).held), roads = readRoads(map), off = (v) => `${Math.round(v * 100)}%`;
   const all = fit(held), street = fit(held.filter((r) => roads[r[0]].cls > 0)), geh = held.filter(([, a, b]) => Math.sqrt(2 * (a - b) ** 2 / (a + b)) < 5).length / held.length;
   scatter($('c-chart'), held, roads);
   rows($('c-out'), [
@@ -164,6 +164,8 @@ async function counts(city) {
     ['The same without highways', off(Math.max(0, street.explained)), street.explained < 0.5 ? 'bad' : 'good'],
     ['How far off a typical road is', off(all.miss)],
     ['Roads that pass the test traffic engineers use (GEH under 5)', off(geh), 'bad'],
+    ['Explained when whole streets are hidden instead', off(Math.max(0, whole.explained)), whole.explained < 0.7 ? 'bad' : 'good'],
+    ['How far off a typical road is then', off(whole.miss)],
   ], 'Orange dots are highways and their ramps, blue ones are streets. On the white line, Atlas and the count agree.');
 }
 for (const [city, { name }] of Object.entries(CITIES)) {

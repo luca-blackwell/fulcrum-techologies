@@ -32,7 +32,7 @@ Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro
 
 ## Atlas demo
 
-`public/atlas/` is another demo: a visitor puts a 40,000-seat stadium anywhere in central Atlanta, Denver or Chicago and sees what one game night does to the city: buildings that have to go, how fans travel, traffic hour by hour, who loses the most time, five fixes, the best of 100 or more places, and every single car around the stadium. `/atlas/report/#<code>` is the same night as a report to print or download. It is unlisted (`noindex`, no links to it) until launch. Streets, buildings, train stations, car parks and hospitals are real; traffic is simulated.
+`public/atlas/` is another demo: a visitor puts a 40,000-seat stadium anywhere in central Atlanta, Denver or Chicago and sees what one game night does to the city: buildings that have to go, how fans travel, traffic hour by hour, who loses the most time, five fixes, the best of 100 or more places, and every single car around the stadium. `/atlas/report/#<code>` is the same night as a report to print or download. The report page is `noindex`. Streets, buildings, train stations, car parks and hospitals are real; traffic is simulated.
 
 Engine (`engine/`, Rust, no dependencies, compiled to `public/atlas/engine.wasm`):
 
@@ -40,7 +40,7 @@ Engine (`engine/`, Rust, no dependencies, compiled to `public/atlas/engine.wasm`
 - After a change, rebuild and reseal, or the browser and the tests will refuse the file:
   `cd engine && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/atlas_engine.wasm ../public/atlas/engine.wasm && node ../tools/atlas/seal.mjs`
 - If answers change on purpose, update `public/atlas/js/receipts.js` with the values the failing test prints.
-- `cargo run --release --example calibrate -- ../public/atlas/data/<city> /tmp/atlas-data/<city>/counts.bin <rush>` changes who drives where until the streets carry the official counts, and writes `check.json` with the roads it was never shown.
+- `cargo run --release --example calibrate -- ../public/atlas/data/<city> /tmp/atlas-data/<city>/counts.bin <rush>` changes who drives where until the streets carry the official counts, and writes `check.json` with the roads it was never shown. It also learns street speeds and adds short local trips. Run it once more on a copy of the folder with `streets` at the end for `streets.json`, the harder test that hides whole streets; both start from a fresh `roads.bin`.
 - `cargo run --release --example study -- ../public/atlas/data/<city>` works out ordinary Friday traffic and saves `evening.bin` (under a minute). Needed after changing `roads.bin`, `roads.rs` or `EVERYDAY`.
 - Real numbers anchor it, each with a test: official traffic counts (US DOT, HPMS 2024), how much longer the evening rush takes than empty roads in each city (TomTom), and 20 to 30% of fans reach the real stadium by train (its owner, via the AJC).
 
