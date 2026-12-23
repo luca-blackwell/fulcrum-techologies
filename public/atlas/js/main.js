@@ -1,11 +1,11 @@
 // Starts everything and connects the pointer. The story itself is in story.js.
 import { CITIES, cityOf } from './cities.js';
-import { City, loadCity } from './city.js';
+import { City, unzip } from './city.js';
 import { Engine } from './engine.js';
 import { readRoads } from './facts.js';
 import { atlasGuide } from './guide.js';
 import { Say } from './say.js';
-import { SEALS } from './seals.js';
+import { json, sealed } from './sealed.js';
 import { Story } from './story.js';
 
 const debug = new URLSearchParams(location.search).has('debug');
@@ -41,18 +41,12 @@ function stop(err) {
   document.getElementById('labels').replaceChildren();
 }
 
-async function json(name) {
-  const r = await fetch(name, { integrity: SEALS[name] });
-  if (!r.ok) throw new Error(`${name}: ${r.status}`);
-  return r.json();
-}
-
 async function main() {
   const engine = new Engine(), where = cityOf(location.hash), at = `data/${where}`;
   document.getElementById('title').textContent = `Put a stadium anywhere in ${CITIES[where].name}.`;
   document.getElementById('where').textContent = CITIES[where].name;
   document.getElementById('city').ariaLabel = `${CITIES[where].name} at night, seen from above`;
-  const [data, map, transit, names] = await Promise.all([loadCity(`${at}/city.bin`, SEALS[`${at}/city.bin`]), engine.open(where), json(`${at}/transit.json`), json(`${at}/names.json`)]);
+  const [data, map, transit, names] = await Promise.all([sealed(`${at}/city.bin`).then(unzip), engine.open(where), json(`${at}/transit.json`), json(`${at}/names.json`)]);
   const roads = readRoads(map.roads);
   const city = new City(document.getElementById('city'), data, roads, transit);
   const wait = (ms) => new Promise((done) => timers.push({ t: city.now + ms, done }));
