@@ -99,12 +99,28 @@
   .fg-box .fg-ico{width:40px}
   .fg-box .fg-tab span{display:none}
   .fg-box .fg-tab{width:40px;padding:0}
-    .fg-card{padding:24px 20px 18px}
+  .fg-card{padding:24px 20px 18px}
   .fg-card p{font-size:17px}
   .fg-face.big{width:92px;height:92px}
   .fg-bubble{padding:5px;right:var(--guide-right,10px);bottom:var(--guide-bottom,10px)}
   .fg-bubble span:last-child{display:none}
 }
-@media(prefers-reduced-motion:reduce){.fg-box,.fg-box *,.fg-spot,.fg-cardwrap,.p-mouth,.talk .p-smile{opacity:0}
-.talk .p-mouth{opacity:1}
-.p-eyes{animation:none!important}}
+/* a phone on its side */
+@media(max-height:500px){
+  .fg-box{bottom:6px;width:min(780px,calc(100vw - 16px));border-radius:18px}
+  .fg-main{display:flex;gap:12px;padding:8px 14px 2px}
+  .fg-main .fg-face{width:52px;height:52px}
+  .fg-body{display:block}
+  .fg-top{flex-direction:row;align-items:center}
+  .fg-sub{margin-top:3px!important;min-height:1.35em;font-size:16px}
+  .fg-ctl,.fg-end{padding:2px 12px 8px 78px}
+  .fg-ctl button,.fg-end button,.fg-end a{height:32px}
+  .fg-x{top:4px}
+  .fg-card{padding:16px 22px 12px}
+  .fg-face.big{width:56px;height:56px;margin-bottom:8px}
+  .fg-card p{font-size:16px;margin-bottom:12px}
+  .fg-card .fg-go{padding:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .fg-box,.fg-box *,.fg-spot,.fg-cardwrap,.p-eyes{animation:none!important;transition:none!important}
+}

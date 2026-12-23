@@ -8,7 +8,7 @@ a{color:#1d5fd1}
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}
 .t2{color:#555}.t3{color:#7a7f86;font-size:13px}
 /* report */
-.report .bar{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:10px 20px;background:rgba(244,245,247,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e1e4e8;font-size:14px;z-index:2}
+.report .bar{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:10px 20px;background:rgba(244,245,247,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid #e1e4e8;font-size:14px;z-index:2}
 .bar .sp{flex:1}
 .report main{max-width:860px;margin:24px auto 60px;background:#fff;border:1px solid #e1e4e8;border-radius:14px;padding:40px 44px}
 .report h1{font-size:26px;letter-spacing:-.01em}
