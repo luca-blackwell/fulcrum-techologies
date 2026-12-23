@@ -5,13 +5,24 @@
 //!
 //! Each round lets traffic settle, then scales every trip by how far off the counted
 //! roads on its route are (matrix estimation from counts, as professional tools do).
+//! It also learns how fast each street really is: the map knows the speed limit, but not
+//! the lights and the turning cars. A street that carries more than Atlas says must be quicker
+//! than it looks, and so must the rest of that street nearby.
 //! One counted road in five is left out, so there is something honest to check against:
 //! check.json lists those, with what was counted and what Atlas says.
-use atlas_engine::roads::{Roads, Tree, DRY};
+use atlas_engine::{geo::apart, roads::{Roads, Tree, DRY}};
 use std::{env, fs, thread};
 
 const ROUNDS: usize = 60;
 const PULL: f64 = 0.55;
+const LEARN: f64 = 0.15;
+/// Metres along a street after which one count says much less about its speed.
+const NEAR: f64 = 800.0;
+/// How little a single count is trusted: this is the weight of "the map was right".
+const DOUBT: f64 = 0.5;
+/// A street is at least and at most this many times as fast as the map says.
+const SPEEDS: [f64; 2] = [0.625, 1.35];
+const NAMELESS: u32 = u32::MAX;
 
 /// Traffic on each road, both ways.
 fn both(net: &Roads, x: &[f64]) -> Vec<f64> {
@@ -30,23 +41,55 @@ fn fit(got: &[f64], want: &[f64], pick: impl Fn(usize) -> bool) -> String {
         p.iter().map(|q| q.0).sum::<f64>() / p.iter().map(|q| q.1).sum::<f64>() * 100.0, geh * 100.0)
 }
 
+/// Make streets that should carry more a little quicker, and the others slower. `miss` is how
+/// far off a counted road is. Highways keep their speed: nothing on them hides from the map.
+fn learn(net: &Roads, street: &[u32], quick: &mut [f64], miss: &dyn Fn(usize) -> Option<f64>) {
+    let known: Vec<(usize, f64)> = (0..street.len()).filter_map(|i| Some((i, miss(i)?))).collect();
+    let mid = |i: usize| net.roads[i].line[net.roads[i].line.len() / 2];
+    for (i, road) in net.roads.iter().enumerate().filter(|(_, r)| r.class > 0 || r.ramp) {
+        let (mut sum, mut weight) = (0.0, DOUBT);
+        for &(j, off) in &known {
+            if i == j || (street[i] == street[j] && street[i] != NAMELESS && road.ramp == net.roads[j].ramp) {
+                let near = (-f64::from(apart(mid(i), mid(j))) / NEAR).exp();
+                sum += near * off;
+                weight += near;
+            }
+        }
+        quick[i] = (quick[i] * 0.985 + LEARN * sum / weight).clamp(SPEEDS[0].ln(), SPEEDS[1].ln());
+    }
+}
+
 fn main() {
     let dir = env::args().nth(1).expect("data folder");
     let mut file = fs::read(format!("{dir}/roads.bin")).unwrap();
     let mut net = Roads::parse(&file).expect("roads.bin");
-    let want: Vec<f64> = fs::read(env::args().nth(2).expect("counts.bin")).unwrap()
-        .chunks_exact(4).map(|b| f64::from(f32::from_le_bytes(b.try_into().unwrap()))).collect();
-    assert_eq!(want.len(), net.roads.len());
+    let counts = fs::read(env::args().nth(2).expect("counts.bin")).unwrap();
+    assert_eq!(counts.len(), 8 * net.roads.len());
+    let (counts, streets) = counts.split_at(4 * net.roads.len());
+    let want: Vec<f64> = counts.chunks_exact(4).map(|b| f64::from(f32::from_le_bytes(b.try_into().unwrap()))).collect();
+    let street: Vec<u32> = streets.chunks_exact(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
     let rush: f64 = env::args().nth(3).and_then(|x| x.parse().ok()).expect("rush");
     let held = |i: usize| i % 5 == 2;
-    for round in 0..=ROUNDS {
-        let end = round == ROUNDS;
-        let flow = net.settle(&net.everyday, &DRY, None, None, if end { 1e-4 } else { 2e-3 }, if end { 600 } else { 40 });
+    // Where each road's speed is in the file, and what the map says it is.
+    let mut speeds = Vec::new();
+    let mut byte = 12 + 8 * net.xy.len();
+    for road in &net.roads {
+        speeds.push((byte + 10, f64::from(u16::from_le_bytes([file[byte + 10], file[byte + 11]]))));
+        byte += 16 + 4 * road.line.len();
+    }
+    let before: Vec<f64> = net.lanes.iter().map(|l| l.free).collect();
+    let mut quick = vec![0.0; net.roads.len()];
+    let speed = |quick: &[f64], r: usize| (speeds[r].1 * quick[r].exp()).round();
+    // The last rounds only set how slow the rush is, with every trip settled.
+    for round in 0..=ROUNDS + 4 {
+        let end = round == ROUNDS + 4;
+        let still = round >= ROUNDS;
+        let flow = net.settle(&net.everyday, &DRY, None, None, if still { 1e-4 } else { 2e-3 }, if still { 600 } else { 40 });
         let got = both(&net, &flow.x);
-        if round % 10 == 0 {
+        if round % 10 == 0 || end {
             println!("{round}: used {} | held back {} | of those, streets only {}", fit(&got, &want, |i| !held(i)), fit(&got, &want, held), fit(&got, &want, |i| held(i) && net.roads[i].class > 0));
         }
-        if end || round % 6 == 5 {
+        if still || round % 6 == 5 {
             let mut tree = Tree::new(net.xy.len());
             let empty = net.times(&vec![0.0; net.lanes.len()], &DRY);
             let ratio = net.load(&mut tree, &net.times(&flow.x, &DRY), &net.everyday).1 / net.load(&mut tree, &empty, &net.everyday).1;
@@ -58,8 +101,18 @@ fn main() {
                 fs::write(format!("{dir}/check.json"), format!("{{\"used\":{used},\"held\":[{}]}}\n", list.join(","))).unwrap();
                 break;
             }
-            if round < ROUNDS - 6 {
+            if still || round < ROUNDS - 6 {
                 net.slow = (net.slow * ((rush - 1.0) / (ratio - 1.0)).clamp(0.6, 1.6)).clamp(0.1, 4.0);
+            }
+        }
+        if still {
+            continue;
+        }
+        if round > 4 {
+            learn(&net, &street, &mut quick, &|i| if want[i] > 0.0 && !held(i) { Some((want[i] / got[i].max(20.0)).ln().clamp(-1.0, 1.0)) } else { None });
+            for (l, free) in net.lanes.iter_mut().zip(&before) {
+                let r = l.road as usize;
+                l.free = (free - 4.0) * speeds[r].1 / speed(&quick, r) + 4.0;
             }
         }
         // How far off each lane is, and how much that matters.
@@ -90,6 +143,9 @@ fn main() {
             jobs.into_iter().flat_map(|j| j.join().unwrap()).collect()
         });
         net.everyday = new;
+    }
+    for (r, &(at, _)) in speeds.iter().enumerate() {
+        file[at..at + 2].copy_from_slice(&(speed(&quick, r) as u16).to_le_bytes());
     }
     let n = net.everyday.len();
     let from = file.len() - 4 * n * n;

@@ -118,7 +118,7 @@ def heading(line, d):
 
 
 def official(e):
-    """The count that fits most of a road, or None."""
+    """Which counted stretch fits most of a road, or None."""
     line = shapely.LineString(e.line)
     votes = {}
     steps = max(3, int(line.length / 40))
@@ -134,7 +134,24 @@ def official(e):
         if best:
             votes[best[1]] = votes.get(best[1], 0) + 1
     if votes and sum(votes.values()) > steps / 2:
-        return counted[max(votes, key=votes.get)]
+        return max(votes, key=votes.get)
+
+
+highways = [e for e in edges if e.kind == 'motorway' and not e.ramp]
+
+
+def shared(e, i):
+    """Whether one count covers several highway roads side by side, such as express and local
+    lanes. Nobody says how the cars split, so such a count can't be used for either. The same goes
+    for a highway drawn as one line for both directions: those lanes turn around during the day."""
+    if e.kind != 'motorway' or e.ramp:
+        return False
+    along = lambda f: [where[i].project(shapely.Point(f.line[k])) for k in (0, -1)]
+    way = lambda f, d: np.sign(d[1] - d[0]) * f.oneway
+    mine, middle = along(e), shapely.LineString(e.line).interpolate(.5, normalized=True)
+    beside = sum(1 for f in highways if min(d := along(f)) < sum(mine) / 2 < max(d) and way(f, d) == way(e, mine)
+                 and shapely.LineString(f.line).distance(middle) < 90)
+    return e.oneway == 0 or beside > 1
 
 
 rows, targets, kinds = [], [], list(LANES)
@@ -143,7 +160,8 @@ for e in edges:
     assert len(line) < 256 and abs(line).max() < 32768
     lanes, each, speed = RAMP if e.ramp else LANES[e.kind]
     hour = 0
-    r = None if 'Reversible' in e.name else official(e)  # those lanes change direction during the day
+    i = official(e)
+    r = None if i is None or 'Reversible' in e.name or shared(e, i) else counted[i]
     if r:
         share = (r['k_factor'] or 0) / 100
         share = share if 0.05 < share < 0.13 else RUSH[int(r['f_system'] > 2)]
@@ -159,7 +177,6 @@ for e in edges:
                 + struct.pack(f'<{line.size}h', *line.ravel()))
 (OUT / 'roads.bin').write_bytes(struct.pack('<III', len(xy), len(rows), len(zones)) + pts.astype('<f4').tobytes() + b''.join(rows)
     + np.array(zones, '<u2').tobytes() + struct.pack('<f', 1.0) + trips.astype('<f4').tobytes())
-(pathlib.Path(src) / 'counts.bin').write_bytes(np.array(targets, '<f4').tobytes())
 km = lambda pick: round(sum(e.length for e, t in zip(edges, targets) if pick(e, t)) / 1000)
 print(len(same), 'highway ends joined;', len(xy), 'corners', len(rows), 'roads', len(picked), 'gates', (OUT / 'roads.bin').stat().st_size, 'bytes;', sum(t > 0 for t in targets), 'roads counted,', km(lambda e, t: t > 0), 'of', km(lambda e, t: True), 'km')
 
@@ -172,6 +189,9 @@ for r in pq.read_table(pathlib.Path(src) / 'hoods.parquet').to_pylist():
         g = shapely.from_wkb(r['geometry']).centroid
         hoods[name] = [round((g.x - LON) * KX), round((g.y - LAT) * KY)]
 streets = sorted({e.name for e in edges})
+NAMELESS = 2**32 - 1
+(pathlib.Path(src) / 'counts.bin').write_bytes(np.array(targets, '<f4').tobytes()
+    + np.array([streets.index(e.name) if e.name else NAMELESS for e in edges], '<u4').tobytes())
 (OUT / 'names.json').write_text(json.dumps({
     'streets': streets, 'road': [streets.index(e.name) for e in edges],
     'hoods': [[n, *hoods[n]] for n in sorted(hoods)]}, separators=(',', ':'), ensure_ascii=False))
