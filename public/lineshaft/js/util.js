@@ -39,3 +39,5 @@ export function span(minutes) {
   if (h < 36) return `${Math.round(h)} hour${Math.round(h) === 1 ? '' : 's'}`;
   return `${(h / 24).toFixed(1).replace('.0', '')} days`;
 }
+// The small layout: phones either way up, and tablets held upright. Same rule as in lineshaft.css.
+export const compact = () => matchMedia('(max-width:900px),(max-height:500px)').matches;

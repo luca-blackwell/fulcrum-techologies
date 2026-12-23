@@ -7,7 +7,7 @@ import { newKey, words, digestOf } from './desk.js';
 import { choose } from './session.js';
 import { isAsk } from './events.js';
 import { notes, noThanks } from './notes.js';
-import { esc, money, num, plural } from './util.js';
+import { compact, esc, money, num, plural } from './util.js';
 
 const el = $('#sheet');
 let desk = null; // the conversation with the server while a phone is signing
@@ -57,6 +57,7 @@ function option(o, i) {
 }
 
 // ---------------------------------------------------------------- signing
+
 const picked = () => app.pending?.options?.[app.pending.pick];
 
 // The only way a plan reaches the factory. The gate decides here, whoever calls.
@@ -91,7 +92,7 @@ export function ask(i) {
   el.innerHTML = `<div class="sh"><div><h2>Two people sign for ${money(o.spend)}</h2><p>Anything over ${money(TWO_PEOPLE_OVER)} needs a second person. Dana already asked for this one.</p></div></div>
     <div class="signs${phone ? ' three' : ''}"><button class="sig" data-sign="dana"><i>DW</i><span><b>Sign again as Dana</b><small>Operations manager</small></span></button>
     <button class="sig" data-sign="robert"><i class="k">RH</i><span><b>Sign as Robert Hale</b><small>Plant director</small></span></button>
-    ${phone ? '<button class="sig" data-phone><i class="k"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.8h2"/></svg></i><span><b>Sign on your phone</b><small>Be Robert, on a second device</small></span></button>' : ''}</div><p class="foot" id="sigr"></p>`;
+    ${phone ? `<button class="sig" data-phone><i class="k"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.8h2"/></svg></i><span><b>${compact() ? 'Send it to Robert' : 'Sign on your phone'}</b><small>${compact() ? 'He signs on another phone' : 'Be Robert, on a second device'}</small></span></button>` : ''}</div><p class="foot" id="sigr"></p>`;
   return false;
 }
 export function sign(who) {
@@ -130,7 +131,11 @@ async function signOnPhone() {
     if (!r.ok) return say(`<b class="red">The server refused.</b> ${esc(r.why)}`);
     const link = `${location.origin}/lineshaft/approve/#${line.room}.${r.ticket}`, code = await qr(link);
     if (!live()) return;
-    el.innerHTML = `<div class="phone">${code}<div><h2>Scan to approve ${money(r.summary.spend)}</h2><p>The server ran the week again and got the same price. The code works once, for ten minutes.</p><p class="wait"><i></i><span id="phs">Waiting for your phone…</span></p><button class="lk" data-back>Back</button></div></div>`;
+    el.innerHTML = `<div class="phone">${code}<div><h2>Scan to approve ${money(r.summary.spend)}</h2><p>The server ran the week again and got the same price. The code works once, for ten minutes.</p><p class="wait"><i></i><span id="phs">Waiting for your phone…</span></p><button class="lk" data-link>${navigator.share && compact() ? 'Send the link' : 'Copy the link'}</button> <button class="lk" data-back>Back</button></div></div>`;
+    $('[data-link]').onclick = async (e) => {
+      const b = e.currentTarget;
+      try { if (navigator.share && compact()) await navigator.share({ title: `Approve ${money(r.summary.spend)}`, url: link }); else { await navigator.clipboard.writeText(link); b.textContent = 'Copied'; } } catch (x) { if (x.name !== 'AbortError') b.textContent = 'Couldn’t copy it. Scan the code.'; }
+    };
     // If the connection drops, ask where things stand.
     const timer = setInterval(async () => { if (over || !live()) return clearInterval(timer); if (line.ws) return; try { const l = await line.send({ type: 'look' }); if (l.ok) news(l); } catch { /* still offline */ } }, 3000);
   } catch {

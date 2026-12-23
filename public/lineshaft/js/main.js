@@ -18,7 +18,7 @@ import { tour, TOUR_T } from './story.js';
 import { storm, stormAction } from './storm.js';
 import { health, nextFail } from './health.js';
 import { rearrange } from './session.js';
-import { esc, money, num, when, clock, dayName, clamp, plural } from './util.js';
+import { compact, esc, money, num, when, clock, dayName, clamp, plural } from './util.js';
 
 const BUDGET = 1400; // weeks simulated for each way out
 const params = new URLSearchParams(location.search);
@@ -144,7 +144,7 @@ function declined() { show(true); scene.home(1500); setSpeed(1); setPlay(true); 
 function tell() {
   if (!app.notes?.length) return;
   const go = () => openPanel('inbox', { out: true });
-  if (innerWidth > 760) go(); else setTimeout(() => { if (app.notes && $('#panel').hidden) notify('Tell everyone', `${plural(app.notes.length, 'message')} ready to send`, go); }, 1500);
+  if (!compact()) go(); else setTimeout(() => { if (app.notes && $('#panel').hidden) notify('Tell everyone', `${plural(app.notes.length, 'message')} ready to send`, go); }, 1500);
 }
 function setAB(v) {
   app.showAlt = v === 'without';

@@ -2,7 +2,7 @@
 import { MACHINES, ITEMS, MODELS } from './data.js';
 import { app, actions, $, shown, nowWall, isDown, kindOf } from './state.js';
 import { personAt, life, serial } from './trace.js';
-import { esc, money, num, when, clamp } from './util.js';
+import { compact, esc, money, num, when, clamp } from './util.js';
 
 const el = $('#card');
 const X = '<button class="x" data-x aria-label="Close">×</button>';
@@ -69,7 +69,7 @@ export function orderCard(k, unit = 0) {
 // Put the card next to a point on the floor, clear of the lists on both sides.
 function placeBeside(x, y, z) {
   el.classList.remove('tall');
-  if (innerWidth < 760) { el.style.left = el.style.top = ''; return; }
+  if (compact()) { el.style.left = el.style.top = ''; return; }
   const p = app.scene.project(x, y, z), w = $('#app').clientWidth, h = $('#app').clientHeight;
   const left = p.x + 360 > w - 300 ? p.x - 350 : p.x + 60;
   el.style.left = clamp(left, 240, w - 320) + 'px';

@@ -70,11 +70,11 @@ export class Gantt {
     const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
-    this.W = W; const x0 = this.x0 = this.open ? (W < 700 ? 84 : 124) : 0, n = this.rows(), y0 = this.y0 = 18, rh = this.rh = (H - y0 - 2) / n, sx = this.sx = (W - x0) / DAYS;
+    this.W = W; const x0 = this.x0 = this.open ? (W < 700 ? 88 : 124) : 0, n = this.rows(), y0 = this.y0 = 18, rh = this.rh = (H - y0 - 2) / n, sx = this.sx = (W - x0) / DAYS;
     const e = this.old ? clamp((performance.now() - this.t0) / 1300, 0, 1) : 1; if (e >= 1) this.old = null; const k = e * e * (3 - 2 * e);
     x.font = '500 11px Inter,system-ui,sans-serif'; x.textBaseline = 'middle';
     ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].forEach((d, i) => { x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(x0 + i * sx, 0, 1, H); x.fillStyle = '#6b6b70'; x.fillText(d, x0 + i * sx + 7, 9); });
-    if (this.open) MACHINES.concat([{ name: 'Partner shop' }]).slice(0, n).forEach((m, i) => { x.fillStyle = i % 2 ? 'rgba(0,0,0,.018)' : 'rgba(0,0,0,.035)'; x.fillRect(0, y0 + i * rh, W, rh); x.fillStyle = '#4b4b50'; x.fillText(m.name, 4, y0 + (i + 0.5) * rh); });
+    if (this.open) MACHINES.concat([{ name: 'Partner shop' }]).slice(0, n).forEach((m, i) => { x.fillStyle = i % 2 ? 'rgba(0,0,0,.018)' : 'rgba(0,0,0,.035)'; x.fillRect(0, y0 + i * rh, W, rh); x.fillStyle = '#4b4b50'; x.fillText(W < 700 ? m.name.replace('Assembly bench', 'Bench') : m.name, 4, y0 + (i + 0.5) * rh); });
     const { st, plan } = cur, seg = (S, P, i) => [this.pos(S.cal.wall(P.start[i])), this.pos(S.cal.end(P.end[i])), P.mach[i]];
     for (let i = 0; i < st.ops.length; i++) {
       if (plan.end[i] < T0 && !this.old) continue;
