@@ -7,7 +7,7 @@ let n = 0;
 export function portrait() {
   const k = `p${++n}`;
   const g = (id, stops, attrs) => `<linearGradient id="${k}${id}" ${attrs}>${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
-  return `<span class="p-head"><i class="p-eyes"></i><i class="p-mouth"></i></span><svg viewBox="0 0 200 200" role="img" aria-label="Your guide"><defs>
+  return `<span class="p-head"><i class="p-eyes"></i><i class="p-mouth"></i></span><svg viewBox="0 0 200 200" role="img" aria-label="Your guide, made with AI"><defs>
     ${g('rim', [[0, '#ffffff'], [0.3, '#8e929c'], [0.5, '#f7f8fa'], [0.72, '#7c808a'], [1, '#eceef2']], 'x1="0" y1="0" x2="1" y2="1"')}
     ${g('gl', [[0, '#ffffff', 0.5], [1, '#ffffff', 0]], 'x1="0" y1="0" x2="0" y2="1"')}</defs>
     <path d="M0 0h200v22C150 36 60 24 0 58z" fill="url(#${k}gl)" opacity=".55"/>

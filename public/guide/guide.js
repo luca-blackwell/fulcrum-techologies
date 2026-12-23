@@ -92,7 +92,7 @@ export function createGuide(cfg) {
   function open({ again = false } = {}) {
     if (card || run) return;
     card = make('fg-cardwrap', `<div class="fg-card" role="dialog" aria-modal="true" aria-labelledby="fg-s">
-      <span class="fg-face big">${portrait()}</span><span class="fg-kick">${esc(cfg.kicker)}</span>
+      <span class="fg-face big">${portrait()}</span><span class="fg-ai">AI guide</span><span class="fg-kick">${esc(cfg.kicker)}</span>
       <p id="fg-s">${again ? 'Ready when you are.' : cfg.sentence}</p>
       <button class="fg-go">${icon('play')}Show me around</button><small>One minute, with sound and subtitles</small>
       <button class="fg-alone">Explore alone</button></div>`);
@@ -137,7 +137,7 @@ export function createGuide(cfg) {
       <div class="fg-main">
         <span class="fg-face">${portrait()}</span>
         <div class="fg-body">
-          <div class="fg-top"><ol class="fg-dots" aria-hidden="true">${STEPS.map(() => '<li><i></i></li>').join('')}</ol><span class="fg-step"></span></div>
+          <div class="fg-top"><ol class="fg-dots" aria-hidden="true">${STEPS.map(() => '<li><i></i></li>').join('')}</ol><span class="fg-step"></span><span class="fg-ai">AI guide</span></div>
           <p class="fg-sub"></p>
         </div>
         <button class="fg-x" aria-label="Close the guide">×</button>
@@ -237,7 +237,7 @@ export function createGuide(cfg) {
       const open = talking ? +(v.mouth[Math.floor(T.t * 20)] || 0) / 9 : 0;
       T.open = (T.open || 0) + (open - (T.open || 0)) * 0.45;
       const m = Math.round(Math.min(1, T.open * 1.15) * MOUTHS);
-      if (m !== T.mouth) { T.mouth = m; mouth.style.opacity = m ? 1 : 0; if (m) mouth.style.backgroundPositionX = `${((2 + m) / 7) * 100}%`; }
+      if (m !== T.mouth) { T.mouth = m; mouth.style.backgroundPositionX = `${(3 + m) * 12.5}%`; }   // 0 is lips closed
       face.classList.toggle('talk', talking);
       const p = Math.min(1, T.phase === 'say' ? T.t / v.dur : T.phase === 'enter' ? 0 : 1);
       L().act.tick?.(p);

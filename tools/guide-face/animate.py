@@ -25,7 +25,7 @@ HERE = Path(__file__).parent
 WORK = 1536          # everything is moved at this size, then made smaller
 SIZE = 384           # the largest tile is 112 px, on screens up to 3x
 MOUTHS = 5           # frames from almost closed to wide open
-FRAMES = ['still', 'eyes half', 'eyes closed'] + [f'mouth {i + 1}' for i in range(MOUTHS)]
+FRAMES = ['still', 'eyes half', 'eyes closed', 'lips closed'] + [f'mouth {i + 1}' for i in range(MOUTHS)]
 
 # Points of the face mesh, from her right (left in the picture) to her left.
 LIP_TOP = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308]
@@ -66,7 +66,7 @@ def frame_her(img, pts, zoom):
     y = np.clip((pts[CHIN][1] + pts[BROW_TOP][1]) / 2 - side * 0.47, 0, img.shape[0] - side)
     k = WORK / side
     m = np.float32([[k, 0, -x * k], [0, k, -y * k]])
-    return cv2.warpAffine(img, m, (WORK, WORK), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC), pts * k - np.float32([x, y]) * k
+    return cv2.warpAffine(img, m, (WORK, WORK), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), pts * k - np.float32([x, y]) * k
 
 
 def line_up(img, pts):
@@ -143,8 +143,8 @@ def inside_mouth(pts, top, low, wide, opened, smiling):
         other, theirs = line_up(opened, pts)
         a, b = across(theirs[LIP_TOP], xs), across(theirs[LIP_LOW], xs)
         return cv2.remap(other, np.repeat(xs[None], WORK, 0), (a + t * (b - a)).astype(np.float32), cv2.INTER_CUBIC)
-    dark, tongue, tooth = np.float32([26, 16, 44]), np.float32([92, 74, 158]), np.float32([222, 230, 236])
-    out = dark + (tongue - dark) * (smooth((t - 0.55) / 0.6) * 0.75)[..., None]
+    dark, tongue, tooth = np.float32([30, 22, 50]), np.float32([88, 78, 150]), np.float32([222, 230, 236])
+    out = dark + (tongue - dark) * (smooth((t - 0.35) / 0.65) * 0.8)[..., None]
     down = rows - top                                        # her top teeth keep their size
     edge = np.abs(xs - pts[LIP_TOP][:, 0].mean()) / (wide * 0.40)
     teeth = 0 * down if smiling else (1 - smooth((down - wide * 0.085) / (wide * 0.018))) * (1 - smooth((edge - 0.6) / 0.4))
@@ -157,25 +157,40 @@ def open_mouth(img, pts, amount, opened):
     left, right = pts[78], pts[308]
     wide, mid = right[0] - left[0], (left[0] + right[0]) / 2
     face = pts[CHEEK_L][0] - pts[CHEEK_R][0]
-    drop = amount * wide * 0.36 * np.cos(np.clip((xs - mid) / (face * 0.46), -1, 1) * np.pi / 2) ** 2
+    drop = amount * wide * 0.24 * np.cos(np.clip((xs - mid) / (face * 0.46), -1, 1) * np.pi / 2) ** 2
     aside = np.clip(np.abs(xs - mid) / (wide / 2), 0, 1)
     line_top, line_low = across(pts[LIP_TOP], xs), across(pts[LIP_LOW], xs)
     # If her smile already shows teeth, they stay up and the mouth opens below them.
     smiling = (line_low - line_top)[int(mid)] > wide * 0.05
     line = line_low if smiling else (line_top + line_low) / 2
+    # Cut a little above the lower lip then, or a pink edge stays on her teeth.
+    cut = np.maximum(line - wide * 0.055, line_top) if smiling else line
     # The jaw takes the lower lip down. At the corners the lips stay together.
-    top_to, low_to = line + drop * aside ** 2.4 - drop * 0.06 * (1 - aside ** 2), line + drop
+    top_to, low_to = cut + drop * aside ** 2.4 - drop * 0.06 * (1 - aside ** 2), line + drop
     nose = np.full(WORK, pts[NOSE][1] + wide * 0.04, np.float32)
     chin = np.full(WORK, pts[CHIN][1], np.float32)
     neck = chin + wide * 0.75
-    nose = np.minimum(nose, np.minimum(line, top_to) - 1)
-    upper = move_rows(img, [nose, line, line + 1], [nose, top_to, top_to + 1])
+    nose = np.minimum(nose, np.minimum(cut, top_to) - 1)
+    upper = move_rows(img, [nose, cut, cut + 1], [nose, top_to, top_to + 1])
     lower = move_rows(img, [line, chin, neck], [low_to, chin + drop * 0.62, neck])
     rows = np.arange(WORK, dtype=np.float32)[:, None]
     soft = wide * 0.012
     out = lay_over(upper, lower, np.uint8(255 * (rows >= (top_to + low_to) / 2)))
     gap = np.minimum(smooth((rows - top_to) / soft), smooth((low_to - rows) / soft)) * (low_to - top_to > 1)
     return lay_over(out, inside_mouth(pts, top_to, low_to, wide, opened, smiling), np.uint8(gap * 255))
+
+
+def close_lips(img, pts):
+    """In the still her lips may be a little apart. The jaw brings them together."""
+    xs = np.arange(WORK, dtype=np.float32)
+    rows = xs[:, None]
+    top, low = across(pts[LIP_TOP], xs), across(pts[LIP_LOW], xs)
+    wide = pts[308][0] - pts[78][0]
+    up = np.maximum(low - top, 0) * ((xs > pts[78][0]) & (xs < pts[308][0]))
+    chin = np.full(WORK, pts[CHIN][1], np.float32)
+    neck = chin + wide * 0.75
+    lower = move_rows(img, [low, chin, neck], [low - up, chin - up.max() * 0.5, neck])
+    return lay_over(img, lower, np.uint8(255 * smooth((rows - top) / 3 + 0.5)))
 
 
 def only_change(still, frame):
@@ -207,6 +222,7 @@ def main():
     frames = [np.dstack([small(img), np.full((SIZE, SIZE), 255, np.uint8)])]
     frames.append(only_change(img, close_eyes(img, pts, 0.55)))
     frames.append(only_change(img, real_closed_eyes(img, pts, closed) if a.closed else close_eyes(img, pts, 1)))
+    frames.append(only_change(img, close_lips(img, pts)))
     for i in range(MOUTHS):
         frames.append(only_change(img, open_mouth(img, pts, (i + 1) / MOUTHS, opened)))
     assert len(frames) == len(FRAMES)

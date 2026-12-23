@@ -8,13 +8,14 @@
 
 .fg-face{position:relative;display:block;flex:none;overflow:hidden;border-radius:26%;background:#e3e5ea;box-shadow:0 12px 26px -12px rgba(0,0,0,.6)}
 .fg-face svg{position:absolute;inset:0;width:100%;height:100%}
-/* emma.webp is one row of 8 frames: the still, 2 for her eyes, 5 for her mouth.
+/* emma.webp is one row of 9 frames: the still, 2 for her eyes, 6 for her mouth.
    Only the still is a whole picture, the others lie on top of it. */
-.p-head,.p-head i{position:absolute;inset:0;background:url(/guide/emma.webp) 0 0/800% 100% no-repeat}
+.p-head,.p-head i{position:absolute;inset:0;background:url(/guide/emma.webp) 0 0/900% 100% no-repeat}
 .p-head{transform-origin:50% 90%;transform:scale(1.05)}
-.p-mouth{opacity:0}
-.p-head .p-eyes{background-position-x:14.2857%;opacity:0;animation:fg-blink 4.6s step-end infinite}
-@keyframes fg-blink{0%,100%{opacity:0;background-position-x:14.2857%}95.5%{opacity:1;background-position-x:14.2857%}96.5%{opacity:1;background-position-x:28.5714%}98.5%{opacity:1;background-position-x:14.2857%}99.5%{opacity:0}}
+.p-mouth,.fg-face:not(.talk) .p-mouth{opacity:0}
+.talk .p-mouth{opacity:1}
+.p-head .p-eyes{background-position-x:12.5%;opacity:0;animation:fg-blink 4.6s step-end infinite}
+@keyframes fg-blink{0%,100%{opacity:0;background-position-x:12.5%}95.5%{opacity:1;background-position-x:12.5%}96.5%{opacity:1;background-position-x:25%}98.5%{opacity:1;background-position-x:12.5%}99.5%{opacity:0}}
 .talk .p-head{animation:fg-nod 5.2s ease-in-out infinite}
 @keyframes fg-nod{0%,100%{transform:scale(1.05) rotate(-.7deg)}30%{transform:scale(1.06) rotate(.5deg) translateY(.5%)}65%{transform:scale(1.05) rotate(.9deg) translateY(-.3%)}}
 
@@ -22,6 +23,8 @@
 .fg-cardwrap{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:16px;background:rgba(10,10,18,.42);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fg-in .25s ease-out}
 .fg-card{width:min(460px,100%);padding:30px 30px 22px;border-radius:26px;text-align:center;color:#0b0b0c;background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(247,247,253,.96));box-shadow:0 50px 90px -30px rgba(10,10,30,.6),inset 0 1px 0 #fff,0 0 0 .5px rgba(0,0,0,.08)}
 .fg-face.big{width:112px;height:112px;margin:0 auto 16px}
+.fg-ai{margin-left:auto;padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:500;line-height:1.5;white-space:nowrap;color:rgba(255,255,255,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.fg-card .fg-ai{display:table;margin:-8px auto 12px;color:#6d6d75;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
 .fg-kick{display:block;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6d6d75;margin-bottom:10px}
 .fg-card p{font-size:19px;line-height:1.42;font-weight:500;letter-spacing:-.01em;margin-bottom:22px}
 .fg-card p b{font-weight:650}
@@ -92,7 +95,9 @@
   .fg-main{display:grid;grid-template-columns:44px 1fr;gap:0 12px;padding:12px 14px 6px}
   .fg-main .fg-face{width:44px;height:44px}
   .fg-body{display:contents}
-  .fg-top{flex-direction:column;align-items:flex-start;gap:5px}
+  .fg-top{flex-wrap:wrap;gap:3px 10px}
+  .fg-top .fg-ai{margin-left:0}
+  .fg-step{order:1;width:100%}
   .fg-dots li{width:18px}
   .fg-sub{grid-column:1/-1;font-size:clamp(16px,4.6vw,18px);margin-top:10px!important}
   .fg-ctl,.fg-end{padding:4px 12px 12px;flex-wrap:wrap}
@@ -112,13 +117,16 @@
   .fg-main{display:flex;gap:12px;padding:8px 14px 2px}
   .fg-main .fg-face{width:52px;height:52px}
   .fg-body{display:block}
-  .fg-top{flex-direction:row;align-items:center}
+  .fg-top{flex-wrap:nowrap;gap:12px}
+  .fg-top .fg-ai{order:2;margin-left:auto}
+  .fg-step{width:auto}
   .fg-sub{margin-top:3px!important;min-height:1.35em;font-size:16px}
   .fg-ctl,.fg-end{padding:2px 12px 8px 78px}
   .fg-ctl button,.fg-end button,.fg-end a{height:32px}
   .fg-x{top:4px}
   .fg-card{padding:16px 22px 12px}
   .fg-face.big{width:56px;height:56px;margin-bottom:8px}
+  .fg-card .fg-ai{margin:-4px auto 6px}
   .fg-card p{font-size:16px;margin-bottom:12px}
   .fg-card .fg-go{padding:11px}
 }
