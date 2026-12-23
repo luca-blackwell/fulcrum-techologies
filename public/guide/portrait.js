@@ -8,10 +8,10 @@ let n = 0;
 const TONES = ['#cf9d5c', '#e6bf7e', '#dfb46f', '#f0d093', '#e5bc79', '#dbae69', '#f3d69c', '#eac585', '#e1b673', '#f6dda8', '#eac687', '#deb16c', '#f1d297', '#e7c081', '#dcae69', '#efcd90', '#e2b875', '#d5a55f'];
 const mix = (a, b, t) => a + (b - a) * t;
 function strand(w, right) {
-  const wave = (y) => 5.5 * Math.sin((y - 96) / 12.5 + w * 1.5) * Math.min(1, (y - 92) / 30);
-  const [x0, x1, y1] = right ? [112, mix(77, 70, w), mix(52, 20, w)] : [112, mix(85, 78, w), mix(57, 19, w)];
-  const p = [[x0, mix(40, 17, w)], [x1, y1], [mix(67, 49.500, w), mix(76, 49, w)], [mix(66, 45, w), 94]];
-  for (const [y, a, b] of [[110, 68, 44], [126, 73, 42], [142, 75, 38], [158, 74, 35], [176, 70, 39], [196, 74, 40]]) p.push([mix(a, b, w) + wave(y), y]);
+  const wave = (y) => 5.5 * Math.sin((y - 96) / 12.5 + w * 1.5) * Math.min(1, (y - 90) / 55);
+  const [x0, x1, y1] = right ? [112, mix(77, 62, w), mix(52, 25, w)] : [112, mix(85, 73, w), mix(57, 23, w)];
+  const p = [[x0, mix(40, 15, w)], right ? [mix(82, 76, w), mix(45, 17, w)] : [mix(99, 94, w), mix(48, 15.500, w)], [x1, y1], [mix(67, 49.500, w), mix(76, 49, w)], [mix(66, 45, w), 94]];
+  for (const [y, a, b] of [[110, 67.500, 43], [126, 71, 40.500], [142, 74, 37], [158, 74, 35], [176, 70, 39], [196, 74, 40]]) p.push([mix(a, b, w) + wave(y), y]);
   return right ? p.map(([x, y], i) => [i ? 200 - x : x, y]) : p;
 }
 const f = (v) => +v.toFixed(1);
