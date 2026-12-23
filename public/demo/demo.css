@@ -654,3 +654,5 @@ button.rkr{cursor:pointer}button.rkr:hover{background:var(--hover)}
 /* iPhone Safari zooms the page into any field under 16px; keep fields at 16px on touch screens */
 @media (pointer:coarse){input,select,textarea{font-size:16px}}
 .tscroll{overflow-x:auto}.tscroll .qt{min-width:560px}
+/* a phone held sideways has no room for the intro line */
+@media (max-height:500px) and (orientation:landscape){.hint{display:none}}
