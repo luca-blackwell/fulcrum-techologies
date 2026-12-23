@@ -31,7 +31,7 @@ const FIRST = ['James','Ashley','Tyler','Emily','Chris','Jessica','Brandon','Lau
 const LAST = ['Johnson','Carter','Nguyen','Walker','Hughes','Ramirez','Bennett','Coleman','Patel','Foster','Hayes','Morgan','Price','Sullivan','Jenkins','Russell','Garza','Kim'];
 export const SERVICES = IND.services;
 export const STATUSES = ['new', 'scheduled', 'in_progress', 'done', 'invoiced', 'paid'];
-export const STATUS_LABEL = { new: 'New', scheduled: 'Scheduled', in_progress: 'In progress', done: 'Done', invoiced: 'Invoiced', paid: 'Paid', cancelled: 'Cancelled' };
+export const STATUS_LABEL = { new: 'New', scheduled: 'Scheduled', in_progress: 'In progress', done: 'Done', invoiced: 'Invoiced', paid: 'Paid', cancelled: 'Canceled' };
 
 function buildSeed() {
   const r = rng(20261220 + IND.key.length);

@@ -110,7 +110,7 @@ export const sats = {
     const seen = t >= sp.t;
     return `${plain(`Satellites don't hover. Each one circles the Earth about every 100 minutes, so it can only see the county for a few minutes at a time. The system computes exactly when each one will be overhead. ${seen ? `At <b>${clock(sp.t, false)}</b> the heat-sensing satellite <b>${sp.sat.name}</b> passed almost straight over the county and saw a hot spot on the ridge. That is how the fire was found.` : `The next heat-sensing pass is <b>${sp.sat.name}</b> at about <b>${clock(sp.t, false)}</b>.`}`)}
     <div class="sec">The sky above the county now</div>${sky}
-    <p class="t3" style="text-align:center">Centre = straight up · edge = horizon · lines = paths across the sky</p>
+    <p class="t3" style="text-align:center">Center = straight up · edge = horizon · lines = paths across the sky</p>
     <table class="tb" style="margin-top:8px"><tr><th>Now</th><th>Height in sky</th><th>Altitude</th></tr>${now.map(({ s, l }) => `<tr><td>${s.name}</td><td class="mono">${l.el > 0 ? Math.round(l.el) + '° up' : 'below horizon'}</td><td class="mono">${Math.round(l.alt)} km</td></tr>`).join('')}</table>
     <div class="sec">Next passes</div><table class="tb"><tr><th>Satellite</th><th>Highest point</th></tr>${list}</table>
     ${tech('How the orbits are computed', `<p>Each satellite is propagated from orbital elements with Kepler's laws plus the <b>J2</b> perturbation (Earth's equatorial bulge), which slowly turns the orbital plane: that drift is what makes an orbit sun-synchronous. Positions go from the inertial frame to Earth-fixed coordinates through <b>Greenwich sidereal time</b>, then to azimuth and elevation in the county's local frame.</p>
@@ -138,7 +138,7 @@ export function ensembleSection() {
   <svg viewBox="0 0 ${W} ${Hh + 18}" width="100%">${bars}${[0, 60, 120, 180].map(v => `<text x="${v / 15 * 25}" y="${Hh + 14}" fill="#8a929b" font-size="10">${v / 60}h</text>`).join('')}</svg>
   <p class="t3">When the fire reaches the first homes, across the ${e.n} runs (time after it started). Red bars: within the next hour.</p>
   <table class="tb" style="margin-top:8px"><tr><td>Earliest 1 in 10 runs</td><td class="mono">${fmtMin(e.p10)}</td></tr><tr><td>Middle run</td><td class="mono">${fmtMin(e.p50)}</td></tr><tr><td>Latest 1 in 10</td><td class="mono">${fmtMin(e.p90)}</td></tr></table>
-  ${tech('How the ensemble works', `<p>Monte Carlo ensemble of ${e.n} members. Each draws wind direction (σ 14°), speed (σ 4.5 mph) and a fuel-moisture factor (log-normal, σ 0.22) from a seeded generator, then runs the full arrival-time model (Dijkstra over 65,536 cells, 16-neighbour stencil, slope and wind terms).</p>
+  ${tech('How the ensemble works', `<p>Monte Carlo ensemble of ${e.n} members. Each draws wind direction (σ 14°), speed (σ 4.5 mph) and a fuel-moisture factor (log-normal, σ 0.22) from a seeded generator, then runs the full arrival-time model (Dijkstra over 65,536 cells, 16-neighbor stencil, slope and wind terms).</p>
   <p style="margin-top:6px">Per cell it counts members that burn within ${HORIZON} min of ignition; that share is the probability texture in the terrain shader, with 10 / 50 / 90 % contour lines.</p>
   <p class="mono t3" style="margin-top:6px">${e.n} runs in ${(e.ms / 1000).toFixed(1)} s on the ${esc(e.how)}</p>`)}`;
 }
@@ -179,7 +179,7 @@ export const evacPanel = {
       <tr><td>Longest queue</td><td class="mono">${sp.maxQ} cars</td><td class="mono">${we.maxQ} cars</td></tr>
       <tr><td>Shelter</td><td class="t2">${SHELTER.west} + ${SHELTER.north}</td><td class="t2">${SHELTER.west}</td></tr></table>
     <p class="t2" style="margin-top:8px">${on ? 'Yellow dots on the map are the cars, live.' : p7 && p7.at <= S.t ? 'Waiting for the order to be approved.' : 'The order has not been suggested yet.'} Engine 41 comes in on Skyline Road's other lane, so the north route stays open for residents.</p>
-    ${tech('How the traffic model works', `<p><b>Point-queue link model with spillback</b>, the family of models used in evacuation studies. Each road segment has a free-flow speed, a capacity (neighbourhood 500, Skyline 800, Pine Hollow Road 1,200 cars/h) and storage (length ÷ 7.5 m per car). Cars that reach the end of a link queue there and are released at capacity, and only when the next link has room, so queues back up into the streets behind.</p>
+    ${tech('How the traffic model works', `<p><b>Point-queue link model with spillback</b>, the family of models used in evacuation studies. Each road segment has a free-flow speed, a capacity (neighborhood 500, Skyline 800, Pine Hollow Road 1,200 cars/h) and storage (length ÷ 7.5 m per car). Cars that reach the end of a link queue there and are released at capacity, and only when the next link has room, so queues back up into the streets behind.</p>
     <p style="margin-top:6px">Departure times follow a log-normal curve (median 11 min, σ 0.6), 1.27 cars per home. Routes are shortest paths over the street graph. Both plans simulated in ${Math.round(sp.ms + we.ms)} ms.</p>`)}`;
   },
 };

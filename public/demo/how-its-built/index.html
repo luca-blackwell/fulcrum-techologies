@@ -286,7 +286,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
     <div class="eng"><span class="tag">For engineers</span>
       <ul>
         <li><b>Dispatch</b>: hard constraints first (skill regex per service, free with a 30-minute buffer, reachable from the previous stop), then a weighted score: drive minutes, day load, past jobs for the customer, overtime past 40 h.</li>
-        <li><b>Routes</b>: nearest neighbour, then 2-opt until no reversal shortens the tour. Started and fixed jobs are anchors; start times are recomputed from drive times on a 15-minute grid.</li>
+        <li><b>Routes</b>: nearest neighbor, then 2-opt until no reversal shortens the tour. Started and fixed jobs are anchors; start times are recomputed from drive times on a 15-minute grid.</li>
         <li><b>Booking</b>: the same dispatch check run over every open hour for the next six working days, best three per day.</li>
         <li><b>Ask Corva</b>: a small intent parser (amounts, days, times, names) that maps to one of a fixed set of queries and prints its steps. Role rules still apply.</li>
         <li><b>Automations, reviews, equipment</b>: new record types (<code>autos</code>, <code>runs</code>, <code>reviews</code>) added to <code>guard.js</code>, so the server accepts exactly these and nothing else.</li>
@@ -314,7 +314,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
       <li>Invoice PDFs and CSV exports, made on your device</li>
       <li>Roles, audit log, undo, security rules, rate limits and the tamper check</li>
     </ul></div>
-    <div><h3>Simulated, and labelled</h3><ul>
+    <div><h3>Simulated, and labeled</h3><ul>
       <li>Stripe runs in test mode with the public test card</li>
       <li>QuickBooks, Xero and Gusto syncs are shown, not sent</li>
       <li>The map is a drawing of Austin, positions come from the schedule</li>

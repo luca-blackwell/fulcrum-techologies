@@ -79,8 +79,8 @@ const overview = {
 
 // ---------------- Cameras ----------------
 const cams = {
-  title: 'Cameras', sub: 'Live video, with what the AI recognises boxed', wide: true,
-  plain: 'Live video from the cameras. Boxes show what the AI recognises: drones, people, cars, heat. Faces stay blurred unless they belong to staff who agreed to badge matching.',
+  title: 'Cameras', sub: 'Live video, with what the AI recognizes boxed', wide: true,
+  plain: 'Live video from the cameras. Boxes show what the AI recognizes: drones, people, cars, heat. Faces stay blurred unless they belong to staff who agreed to badge matching.',
   mount(el) {
     const allowed = can('cams');
     const list = FEED_IDS.filter(id => S.role !== 'field' || ['C-1', 'C-3', 'C-4', 'C-7'].includes(id));

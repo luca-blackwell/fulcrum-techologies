@@ -94,7 +94,7 @@ function showRecall() {
 function pDesign() {
   S = { mat: 0, d: 32 };
   el.innerHTML = head('Change the design', `The shaft in the ${MODELS[1].name} pump. Change it and see everything it touches.`) + `<div class="cards3">${MATERIALS.map((m, i) => `<button data-mat="${i}"><b>${m.name}</b><small>${m.rust}</small></button>`).join('')}</div>
-    <label class="rng">Thickness <b id="dv"></b><input type="range" id="dr" min="22" max="44" step="1" value="32" aria-label="Shaft thickness in millimetres"></label><div id="dout"></div>`;
+    <label class="rng">Thickness <b id="dv"></b><input type="range" id="dr" min="22" max="44" step="1" value="32" aria-label="Shaft thickness in millimeters"></label><div id="dout"></div>`;
   const now = shaft(MATERIALS[0], 32);
   let timer = 0;
   const base = app.plan.fees; // late fees as they stand

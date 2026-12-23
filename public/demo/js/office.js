@@ -382,7 +382,7 @@ function schedule() {
     ops.map(mbody.querySelector('#mapbox'));
     return;
   }
-  header('Schedule', `${tg}${role().assign ? `<button class="btn sm" id="opt" title="Put each route in the shortest order">${ic('route')}Optimise routes</button>` : ''}<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
+  header('Schedule', `${tg}${role().assign ? `<button class="btn sm" id="opt" title="Put each route in the shortest order">${ic('route')}Optimize routes</button>` : ''}<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
   root.querySelectorAll('[data-sv]').forEach((b) => (b.onclick = () => { S.sched = b.dataset.sv; schedule(); }));
   root.querySelector('#dp').onclick = () => { S.day--; schedule(); };
   root.querySelector('#dn').onclick = () => { S.day++; schedule(); };

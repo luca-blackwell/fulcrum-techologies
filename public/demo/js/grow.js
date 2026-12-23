@@ -65,20 +65,20 @@ function mini(from, stops, color) {
 export function optimise(dayOffset) {
   const day = new Date(TODAY.getTime() + dayOffset * DAY);
   const r = sm.optimizeAll(day);
-  trace('event', `Route optimisation: ${r.plans.length} routes improved, ${r.miles.toFixed(1)} miles saved, in ${r.ms.toFixed(1)} ms`);
+  trace('event', `Route optimization: ${r.plans.length} routes improved, ${r.miles.toFixed(1)} miles saved, in ${r.ms.toFixed(1)} ms`);
   if (!r.plans.length) return toast(dayOffset === 0 ? 'Routes for the rest of today are already as short as they can be' : 'Every route that day is already as short as it can be');
   const o = openOverlay(`<div class="modal wide"><h2>Shorter routes for ${dayOffset === 0 ? 'the rest of today' : day.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</h2>
     <div class="kpis three"><div class="kpi"><span>Miles saved</span><b>${r.miles.toFixed(1)}</b><small>${r.plans.length} route${r.plans.length > 1 ? 's' : ''} changed</small></div><div class="kpi"><span>Driving saved</span><b>${Math.round(r.min)} min</b><small>about ${fmtMoney(r.miles * 0.67)} in fuel and wear</small></div><div class="kpi"><span>Worked out in</span><b>${r.ms.toFixed(0)} ms</b><small>on this device</small></div></div>
     ${r.plans.map((p) => `<div class="opt"><div class="r">${avatar(p.tech.name, 22)}<b>${esc(p.tech.name)}</b><span class="sp"></span><span class="muted">${p.before.miles.toFixed(1)} → <b style="color:var(--ink)">${p.after.miles.toFixed(1)} mi</b> · ${p.before.min} → ${p.after.min} min driving</span></div>
       <div class="two">${mini(p.from, p.before.stops, '#c4c4c8')}${mini(p.from, p.after.stops, '#3b5bfd')}</div>
       <div class="muted" style="font-size:12px">${p.after.times.map((t) => `${fmtTime(t.start)} ${esc(customer(db.byId.get(t.id).customerId).name)}${t.start !== t.was ? ` <s>${fmtTime(t.was)}</s>` : ''}`).join(' → ')}</div></div>`).join('')}
-    <p class="muted" style="font-size:11.5px;margin:0">Grey is the order now, blue the new order. Started, finished and fixed jobs stay put. The rest go nearest first, then 2-opt swaps until no swap is shorter, then start times are worked out again from drive times. In a client build, customer time windows and live traffic go in too.</p>
+    <p class="muted" style="font-size:11.5px;margin:0">Gray is the order now, blue the new order. Started, finished and fixed jobs stay put. The rest go nearest first, then 2-opt swaps until no swap is shorter, then start times are worked out again from drive times. In a client build, customer time windows and live traffic go in too.</p>
     <div class="acts"><button class="btn" id="cx">Cancel</button>${X.role().assign ? `<button class="btn pri" id="ap">Apply ${r.plans.length} route${r.plans.length > 1 ? 's' : ''} and text clients</button>` : ''}</div></div>`);
   o.querySelector('#cx').onclick = closeOverlay;
   const ap = o.querySelector('#ap');
   if (ap) ap.onclick = () => {
     let n = 0;
-    for (const p of r.plans) for (const t of p.after.times) if (t.start !== t.was) { updateJob(t.id, { start: t.start }, X.me().id, `moved to ${fmtTime(t.start)} (route optimised)`); n++; }
+    for (const p of r.plans) for (const t of p.after.times) if (t.start !== t.was) { updateJob(t.id, { start: t.start }, X.me().id, `moved to ${fmtTime(t.start)} (route optimized)`); n++; }
     closeOverlay();
     toast(`${n} jobs moved. Clients got a text with the new time (demo: not sent).`);
     if (n) setTimeout(() => logSync('Twilio', `${n} new arrival times texted to clients`), 500);

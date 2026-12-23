@@ -44,7 +44,7 @@
     <div><b>107,000</b><span>Atlanta drivers crossing town in the busiest hour, each finding their own way</span></div>
     <div><b>4,988</b><span>real traffic counts set how full each city's streets are</span></div>
     <div><b>123</b><span>places in Atlanta compared when it looks for the best one</span></div>
-    <div><b>0</b><span>servers doing the maths. It runs on your device</span></div>
+    <div><b>0</b><span>servers doing the math. It runs on your device</span></div>
   </div>
   <div class="mode" role="group" aria-label="Detail level"><button class="on" data-mode="both">Plain words + engineering</button><button data-mode="plain">Plain words only</button></div>
 </header>
@@ -122,7 +122,7 @@ lost       Σ everyday trips · (time with − time without)</div>
       <p>You can switch the lights to ones that react. They look at the lines and give green to the longer one.</p>
       <p class="why">It often helps after the game. Before the game, when every street is already full, it can do nothing or make it worse. Atlas shows you either way.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Car following</b> is the <a href="https://en.wikipedia.org/wiki/Intelligent_driver_model" rel="noopener">Intelligent Driver Model</a>, in half-second steps. Cars enter at the edge of a 950 metre circle and turn in the shares the settled traffic gives.</p>
+      <p><b>Car following</b> is the <a href="https://en.wikipedia.org/wiki/Intelligent_driver_model" rel="noopener">Intelligent Driver Model</a>, in half-second steps. Cars enter at the edge of a 950-meter circle and turn in the shares the settled traffic gives.</p>
       <p><b>Lights</b> stand where the map has them. No city publishes its timings in a form we could use, so usual lights run a 90 second cycle split for an ordinary night. Lights that react use max pressure control, from Pravin Varaiya's work.</p>
       <p>Ten minutes are measured after the streets fill for six. A test checks that no two cars overlap.</p>
       <span class="src">engine/src/street.rs</span></div>
@@ -145,7 +145,7 @@ lost       Σ everyday trips · (time with − time without)</div>
       <p class="why">We checked this against Atlanta's real stadium. Its owner says 20 to 30% of fans come by train. Put ours in the same place and Atlas says 30%.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>Train share</b> falls with the walk: <code>0.4 · exp(−(d / 900 m)^1.5)</code>. The four numbers behind it are choices, and they sit at the top of the file.</p>
-      <p><b>Parking</b> fills the mapped car parks nearest first, 970 of them in Atlanta, assuming half the spaces are free. Cars then reach the streets at up to 14 corners near those car parks, so the traffic doesn't all appear at the gate. 2.5 people share a car, which is what the <a href="https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter5_03.htm" rel="noopener">federal event guide</a> uses.</p>
+      <p><b>Parking</b> fills the mapped parking lots nearest first, 970 of them in Atlanta, assuming half the spaces are free. Cars then reach the streets at up to 14 corners near those parking lots, so the traffic doesn't all appear at the gate. 2.5 people share a car, which is what the <a href="https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter5_03.htm" rel="noopener">federal event guide</a> uses.</p>
       <p><b>The wait for a train</b> assumes 576 riders a train, <a href="https://itsmarta.com/uploadedfiles/Final_FY27_Service_Standards_Report_Update.pdf" rel="noopener">MARTA's own limit</a> for six cars, and one train every 5 minutes each way, as during the 2026 World Cup. Chicago's limit is <a href="https://www.transitchicago.com/assets/1/6/Service_standards_FINAL_20140306.pdf" rel="noopener">80 a car</a>, in eight cars. Denver's is <a href="https://assets.new.siemens.com/siemens/assets/api/uuid:12aff7bd-650a-482f-b805-6f770b815add/Denver-SD160-Data-Sheet_original.pdf" rel="noopener">145 a car</a>, in three cars, every 10 minutes each way. How often trains run is our choice.</p>
       <p><b>Ambulances</b> run from the nearest hospital with an emergency room, and get past half of each jam.</p>
       <p>The 20 to 30% figure is from <a href="https://www.ajc.com/news/local/gridlock-guy-mercedes-benz-stadium-traffic-plan-melds-old-with-new/Ve4fvewKwb2N3t7OyRhWTN" rel="noopener">The Atlanta Journal-Constitution</a>.</p>
@@ -201,7 +201,7 @@ the signs     t(x) + x · t′(x),  what one more car costs everyone</div>
     <div class="plain"><span class="tag">In plain words</span>
       <p>We worked out six game nights before publishing and wrote down a fingerprint of each answer. Your device can work them out again now. If one number differs, the fingerprint won't match.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Deterministic by design.</b> The engine is Rust compiled to WebAssembly with its own random numbers and its own maths functions. It never reads a clock. The fingerprint is the first 48 bits of a SHA-256 over the hours lost and the traffic on every road, for all nine hours.</p>
+      <p><b>Deterministic by design.</b> The engine is Rust compiled to WebAssembly with its own random numbers and its own math functions. It never reads a clock. The fingerprint is the first 48 bits of a SHA-256 over the hours lost and the traffic on every road, for all nine hours.</p>
       <p>The same check runs in our tests on every change.</p>
       <span class="src">public/atlas/js/code.js · receipts.js</span></div>
   </div>
@@ -240,15 +240,15 @@ the signs     t(x) + x · t′(x),  what one more car costs everyone</div>
   <h2>What's real and what isn't.</h2>
   <div class="honest">
     <div><h3>Real</h3><ul>
-      <li>The streets, buildings, stations, car parks, hospitals and traffic lights, from open map data</li>
+      <li>The streets, buildings, stations, parking lots, hospitals and traffic lights, from open map data</li>
       <li>How many cars the main roads carry, from official counts</li>
       <li>Tonight's weather</li>
       <li>How slow the evening rush is, and how many fans take the train at the real stadium</li>
-      <li>The maths, run live on your device</li>
+      <li>The math, run live on your device</li>
     </ul></div>
     <div><h3>Made up, or still missing</h3><ul>
       <li>Where each driver is going. We know how many cars pass, not who is in them</li>
-      <li>How traffic changes from hour to hour, how full car parks are and when fans leave</li>
+      <li>How traffic changes from hour to hour, how full parking lots are and when fans leave</li>
       <li>The timing of the traffic lights, and how each driver behaves</li>
       <li>Streets nobody has counted. There, Atlas is often far off</li>
       <li>Small changes in where fans park can move an answer by up to 10%</li>
