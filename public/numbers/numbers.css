@@ -1,0 +1,44 @@
+/* Luca's private numbers page. One hue for every bar: they all count the same thing. */
+.nums{--bar:#4a4aaa;max-width:1020px;margin:0 auto;padding:120px clamp(20px,4vw,40px) 80px}
+.nums [hidden]{display:none!important}
+.nums h1{font-size:clamp(30px,4vw,44px)}
+.nums h2{font-size:20px;letter-spacing:-.02em;margin-bottom:16px}
+.nums section{padding:0;margin-top:52px}
+.gate{max-width:460px}
+.gate p{margin:14px 0 24px;color:var(--mute)}
+.gate .btn{border:0;cursor:pointer;font-family:inherit}
+.gate .btn:disabled{opacity:.5}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.span{display:flex;padding:4px;border-radius:999px;background:rgba(0,0,0,.06)}
+.span button{font:inherit;font-size:14px;font-weight:500;padding:7px 15px;border:0;border-radius:999px;background:none;color:#444;cursor:pointer}
+.span button[aria-pressed=true]{background:#fff;color:#000;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px}
+.tiles div,.demos4 article{padding:20px 22px;border-radius:20px;background:var(--glass);border:1px solid rgba(255,255,255,.85);box-shadow:var(--glass-edge)}
+.tiles dt{font-size:14px;color:var(--mute)}
+.tiles dd{font-size:36px;font-weight:600;letter-spacing:-.03em;line-height:1.2;margin-top:4px}
+.demos4{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.demos4 h3{font-size:18px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:112px 1fr 44px;gap:12px;align-items:center;font-size:14px;color:#3a3a3a;height:28px}
+.row b{font-weight:600;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.track{height:10px}
+.track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--bar)}
+.also{margin-top:10px;font-size:13px;color:var(--mute)}
+.days{position:relative;display:flex;align-items:flex-end;gap:2px;height:170px;margin:26px 0 30px;border-bottom:1px solid rgba(0,0,0,.18)}
+.days::before{content:attr(data-top);position:absolute;left:0;right:0;top:0;transform:translateY(-100%);font-size:12px;color:var(--mute)}
+.days::after{content:attr(data-from);position:absolute;left:0;top:100%;margin-top:6px;font-size:12px;color:var(--mute)}
+.to{position:absolute;right:0;top:100%;margin-top:6px;font-size:12px;color:var(--mute)}
+.day{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;border-radius:4px 4px 0 0}
+.day i{display:block;width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--bar)}
+.day:hover{background:rgba(74,74,170,.1)}
+.tip{position:absolute;top:-14px;transform:translate(-50%,-100%);display:grid;padding:7px 11px;border-radius:10px;background:#0b0b0c;color:#fff;font-size:12.5px;line-height:1.4;white-space:nowrap;pointer-events:none}
+.tip span{color:#b9b9c6}
+.nums details{font-size:14px;color:var(--mute)}
+.nums summary{cursor:pointer}
+.scroll{max-height:300px;overflow:auto;margin-top:10px}
+.nums table{border-collapse:collapse;min-width:260px;color:var(--ink)}
+.nums th,.nums td{text-align:left;padding:6px 24px 6px 0;border-bottom:1px solid var(--line);font-weight:400}
+.nums th{color:var(--mute)}
+.nums td:last-child{font-variant-numeric:tabular-nums}
+.nums .fine{text-align:left;margin-top:44px}
+.fine button{font:inherit;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media(max-width:720px){.tiles{grid-template-columns:1fr 1fr}.demos4{grid-template-columns:1fr}}

@@ -40,7 +40,7 @@ export const EXPLAIN = {
   // left menu
   'panel:overview': D('Overview', 'The whole situation at a glance.', ''),
   'panel:tracks': D("What's moving", 'Everything the sensors see moving, and how sure the system is.', ''),
-  'panel:cams': D('Cameras', 'Live video. Boxes show what the AI recognises.', 'Faces are blurred. Unblurring needs a reason and is logged.'),
+  'panel:cams': D('Cameras', 'Live video. Boxes show what the AI recognizes.', 'Faces are blurred. Unblurring needs a reason and is logged.'),
   'panel:drones': D('Our drones', 'Send a drone anywhere or draw it a route.', ''),
   'panel:teams': D('Crews and radio', 'Where every crew is, and how their messages get through.', ''),
   'panel:sats': D('Satellites', 'Which satellites can see the county, and when.', 'Computed from real orbital physics.'),

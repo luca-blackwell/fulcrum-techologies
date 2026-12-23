@@ -5,7 +5,7 @@
         "Hi, I'll show you around. This is Atlas, and that's a real city at night.",
         "You put a stadium anywhere you like, and see what one game does to it."
       ],
-      "hood": "Real streets, buildings, stations and car parks from open map data. The engine is written in Rust and runs in your browser as WebAssembly, on a few background threads.",
+      "hood": "Real streets, buildings, stations and parking lots from open map data. The engine is written in Rust and runs in your browser as WebAssembly, on a few background threads.",
       "files": "city.js · engine/src/"
     },
     "problem": {

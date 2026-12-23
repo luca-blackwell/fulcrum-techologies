@@ -127,13 +127,13 @@
 <div class="math">predict   x = F x            P = F P Fᵀ + Q
 innovate  y = z − H x        S = H P Hᵀ + R
 update    K = P Hᵀ S⁻¹       x += K y    P = (I − K H) P</div>
-      <p><b>Global assignment, not nearest neighbour.</b> Each scan builds a cost matrix of Mahalanobis² + ln|S| for every report-track pair, gated at χ²(2) = 13.8 (99.9 %), plus one "new track" column per report. The Hungarian algorithm (Kuhn-Munkres with potentials, O(n³)) finds the cheapest overall assignment. Tracks need 3 hits to be confirmed, so clutter dies as tentative tracks. Radio detections carry no position, so they confirm a track but can't keep a lost one alive.</p>
+      <p><b>Global assignment, not nearest neighbor.</b> Each scan builds a cost matrix of Mahalanobis² + ln|S| for every report-track pair, gated at χ²(2) = 13.8 (99.9 %), plus one "new track" column per report. The Hungarian algorithm (Kuhn-Munkres with potentials, O(n³)) finds the cheapest overall assignment. Tracks need 3 hits to be confirmed, so clutter dies as tentative tracks. Radio detections carry no position, so they confirm a track but can't keep a lost one alive.</p>
       <span class="src">public/sentinel/js/fusion.js</span></div>
   </div>
   <div class="lab" id="lab-track">
     <div class="lh"><span class="t"><i></i>Live lab: crossing drones</span><span class="hint">Random paths every run. Same code as the demo.</span><span class="sp"></span><button class="lbtn pri" id="t-new">New random flight</button></div>
     <div class="lb">
-      <div class="stage"><canvas aria-label="Radar view with tracked drones"></canvas><div class="ov">white dots: radar blips · rings: 95 % uncertainty · grey: clutter</div></div>
+      <div class="stage"><canvas aria-label="Radar view with tracked drones"></canvas><div class="ov">white dots: radar blips · rings: 95 % uncertainty · gray: clutter</div></div>
       <div class="side">
         <div class="ctl"><label>Drones <b id="t-nv">4</b></label><input type="range" id="t-n" min="2" max="6" value="4"></div>
         <div class="ctl"><label>Radar noise <b id="t-noisev">40 m</b></label><input type="range" id="t-noise" min="10" max="90" value="40"></div>
@@ -192,7 +192,7 @@ x    ← x − (JᵀJ)⁻¹ Jᵀ f          Σ = (JᵀJ)⁻¹ · 2σ²c²</div>
   <div class="lab" id="lab-sat">
     <div class="lh"><span class="t"><i></i>Live lab: when would we see it?</span><span class="sp"></span></div>
     <div class="lb">
-      <div class="stage"><canvas aria-label="Sky plot of satellite passes"></canvas><div class="ov">sky plot: centre is straight up · orange disc: where the heat sensor can see the fire</div></div>
+      <div class="stage"><canvas aria-label="Sky plot of satellite passes"></canvas><div class="ov">sky plot: center is straight up · orange disc: where the heat sensor can see the fire</div></div>
       <div class="side">
         <div class="ctl"><label>Fire starts at <b id="s-tv">02:10</b></label><input type="range" id="s-t" min="0" max="900" value="72" step="2"></div>
         <div class="out" id="s-out"></div>
@@ -210,7 +210,7 @@ x    ← x − (JᵀJ)⁻¹ Jᵀ f          Σ = (JᵀJ)⁻¹ · 2σ²c²</div>
       <p>Fire runs faster uphill, with the wind and through dry brush. Sentinel works out when the fire would reach every patch of ground, then which towns and roads are at risk, and which way the fire engine should drive.</p>
       <p class="why">Click the hills to start a fire, change the wind, then run it 100 times to see the odds.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Arrival-time map by Dijkstra</b> instead of stepping a cellular automaton: one pass over a 256² grid (91 m cells, 16-neighbour stencil) gives the arrival minute of every cell, so every isochrone, ETA and "what if" is a lookup.</p>
+      <p><b>Arrival-time map by Dijkstra</b> instead of stepping a cellular automaton: one pass over a 256² grid (91 m cells, 16-neighbor stencil) gives the arrival minute of every cell, so every isochrone, ETA and "what if" is a lookup.</p>
 <div class="math">rate = r₀ · fuel · e^(2.4·slope) · e^(0.075·U·cos θ)
 t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
       <p><b>Routing is fire-aware</b>: road edges are dropped when the fire's arrival there is less than 15 minutes after the truck's ETA, computed along the search. <b>The ensemble</b> perturbs wind direction (σ 14°), speed (σ 4.5 mph) and fuel moisture (σ 22 %) over 100 seeded members on a module Web Worker; the result is a per-cell probability, not a single line.</p>
@@ -303,7 +303,7 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>Rules as data.</b> Each proposal belongs to one rule with a plain-language <i>when</i> and <i>then</i>. Switching a rule is an action <code>{type:'rule', id, on}</code> in the same log as approvals, so the deterministic engine replays the night without it. The report and the lab below are the same pure function of the log.</p>
       <p><b>Threat score</b>: a capped sum of readable terms (inside fence +35, no-fly zone +18, distance up to +15, closing speed up to +12, confidence up to +15, a radio signature seen before +10, decoy pattern −12). Explainable on purpose: an operator can check every point.</p>
-      <p><b>Zones</b>: earliest arrival of the fire forecast inside each zone, minus burn time so far, mapped to Ready / Warning / Order at 4 h / 2 h / 1 h. <b>Alert</b>: WEA text under 360 characters in English and Spanish, and a CAP 1.2 message as FEMA's IPAWS takes it. <b>Exports</b>: GeoJSON (RFC 7946), KML, and Cursor on Target XML for TAK. The fire edge is traced as one ring with Moore-neighbour boundary tracing.</p>
+      <p><b>Zones</b>: earliest arrival of the fire forecast inside each zone, minus burn time so far, mapped to Ready / Warning / Order at 4 h / 2 h / 1 h. <b>Alert</b>: WEA text under 360 characters in English and Spanish, and a CAP 1.2 message as FEMA's IPAWS takes it. <b>Exports</b>: GeoJSON (RFC 7946), KML, and Cursor on Target XML for TAK. The fire edge is traced as one ring with Moore-neighbor boundary tracing.</p>
       <span class="src">public/sentinel/js/ops.js · opsdata.js · report.js · resident.js</span></div>
   </div>
   <div class="lab" id="lab-rules">
@@ -324,7 +324,7 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
         <li><b>One terrain mesh, one shader.</b> Moonlight and sea fill, rim light, ambient occlusion, rock on steep faces, contour lines, town lights, distance haze and valley mist, plus the fire, odds, coverage and evacuation layers, all in a single fragment shader. No extra draw call per layer.</li>
         <li><b>Ambient occlusion from a summed-area table</b> of the elevation grid: each vertex compares its height with the mean around it at two scales, so valleys darken and ridges catch light. Computed once in a few milliseconds, stored as a vertex attribute.</li>
         <li><b>Ocean</b>: two octaves of animated value noise bend the water normal for Fresnel sky reflection and a moon glint; the shoreline gets a moving foam band from the depth.</li>
-        <li><b>Cheap glow</b>: aviation beacons, fire heat and 360 embers are additive point sprites sized in metres, sampled from the live fire front in the arrival map. Camera feeds get bloom by downscaling to a quarter and adding it back, before the HUD is drawn.</li>
+        <li><b>Cheap glow</b>: aviation beacons, fire heat and 360 embers are additive point sprites sized in meters, sampled from the live fire front in the arrival map. Camera feeds get bloom by downscaling to a quarter and adding it back, before the HUD is drawn.</li>
         <li><b>Adaptive quality.</b> A first tier comes from the device and the GPU name (software renderers and old integrated chips start low). Then the frame time is measured every 2 s: above 26 ms the resolution steps down, after 6 s under 18 ms it steps back up. When nothing is moving, the map redraws at about 20 fps instead of 60.</li>
         <li>three.js 0.180, vendored and served from this site. Everything else is about 4,800 lines of plain JavaScript modules with no build step.</li>
       </ul>

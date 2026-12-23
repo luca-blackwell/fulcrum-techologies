@@ -13,14 +13,14 @@ function chart(h) {
   const dots = h.points.filter((p) => p.r >= from).map((p) => `<circle cx="${x(p.r).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="1.7"/>`).join('');
   let line = ''; for (let r = from; r <= end; r += (end - from) / 60) { const v = h.f.curve(r); line += `${line ? 'L' : 'M'}${x(r).toFixed(1)} ${y(v).toFixed(1)}`; if (v > LIMIT * 1.1) break; }
   const a = x(base + h.f.left.soon), b = x(base + h.f.left.late);
-  return `<svg class="hc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vibration readings rising towards the limit"><rect x="${a.toFixed(1)}" y="0" width="${Math.max(3, b - a).toFixed(1)}" height="${H}" class="rg"/><path d="M0 ${y(LIMIT)}H${W}" class="lim"/><text x="4" y="${y(LIMIT) + 13}">It stops here</text><g class="pt">${dots}</g><path d="${line}" class="fit"/><path d="M${x(base).toFixed(1)} 0V${H}" class="now"/></svg>`;
+  return `<svg class="hc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vibration readings rising toward the limit"><rect x="${a.toFixed(1)}" y="0" width="${Math.max(3, b - a).toFixed(1)}" height="${H}" class="rg"/><path d="M0 ${y(LIMIT)}H${W}" class="lim"/><text x="4" y="${y(LIMIT) + 13}">It stops here</text><g class="pt">${dots}</g><path d="${line}" class="fit"/><path d="M${x(base).toFixed(1)} 0V${H}" class="now"/></svg>`;
 }
 
 export function show(el, _, here) {
   actions.setPlay(false); app.warned = true;
   const { st, plan } = app, t = Math.max(app.t, st.t), all = MACHINES.map((_, m) => health(st, plan, m, t)), ill = all.find((h) => h.warn && !isDown(h.m)), now = st.cal.wall(t);
   const at = (x) => soon(Math.round(st.cal.wall(x) / 60) * 60, now).replace(':00', ''), booked = st.windows.filter((w) => w.b > t);
-  const rest = `<ul class="hl">${all.filter((h) => h !== ill).map((h) => `<li><i class="${isDown(h.m) ? 'r' : ''}"></i><b>${esc(MACHINES[h.m].name)}</b><em>${isDown(h.m) ? 'Out of order' : h.level.toFixed(1)}</em></li>`).join('')}</ul><p class="fine">Vibration in millimetres per second. Above ${LIMIT}, a machine stops itself.</p>`;
+  const rest = `<ul class="hl">${all.filter((h) => h !== ill).map((h) => `<li><i class="${isDown(h.m) ? 'r' : ''}"></i><b>${esc(MACHINES[h.m].name)}</b><em>${isDown(h.m) ? 'Out of order' : h.level.toFixed(1)}</em></li>`).join('')}</ul><p class="fine">Vibration in millimeters per second. Above ${LIMIT}, a machine stops itself.</p>`;
   const intro = head('Machine health', 'Every machine shakes a little. A worn one shakes more each day.');
   const plannedLine = booked.map((w) => `<p class="say"><b>${esc(cap(the(MACHINES[w.m].name)))} is booked for repair</b> ${at(w.a)}, for four hours.</p>`).join('');
   if (!ill || booked.some((w) => w.m === ill.m)) { el.innerHTML = intro + (plannedLine || '<p class="say"><b>Everything sounds healthy.</b></p>') + rest; return null; }

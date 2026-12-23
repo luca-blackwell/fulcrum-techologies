@@ -19,7 +19,7 @@ export const HOMES = 712, CARS_PER_HOME = 1.27, PEOPLE = place('pine').pop;
 
 // Roads: polylines with class. Junction points are shared vertices.
 const CLASS = {
-  local: { cap: 500, mph: 25, lanes: 1, name: 'Neighbourhood street' },
+  local: { cap: 500, mph: 25, lanes: 1, name: 'Neighborhood street' },
   arterial: { cap: 1200, mph: 45, lanes: 1, name: 'Pine Hollow Road' },
   ridge: { cap: 800, mph: 30, lanes: 1, name: 'Skyline Road' },
 };

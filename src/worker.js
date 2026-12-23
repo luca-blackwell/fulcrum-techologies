@@ -20,8 +20,11 @@ import { DurableObject } from 'cloudflare:workers';
 import { check } from '../public/demo/js/guard.js';
 import { APPROVAL } from './approvals.js';
 import { ATLAS, atlas } from './atlas.js';
+import { COUNT, LINK, NUMBERS, counter, isBot, read } from './counts.js';
+import { canMail, mail } from './mail.js';
 
 export { Approvals } from './approvals.js';
+export { Counter } from './counts.js';
 
 const ROOM = /^\/api\/room\/([a-z0-9]{8,24})$/;
 const PROD_ORIGINS = /^https:\/\/(www\.)?fulcrum\.contact$|^https:\/\/[a-z0-9-]+-fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$|^https:\/\/fulcrumtechologies\.[a-z0-9-]+\.workers\.dev$/;
@@ -37,7 +40,7 @@ const ip = (req) => req.headers.get('CF-Connecting-IP') || 'local';
 const limit = (env, req, bucket, max, windowSec) => env.LIMITER.get(env.LIMITER.idFromName(ip(req))).hit(bucket, max, windowSec);
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const m = url.pathname.match(ROOM);
     if (m) {
@@ -59,7 +62,10 @@ export default {
       const [answer, status, keep] = await atlas(url, env);
       return Response.json(answer, { status, headers: { ...API_HEADERS, ...(keep && { 'cache-control': `public, max-age=${keep}` }) } });
     }
-    if (url.pathname === '/api/contact') return contact(req, env);
+    if (url.pathname === '/api/contact') return contact(req, env, ctx);
+    if (url.pathname === COUNT) return count(req, env, url);
+    if (url.pathname === NUMBERS) return numbers(req, env);
+    if (url.pathname === LINK) return link(req, env, url);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },
@@ -68,14 +74,14 @@ export default {
 // Contact form: sends the visitor's message to Luca through Resend. The API key
 // and the destination address are Worker secrets (RESEND_API_KEY, CONTACT_TO),
 // so neither is in this public repository.
-async function contact(req, env) {
+async function contact(req, env, ctx) {
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...API_HEADERS, 'content-type': 'application/json' } });
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
   if (!originOk(req, new URL(req.url))) return json({ ok: false, error: 'origin' }, 403);
   if (!(req.headers.get('content-type') || '').startsWith('application/json')) return json({ ok: false, error: 'bad' }, 415);
   const raw = await req.text();
   if (raw.length > 20000) return json({ ok: false, error: 'too-big' }, 413);
-  if (!env.RESEND_API_KEY || !env.CONTACT_TO) return json({ ok: false, error: 'not-configured' }, 503);
+  if (!canMail(env)) return json({ ok: false, error: 'not-configured' }, 503);
   let d; try { d = JSON.parse(raw); } catch { return json({ ok: false, error: 'bad' }, 400); }
   const f = (k, n) => String(d?.[k] ?? '').trim().slice(0, n);
   const name = f('name', 120), company = f('company', 160), email = f('email', 200), problem = f('problem', 5000), tools = f('tools', 500);
@@ -85,13 +91,45 @@ async function contact(req, env) {
   const esc = (x) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const text = `${name} from ${company} (${email})\n\nWhat's not working today:\n${problem}\n\n${tools ? 'What they use now: ' + tools + '\n\n' : ''}Reply to this email to answer them directly.`;
   const html = `<p><b>${esc(name)}</b> from <b>${esc(company)}</b> · <a href="mailto:${esc(email)}">${esc(email)}</a></p><p><b>What's not working today</b><br>${esc(problem).replace(/\n/g, '<br>')}</p>${tools ? `<p><b>What they use now</b><br>${esc(tools)}</p>` : ''}<p style="color:#888">Reply to this email to answer them directly.</p>`;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.CONTACT_FROM || 'Fulcrum website <onboarding@resend.dev>', to: [env.CONTACT_TO], reply_to: email, subject: `${company}: ${problem.split(/[.\n]/)[0].slice(0, 70)}`.replace(/[\r\n\t]+/g, ' '), text, html }),
-  });
-  if (!r.ok) { console.log('resend failed', r.status, await r.text()); return json({ ok: false, error: 'send' }, 502); }
+  const sent = await mail(env, { reply_to: email, subject: `${company}: ${problem.split(/[.\n]/)[0].slice(0, 70)}`.replace(/[\r\n\t]+/g, ' '), text, html });
+  if (!sent) return json({ ok: false, error: 'send' }, 502);
+  ctx.waitUntil(counter(env).add('home', 'sent'));
   return json({ ok: true });
+}
+
+// Adds one to a daily total. The page never waits for the answer.
+async function count(req, env, url) {
+  if (req.method !== 'POST') return text('Method not allowed', 405);
+  if (!originOk(req, url)) return text('Forbidden', 403);
+  const it = read(await req.text());
+  if (!it) return text('Bad request', 400);
+  if (isBot(req.headers.get('user-agent'))) return new Response(null, { status: 204, headers: API_HEADERS });
+  if (!(await limit(env, req, 'count', 60, 600))) return text('Too many requests', 429);
+  await counter(env).add(it.what, it.did);
+  return new Response(null, { status: 204, headers: API_HEADERS });
+}
+
+async function numbers(req, env) {
+  if (req.method !== 'GET') return text('Method not allowed', 405);
+  if (!(await limit(env, req, 'numbers', 60, 600))) return text('Too many requests, try again in a few minutes', 429);
+  const rows = await counter(env).all((req.headers.get('authorization') || '').replace(/^Bearer /, ''));
+  return rows ? Response.json(rows, { headers: API_HEADERS }) : text('Forbidden', 403);
+}
+
+// Anyone may press the button, but the link only ever goes to Luca's own inbox.
+async function link(req, env, url) {
+  if (req.method !== 'POST') return text('Method not allowed', 405);
+  if (!originOk(req, url)) return text('Forbidden', 403);
+  if (!canMail(env)) return text('Email is not set up here', 503);
+  if (!(await limit(env, req, 'link', 3, 3600))) return text('Too many requests, try again in an hour', 429);
+  if (!(await env.LIMITER.get(env.LIMITER.idFromName('numbers-link')).hit('day', 10, 86400))) return text('Too many requests, try again tomorrow', 429);
+  const at = `${url.origin}/numbers/#${await counter(env).key()}`;
+  const sent = await mail(env, {
+    subject: 'Your website numbers',
+    text: `This link opens your website numbers:\n${at}\n\nAnyone who has it can see them, so keep it to yourself.`,
+    html: `<p><a href="${at}">Open your website numbers</a></p><p style="color:#888">Anyone who has this link can see them, so keep it to yourself.</p>`,
+  });
+  return sent ? new Response(null, { status: 204, headers: API_HEADERS }) : text('The email could not be sent', 502);
 }
 
 const MAX_EVENTS = 3000;
