@@ -164,14 +164,14 @@ function track(j) {
   return `<div class="track" data-tr="${j.id}"><svg viewBox="0 0 1000 600"><rect width="1000" height="600" fill="#eef0f3"/><path d="M0 200H1000M0 420H1000M300 0V600M700 0V600" stroke="#fff" stroke-width="18"/>
     <line x1="${X(p.a.x)}" y1="${Y(p.a.y)}" x2="${X(p.b.x)}" y2="${Y(p.b.y)}" stroke="#3b5bfd" stroke-width="10" stroke-dasharray="4 22" stroke-linecap="round"/>
     <circle cx="${X(p.b.x)}" cy="${Y(p.b.y)}" r="26" fill="#0b0b0c"/><circle cx="${X(p.b.x)}" cy="${Y(p.b.y)}" r="9" fill="#fff"/>
-    <circle class="me" cx="${X(p.x)}" cy="${Y(p.y)}" r="30" fill="#3b5bfd" stroke="#fff" stroke-width="8"/></svg>
+    <circle class="me" cx="0" cy="0" r="30" fill="#3b5bfd" stroke="#fff" stroke-width="8" style="transform:translate(${X(p.x)}px,${Y(p.y)}px)"/></svg>
     <div class="eta"><b>${p.left ? `${p.left} min` : 'Arriving now'}</b><span>${esc(n)} is on the way · ${fmtTime(j.enRoute.eta)}</span></div></div>`;
 }
 function tick() {
   el?.querySelectorAll('[data-tr]').forEach((box) => {
     const j = db.byId.get(box.dataset.tr); if (!j?.enRoute) return;
     const p = trackPos(j), c = box.querySelector('.me');
-    c.setAttribute('cx', (p.x * 1000).toFixed(0)); c.setAttribute('cy', (p.y * 600).toFixed(0));
+    c.style.transform = `translate(${(p.x * 1000).toFixed(1)}px,${(p.y * 600).toFixed(1)}px)`;
     box.querySelector('.eta b').textContent = p.left ? `${p.left} min` : 'Arriving now';
   });
 }
