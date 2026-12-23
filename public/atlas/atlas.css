@@ -4,6 +4,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070c;color:#fff;fon
 #city.pick{cursor:crosshair}
 .home{position:fixed;top:max(18px,env(safe-area-inset-top));left:20px;z-index:3;display:flex;align-items:center;gap:8px;color:#d9d9d9;text-decoration:none;font-size:14px}
 .home b{color:#fff;font-weight:600}
+.fg-meet{position:fixed;top:max(18px,env(safe-area-inset-top));left:170px;z-index:3;font-size:14px;line-height:20px;color:#d9d9d9;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.35)}
+.fg-meet:hover{color:#fff}
 main{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#05070ccc,#05070c00 34%),linear-gradient(#05070c00 74%,#05070cd9)}
 .say{position:absolute;top:clamp(64px,10vh,110px);left:20px;right:20px;text-align:center;text-shadow:0 2px 28px #05070c,0 0 6px rgba(5,7,12,.7);transition:opacity .28s}
 .say.swap{opacity:0}

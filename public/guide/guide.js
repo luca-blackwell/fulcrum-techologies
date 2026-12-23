@@ -81,6 +81,8 @@ export function createGuide(cfg) {
   const bubble = make('fg-bubble', `<span class="fg-face">${portrait()}</span><span>Show me around</span>`, 'button');
   bubble.onclick = () => start();
   document.body.append(bubble);
+  // The link in the demo's own top bar, for people who explore alone.
+  document.querySelector('.fg-meet')?.addEventListener('click', () => tally('talk'));
 
   async function load() {
     if (data) return;
