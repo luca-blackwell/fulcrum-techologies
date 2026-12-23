@@ -144,3 +144,4 @@ textarea.json{width:100%;min-height:190px;resize:vertical;background:#050609;bor
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .cols>*{min-width:0}.eng .math{overflow-x:auto}
+@media (max-width:420px){.bnav .wrap{gap:10px}.bnav .brand span{display:none}.bnav .pillb{padding:8px 11px;font-size:12.5px}}
