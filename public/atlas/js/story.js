@@ -264,7 +264,7 @@ export class Story {
         ['Full report', () => { location.href = `report/#${writeCode(r.choice)}`; }],
       ]);
     } else {
-      const main = on === 'best' ? [['Put it there', () => this.play([...this.#found.get(this.#kind(r)).best])], move] : [];
+      const main = on === 'best' ? [['Put it there', () => (this.guiding ? this.choose() : this.play([...this.#found.get(this.#kind(r)).best]))], move] : [];
       this.say.buttons(main, [back, ...(on === 'change' ? [['Copy link', (b) => this.#share(r.choice, b)]] : []), ['How it works', () => { location.href = 'how-its-built/'; }]], '', picks);
     }
   }
@@ -505,6 +505,16 @@ export class Story {
   /** Games that share a search: the best place depends on the crowd and the kickoff. */
   #kind(r) { return JSON.stringify([r.choice.seats ?? SEATS, Boolean(r.choice.later), Boolean(r.choice.rain), r.choice.busy ?? 1]); }
 
+  /** The same game in every place on the map, or the search that is already on its way. */
+  #everywhere(r) {
+    const { seats, later, rain, busy } = r.choice, kind = this.#kind(r);
+    if (!this.#found.has(kind)) {
+      const game = { ...this.home, ...(seats && { seats }), ...(later && { later }), ...(rain && { rain }), ...(busy && { busy }) };
+      this.#found.set(kind, { game, tries: this.spots.map((at) => this.engine.estimate({ ...game, at }).then((v) => [at, v])) });
+    }
+    return this.#found.get(kind);
+  }
+
   async #search(r, run) {
     this.#clear();
     const city = this.city;
@@ -514,9 +524,7 @@ export class Story {
     await this.wait(300);
     if (run !== this.#run) return;
     this.#fly(city.frame(this.spots, this.say.room(), 2600), 1700);
-    const { seats, later, rain, busy } = r.choice, game = { ...this.home, ...(seats && { seats }), ...(later && { later }), ...(rain && { rain }), ...(busy && { busy }) }, kind = this.#kind(r);
-    if (!this.#found.has(kind)) this.#found.set(kind, { tries: this.spots.map((at) => this.engine.estimate({ ...game, at }).then((v) => [at, v])) });
-    const found = this.#found.get(kind);
+    const { rain, busy } = r.choice, found = this.#everywhere(r), { game } = found;
     const done = [];
     // Tiles keep their colour as more come in, so the scale is fixed: a very good place is green
     // and one twice as bad is red. Bigger crowds cost more than their share.
@@ -547,5 +555,63 @@ export class Story {
     this.#rest(r, 'best');
     await this.wait(300);
     if (run === this.#run) this.#fly(city.frame(this.spots, this.say.room(), 2600), 1200);
+  }
+
+  // ---------- for the guide ----------
+
+  /** One game night, ready to show. Nights are kept, so going back a step is instant. */
+  #night(at) {
+    const choice = { ...this.home, at };
+    this.nights ??= new Map();
+    if (!this.nights.has(String(at))) {
+      this.nights.set(String(at), Promise.all([this.engine.plan(choice), Promise.all(this.engine.evening(choice))])
+        .then(([plan, evening]) => ({ at, choice, plan, evening, lost: total(evening) })));
+    }
+    return this.nights.get(String(at));
+  }
+
+  async #first() { return this.#night([...await this.engine.snap(CITIES[this.where].guide)]); }
+
+  /** The same scenes as the story, one at a time and from a fixed first place. The guide does the talking. */
+  async show(scene) {
+    const run = ++this.#run, city = this.city;
+    this.guiding = this.busy = true;
+    this.untouched = false;
+    this.closing = null;
+    if (scene === 'city') {
+      this.#clear();
+      city.build(null);
+      this.#fly(START, 1500);
+      this.#first().then((r) => this.#everywhere(r)); // so the search is nearly done when she gets to it
+      return;
+    }
+    const r = await this.#first();
+    if (run !== this.#run) return;
+    if (scene === 'build') {
+      this.#clear();
+      city.build(r.at, SIZE, bulk());
+      this.say.labels([[r.at, 'The stadium']]);
+      this.#traffic(r.evening[rush(r.choice)]);
+      this.#fly({ x: r.at[0], y: r.at[1] - 100, dist: 3000, pitch: 0.75, az: -0.3 }, 1800);
+    } else if (scene === 'lost') {
+      city.build(r.at, SIZE, bulk());
+      this.#result(r, run);
+    } else if (scene === 'search') {
+      await this.#search(r, run);
+    } else {
+      const best = await this.#night([...this.#found.get(this.#kind(r)).best]);
+      if (run !== this.#run) return;
+      city.build(best.at, SIZE, bulk());
+      best.versus = [r.lost, 'the first place'];
+      if (scene === 'best') this.#result(best, run); else await this.#pays(best, run);
+    }
+    this.shown = r;
+  }
+
+  /** Over to the visitor. */
+  begin() {
+    this.guiding = false;
+    this.ask(false);
+    this.say.tell(`Put a stadium anywhere in ${CITIES[this.where].name}.`, 'See what one game night does to the city.');
   }
 }
