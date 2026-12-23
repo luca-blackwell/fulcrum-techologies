@@ -333,7 +333,7 @@ const ATTACKS = {
     document.removeEventListener('securitypolicyviolation', onV);
     const ran = window.__pwned === 2; probe.remove(); delete window.__pwned;
     report({ ok: escaped && !ran, title: ran ? 'Script ran' : 'Script stopped twice',
-      plain: ran ? 'The harmful text was shown as plain text, but this test server is missing a safety setting, so the forced script ran. On fulcrum.contact it is blocked.' : 'We hid harmful code in some text. It was shown as harmless plain text. Then we forced code straight into the page, and your browser refused to run it.',
+      plain: ran ? 'The harmful text was shown as plain text, but this test server is missing a safety setting, so the forced script ran. On www.fulcrum.contact it is blocked.' : 'We hid harmful code in some text. It was shown as harmless plain text. Then we forced code straight into the page, and your browser refused to run it.',
       dev: `esc(): ${escaped ? 'payload rendered as text, no <img> element created' : 'FAILED'}. Inline <script>: ${ran ? 'executed (no CSP header on this origin)' : blocked ? "blocked by CSP script-src 'self' (securitypolicyviolation fired)" : 'did not execute'}.` });
   },
   // 2. A forged change that tries prototype pollution, a script URL as a
