@@ -77,7 +77,7 @@ export function mountHood() {
     <nav class="htabs">${TABS.map(([k]) => `<button data-t="${k}"></button>`).join('')}</nav>
     <div class="htry" id="htry"></div>
     <div class="hbody" id="hbody"></div>
-    <div class="hfoot"><a href="/demo/how-its-built/" target="_blank" rel="noopener">How it's built ↗</a><span class="sp"></span><a href="https://github.com/luca-blackwell/fulcrum-techologies/tree/main/public/demo/js" target="_blank" rel="noopener noreferrer">Read the source ↗</a></div>`;
+    <div class="hfoot"><a href="/corva/how-its-built/" target="_blank" rel="noopener">How it's built ↗</a><span class="sp"></span><a href="https://github.com/luca-blackwell/fulcrum-techologies/tree/main/public/corva/js" target="_blank" rel="noopener noreferrer">Read the source ↗</a></div>`;
   document.body.appendChild(el);
   el.querySelector('.hx').onclick = () => toggle(false);
   el.querySelector('#hgot').onclick = () => { localStorage.setItem('corva-hood-intro', '1'); draw(); };

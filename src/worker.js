@@ -17,10 +17,11 @@
 //   cookies or accounts, so there is no login to steal.
 // - The contact form's API key lives in Cloudflare, never in this repository.
 import { DurableObject } from 'cloudflare:workers';
-import { check } from '../public/demo/js/guard.js';
+import { check } from '../public/corva/js/guard.js';
 import { APPROVAL } from './approvals.js';
 import { ATLAS, atlas } from './atlas.js';
 import { COUNT, LINK, NUMBERS, counter, isBot, read } from './counts.js';
+import { rightAddress } from './address.js';
 import { canMail, mail } from './mail.js';
 import { DEMOS } from '../public/js/kinds.js';
 
@@ -68,6 +69,8 @@ export default {
     if (url.pathname === NUMBERS) return numbers(req, env);
     if (url.pathname === LINK) return link(req, env, url);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
+    const to = rightAddress(url);
+    if (to && (req.method === 'GET' || req.method === 'HEAD')) return new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=3600' } });
     return env.ASSETS.fetch(req);
   },
 };

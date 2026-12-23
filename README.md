@@ -69,4 +69,4 @@ Run `node --test "test/**/*.test.mjs"` after any change; GitHub runs it on every
 
 ## How it's built pages
 
-`public/demo/how-its-built/`, `public/sentinel/how-its-built/`, `public/lineshaft/how-its-built/` and `public/atlas/how-its-built/` explain each demo in plain words and engineering detail. They share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.
+`public/corva/how-its-built/`, `public/sentinel/how-its-built/`, `public/lineshaft/how-its-built/` and `public/atlas/how-its-built/` explain each demo in plain words and engineering detail. They share `public/build.css` and `public/js/build.js`. Each has a `lab.js` module that imports the demo's real code (`guard.js`, `fusion.js`, `fire.js`, `engine.js`, …) and runs it on visitor input. No inline scripts, so they keep the strict CSP.

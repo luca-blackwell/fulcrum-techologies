@@ -6,7 +6,13 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    // The pages go through src/address.js first, so that old and unsecured addresses
+    // move to the right one. Pictures, scripts and styles are served directly.
+    "run_worker_first": [
+      "/api/*", "/demo", "/demo/*",
+      "/", "/corva/", "/sentinel/", "/lineshaft/", "/atlas/", "/privacy/", "/terms/",
+      "/corva/how-its-built/", "/sentinel/how-its-built/", "/lineshaft/how-its-built/", "/atlas/how-its-built/"
+    ]
   },
   "durable_objects": {
     "bindings": [

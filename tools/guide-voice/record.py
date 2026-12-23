@@ -2,7 +2,7 @@
 """Records the guide's voice from a demo's script.json.
 
     python3 -m venv .venv && .venv/bin/pip install -r tools/guide-voice/requirements.txt
-    .venv/bin/python tools/guide-voice/record.py public/demo/guide --voice bf_emma
+    .venv/bin/python tools/guide-voice/record.py public/corva/guide --voice bf_emma
 
 Needs ffmpeg. The first run downloads the Kokoro voice model (Apache 2.0,
 about 350 MB) to ~/.cache/guide-voice. Only lines whose text changed are

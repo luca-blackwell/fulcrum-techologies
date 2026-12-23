@@ -35,7 +35,7 @@ test('sums keep to the period and fill the empty days', () => {
 });
 
 test('every demo with a guide is counted under its own name', () => {
-  const where = { corva: 'demo/js/app.js', sentinel: 'sentinel/js/main.js', lineshaft: 'lineshaft/js/main.js', atlas: 'atlas/js/guide.js' };
+  const where = { corva: 'corva/js/app.js', sentinel: 'sentinel/js/main.js', lineshaft: 'lineshaft/js/main.js', atlas: 'atlas/js/guide.js' };
   assert.deepEqual(Object.keys(where), Object.keys(DEMOS));
   for (const [id, file] of Object.entries(where)) {
     const at = new URL(`../public/${file}`, import.meta.url);

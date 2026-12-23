@@ -11,7 +11,7 @@ import { createGuide } from '/guide/guide.js';
 
 const CFG = globalThis.CORVA;
 load();
-document.title = `Live demo · ${IND.company} · Built by Fulcrum`;
+document.title = `${IND.company} · Live demo · Built by Fulcrum`;
 document.querySelector('.field .cap').textContent = `Field app · ${db.staffById.get('t1').name.split(' ')[0]}, ${IND.worker}`;
 document.querySelector('.portal .cap').textContent = `Client portal · ${db.custById.get('c1').contact.split(' ')[0]}${db.custById.get('c1').name !== db.custById.get('c1').contact ? ', ' + db.custById.get('c1').name : ''}`;
 document.querySelector('.bbar span').textContent = `portal.${IND.company.split(' ')[0].toLowerCase()}.example · ${db.custById.get('c1').name}`;
@@ -69,7 +69,7 @@ async function openPhone() {
       await live.join(id, { kind: 'desktop', init: { meta: { industry: IND.key, now: SEED_NOW }, events: ownEvents() } });
       sessionStorage.setItem('corva-room', id);
     }
-    const url = `${location.origin}/demo/?room=${live.room()}`;
+    const url = `${location.origin}/corva/?room=${live.room()}`;
     o.querySelector('#qrbox').innerHTML = await qrSvg(url);
     o.querySelector('#qurl').innerHTML = `Or open <b>${esc(url.replace(/^https?:\/\//, ''))}</b> on your phone. The session is private to you and deleted after 24 hours.`;
     const cp = o.querySelector('#qcopy'); cp.disabled = false; cp.onclick = () => { navigator.clipboard?.writeText(url); toast('Link copied'); };
@@ -100,7 +100,7 @@ document.getElementById('hintx').onclick = () => { hint.classList.add('gone'); l
 sizeHint(); addEventListener('resize', sizeHint);
 
 document.getElementById('reset').onclick = () => reset();
-document.getElementById('hinttext').innerHTML = `One system running all of ${esc(IND.company)}, a fictional company: the office, the field and the clients. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/demo/how-its-built/">how it's built</a>.`;
+document.getElementById('hinttext').innerHTML = `One system running all of ${esc(IND.company)}, a fictional company: the office, the field and the clients. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/corva/how-its-built/">how it's built</a>.`;
 
 const h = location.hash.slice(1);
 if (CFG.phoneMode) setView('field');
@@ -262,13 +262,13 @@ async function syncedJob() { for (let i = 0; i < 80 && (F.outbox.length || F.syn
 
 const guide = createGuide({
   id: 'corva',
-  base: '/demo/guide/',
+  base: '/corva/guide/',
   kicker: 'Live demo · Built by Fulcrum',
   sentence: `<b>${esc(IND.company)}</b> is a made-up company with ${parseInt(IND.size, 10)} people. One system runs all of it.`,
   stage: stageFor,
-  built: '/demo/how-its-built/',
+  built: '/corva/how-its-built/',
   uncounted: CFG.phoneMode,
-  more: [{ key: 'full', label: 'Full story' }, { href: '/demo/how-its-built/', label: "How it's built" }],
+  more: [{ key: 'full', label: 'Full story' }, { href: '/corva/how-its-built/', label: "How it's built" }],
   // The newest change in the visitor's own copy, as it is stored.
   live: () => { const e = ownEvents().at(-1); return e ? `// latest change in your copy\n${JSON.stringify(e, (k, v) => (typeof v === 'string' && v.length > 60 ? `${v.slice(0, 40)}…` : v))}` : ''; },
   prepare: async () => {
