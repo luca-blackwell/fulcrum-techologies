@@ -29,22 +29,28 @@ h3{font-size:22px;letter-spacing:-.02em}
 .wm b{font-size:19px;font-weight:700;letter-spacing:-.04em}
 .wm small{font-size:7.5px;letter-spacing:.42em;margin-top:4px;font-weight:500}
 .links{display:flex;align-items:center;gap:4px}
-.links a{text-decoration:none;font-size:14px;font-weight:500;padding:9px 16px;border-radius:999px;color:#333;transition:background .2s}
+.links a{text-decoration:none;font-size:14px;font-weight:500;padding:9px 16px;border-radius:999px;color:#333;transition:background .2s,transform .2s}
+.links a:active{background:rgba(0,0,0,.1)}
 .links a:hover{background:rgba(0,0,0,.05)}
 .links a.pill{background:var(--black);color:#fff}
-.links a.pill:hover{background:#222}
+.links a.pill:hover,.links a.pill:active{background:#222}
 
 /* buttons */
 .ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
 .btn{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:500;font-size:15px;padding:15px 26px;border-radius:999px;transition:transform .2s,box-shadow .2s}
 .btn:hover{transform:translateY(-1px)}
+/* pressed: at once on the way down, softly on the way back */
+.btn,.links a,a.shot{-webkit-tap-highlight-color:transparent}
+.btn:active,.links a.pill:active{transform:scale(.97);transition-duration:.06s}
 .btn.dark{background:linear-gradient(180deg,#2a2a2a,#000);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 12px 24px -10px rgba(0,0,0,.5)}
 .btn.glass{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:var(--glass-edge);border:1px solid rgba(255,255,255,.8)}
+
+/* on white, clear glass needs an edge to be seen */
+.founder .btn.glass,.cdone .btn.glass{background:linear-gradient(180deg,#fafafa,#ececec);border-color:rgba(0,0,0,.14)}
 
 /* hero */
 .hero{position:relative;min-height:100vh;display:flex;align-items:center;padding:150px 0 110px;overflow:hidden;background:radial-gradient(120% 80% at 20% 10%,#fafafa 0%,var(--bg) 60%)}
 .curves{position:absolute;right:-6%;top:50%;transform:translateY(-50%);height:118%;width:auto;max-width:none;opacity:.95;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 30%);mask-image:linear-gradient(90deg,transparent 0%,#000 30%);mix-blend-mode:multiply}
-.hicon{width:clamp(84px,9vw,120px);height:auto;margin-bottom:44px;filter:drop-shadow(0 30px 40px rgba(0,0,0,.14))}
 .hero h1{font-size:clamp(46px,8vw,104px);letter-spacing:-.05em;line-height:.98;font-weight:600}
 .lead{margin-top:28px;font-size:clamp(18px,1.6vw,21px);color:var(--graphite);max-width:30em}
 
@@ -102,21 +108,23 @@ footer .in{display:flex;justify-content:space-between;align-items:center;gap:16p
   .fgrid{grid-template-columns:1fr}
   .xp>li{grid-template-columns:1fr;gap:5px;padding:20px 0}
   .curves{opacity:.45;right:-40%}
+  .hero .curves{opacity:.3}
 }
 @media(max-width:640px){
   .links a:not(.pill){display:none}
   .wm small{display:none}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.links a,a.shot{transition:none}.btn:hover,.btn:active,.links a.pill:active,a.shot:hover,a.shot:active{transform:none}.btn:active,.links a.pill:active{opacity:.8}}
 
 .btn.sm{padding:11px 20px;font-size:14px;margin-top:22px}
 a.shot{text-decoration:none;transition:transform .3s,box-shadow .3s}
 a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 40px 60px -28px rgba(0,0,0,.28)}
+a.shot:active{transform:scale(.99);transition-duration:.06s}
 .view.compact{padding:clamp(48px,6vw,80px) 0}
 .view.compact .big{font-size:clamp(22px,2.4vw,30px)}
 .big .muted{color:var(--mute)}
 /* contact box */
-.cgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(28px,5vw,64px);align-items:start;text-align:left}
+.cgrid{display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:start;text-align:left}
 .cgrid h2{font-size:clamp(32px,4vw,50px)}
 .next{list-style:none;counter-reset:n;margin:24px 0 0;padding:0;display:grid;gap:12px}
 .next li{counter-increment:n;position:relative;padding-left:44px;font-size:15.5px;color:#444;line-height:28px}
@@ -124,19 +132,20 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 .next b{display:block;color:var(--ink);font-weight:600}
 .alt{margin-top:26px;font-size:14px;color:var(--mute)}
 .alt a,.fine a{color:var(--ink)}
-.cform,.cdone{display:grid;gap:14px;padding:clamp(20px,3vw,30px);border-radius:24px;background:rgba(255,255,255,.7);box-shadow:var(--glass-edge);border:1px solid rgba(255,255,255,.8)}
+.cform,.cdone{display:grid;gap:14px;padding:clamp(20px,3vw,30px);border-radius:24px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04),0 24px 48px -20px rgba(0,0,0,.18)}
 .cform[hidden],.cdone[hidden]{display:none}
 .cform label{display:grid;gap:6px;font-size:13.5px;font-weight:500;color:#333}
 .cform label small{color:var(--mute);font-weight:400}
-.cform input,.cform textarea{font:inherit;font-size:15px;padding:12px 14px;border-radius:14px;border:1px solid rgba(0,0,0,.1);background:#fff;outline:0;resize:vertical;transition:border-color .2s,box-shadow .2s}
+.cform input,.cform textarea{font:inherit;font-size:16px;width:100%;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid rgba(0,0,0,.1);background:#fff;outline:0;resize:vertical;transition:border-color .2s,box-shadow .2s}
 .cform input:focus,.cform textarea:focus{border-color:#000;box-shadow:0 0 0 3px rgba(0,0,0,.08)}
 .cform .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cform .btn{justify-content:center;border:0;cursor:pointer;font-family:inherit}
+.cdone .btn{cursor:pointer;font-family:inherit;color:var(--ink)}
 .fine{font-size:13px;color:var(--mute);text-align:center}
 .cdone .fine{text-align:left}
 .err{color:#c0352b;font-size:14px}
 .cdone h3{font-size:24px}
-@media(max-width:860px){.cgrid{grid-template-columns:1fr}.cform .row2{grid-template-columns:1fr}}
+@media(max-width:860px){.cgrid{grid-template-columns:minmax(0,1fr)}.cform .row2{grid-template-columns:1fr}}
 .ccard.glasspanel{max-width:none}
 
 /* Work: screenshot tiles */
@@ -145,7 +154,6 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 .shot.pic img{width:100%;height:100%;object-fit:cover;display:block}
 /* compact first screen: hero + Why + start of Work visible without scrolling */
 .hero{min-height:0;padding:clamp(88px,12.5vh,116px) 0 clamp(26px,4vh,44px)}
-.hicon{width:clamp(48px,6.5vh,64px);margin-bottom:clamp(12px,2.2vh,20px)}
 .hero h1{font-size:clamp(38px,min(5vw,8vh),72px)}
 .hero .lead{margin-top:clamp(10px,1.8vh,16px);max-width:40em}
 .hero .ctas{margin-top:clamp(16px,3vh,26px)}
@@ -155,13 +163,16 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 .view.compact .big{font-size:clamp(20px,min(2.2vw,3.6vh),27px)}
 #work>.in>.kicker{margin-bottom:12px}
 #work{padding-top:clamp(30px,4.5vh,56px)}
-@media(max-width:640px){.hero{padding:88px 0 28px}.hero h1{font-size:34px}.hicon{width:48px;margin-bottom:14px}.view.compact .big{font-size:20px}.hero .ctas{flex-wrap:nowrap;gap:8px}.hero .btn{padding:13px 16px;font-size:14px;white-space:nowrap}}
+@media(max-width:640px){.hero{padding:88px 0 28px}.hero h1{font-size:34px}.view.compact .big{font-size:20px}.hero .ctas{flex-wrap:nowrap;gap:8px}.hero .btn{padding:13px 16px;font-size:14px;white-space:nowrap}}
 .hero{min-height:clamp(440px,56vh,640px)}
-.hero .why{margin-top:10px;font-size:clamp(15px,1.25vw,17px);color:var(--mute);max-width:40em;line-height:1.5}
+.hero .why{margin-top:10px;font-size:clamp(15px,1.25vw,17px);color:#595959;max-width:40em;line-height:1.5}
+@media(max-width:900px){.hero .why{color:var(--graphite)}} /* here the glass runs behind the text */
 #work>.in>h2{font-size:clamp(30px,3.6vw,48px);margin-bottom:10px}
 .hero{min-height:clamp(400px,50vh,600px);padding-bottom:clamp(24px,3.5vh,40px)}
 #work{padding-top:clamp(26px,3.6vh,44px)}
 #work .sub{font-size:16px}
+/* full width, so the headline starts on the same line as every section below */
+.hero .in{width:100%}
 .hero{min-height:70vh;min-height:70svh}
 
 #work{scroll-margin-top:52px}

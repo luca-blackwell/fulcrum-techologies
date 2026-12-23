@@ -23,5 +23,7 @@
 (function(){
 document.getElementById('y').textContent=new Date().getFullYear();
 var nav=document.getElementById('nav');
+// Safari on iPhone only shows a button's pressed state if the page listens for touches.
+addEventListener('touchstart',()=>{},{passive:true});
 addEventListener('scroll',()=>nav.classList.toggle('scrolled',scrollY>20),{passive:true});
 })();
