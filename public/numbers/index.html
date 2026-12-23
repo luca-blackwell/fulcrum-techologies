@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3f3f3">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="numbers.css">
+<title>Numbers · Fulcrum</title>
+<meta name="robots" content="noindex,nofollow">
+</head>
+<body>
+
+<nav id="nav">
+  <a class="brand" href="/" aria-label="Fulcrum Technologies, home">
+    <img src="/img/fulcrum-icon.png" alt="" width="36" height="36">
+    <span class="wm"><b>Fulcrum</b><small>TECHNOLOGIES</small></span>
+  </a>
+</nav>
+
+<main class="nums">
+  <section class="gate" id="gate" hidden>
+    <h1>Website numbers</h1>
+    <p id="why">This page is private. The link to open it goes to Luca's inbox.</p>
+    <button class="btn dark" id="ask" type="button">Email me the link</button>
+  </section>
+
+  <div id="board" hidden>
+    <header class="bar">
+      <h1>Website numbers</h1>
+      <div class="span" role="group" aria-label="Period" id="span">
+        <button data-days="7">7 days</button><button data-days="30">30 days</button><button data-days="0">All</button>
+      </div>
+    </header>
+    <dl class="tiles" id="tiles"></dl>
+    <section><h2>What happens in each demo</h2><div class="demos4" id="demos"></div></section>
+    <section><h2 id="dayt">Demos opened each day</h2><div class="days" id="days"></div>
+      <details><summary>Show as a table</summary><div class="scroll" id="table"></div></details></section>
+    <p class="fine">Totals only, by UTC day. A person who comes twice counts twice, and people who block counting are missing. <button id="me" type="button"></button></p>
+  </div>
+</main>
+
+<script type="module" src="numbers.js"></script>
+</body>
+</html>

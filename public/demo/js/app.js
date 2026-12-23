@@ -267,6 +267,7 @@ const guide = createGuide({
   sentence: `<b>${esc(IND.company)}</b> is a made-up company with ${parseInt(IND.size, 10)} people. One system runs all of it.`,
   stage: stageFor,
   built: '/demo/how-its-built/',
+  uncounted: CFG.phoneMode,
   more: [{ key: 'full', label: 'Full story' }, { href: '/demo/how-its-built/', label: "How it's built" }],
   // The newest change in the visitor's own copy, as it is stored.
   live: () => { const e = ownEvents().at(-1); return e ? `// latest change in your copy\n${JSON.stringify(e, (k, v) => (typeof v === 'string' && v.length > 60 ? `${v.slice(0, 40)}…` : v))}` : ''; },

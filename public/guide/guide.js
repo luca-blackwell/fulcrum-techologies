@@ -14,6 +14,7 @@
 //     onStart, onEnd: (how) => {},     // how: 'try' | 'exit' | a key from `more`
 //     more: [{ key, label } | { href, label }],   // extra links at the end
 //     live: () => string,              // real data for "Under the hood"
+//     uncounted: true,                 // a second screen of the same visitor
 //   });
 //
 // guide.welcome() shows the opening card on a first visit.
@@ -59,6 +60,11 @@ const icon = (n) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden
 
 export function createGuide(cfg) {
   let run = null, card = null, data = null;
+  // Daily totals of who opens and finishes, without knowing who. A blocker may
+  // refuse the file, and the guide must work just the same.
+  const totals = cfg.uncounted ? Promise.resolve() : import('/js/tally.js').catch(() => {});
+  const tally = (did) => totals.then((t) => t?.tally(cfg.id, did));
+  totals.then((t) => t?.opened(cfg.id, cfg.base.replace(/guide\/$/, '')));
   const qs = new URLSearchParams(location.search);
 
   // One audio element for everything: phones only let an element play later if
@@ -99,7 +105,7 @@ export function createGuide(cfg) {
     document.body.append(card);
     bubble.hidden = true;
     const close = () => { card?.remove(); card = null; removeEventListener('keydown', key); };
-    const alone = () => { close(); bubble.hidden = false; saw(); cfg.onSkip?.(); };
+    const alone = () => { tally('alone'); close(); bubble.hidden = false; saw(); cfg.onSkip?.(); };
     const key = (e) => { if (e.key === 'Escape') alone(); };
     addEventListener('keydown', key);
     card.querySelector('.fg-go').onclick = () => { close(); start(); };
@@ -123,6 +129,7 @@ export function createGuide(cfg) {
   }
 
   function begin(canPlay) {
+    tally('tour');
     const lines = STEPS.flatMap(([id, title], step) => data.script.steps[id].lines.map((text, i, all) => ({
       key: `${id}-${i + 1}`, id, title, step, text, last: i === all.length - 1, act: cfg.stage[id]?.[i] || {},
     })));
@@ -149,7 +156,9 @@ export function createGuide(cfg) {
         <button data-c="next" class="fg-next">Next</button>
       </div>
       <div class="fg-end" hidden><button data-c="try" class="fg-next">Try it yourself</button><button data-c="again">Watch again</button>
-        ${(cfg.more || []).map((m) => (m.href ? `<a href="${esc(m.href)}">${esc(m.label)}</a>` : `<button data-c="more" data-k="${esc(m.key)}">${esc(m.label)}</button>`)).join('')}</div>`);
+        ${(cfg.more || []).map((m) => (m.href ? `<a href="${esc(m.href)}">${esc(m.label)}</a>` : `<button data-c="more" data-k="${esc(m.key)}">${esc(m.label)}</button>`)).join('')}
+        <a class="fg-talk" href="/#contact">Talk to Luca</a></div>`);
+    box.querySelector('.fg-talk').onclick = () => tally('talk');
     box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Guide');
     const spot = make('fg-spot'), light = make('fg-light');
     document.body.append(spot, light, box);
@@ -203,11 +212,13 @@ export function createGuide(cfg) {
       if (T.acting === doing) T.acting = null;
     }
 
+    function finish() { T.phase = 'end'; tally('end'); buttons(); }
+
     // Her words are over: move on, or wait for the visitor.
     function spoken() {
       const l = L();
       if (l.act.wait && !l.act.wait.done()) { T.phase = 'wait'; buttons(); return; }
-      if (T.i === lines.length - 1) { T.phase = 'end'; buttons(); return; }
+      if (T.i === lines.length - 1) { finish(); return; }
       if (!T.sound && l.last) { T.phase = 'read'; buttons(); return; }
       T.phase = 'gap'; T.rest = GAP;
     }
@@ -336,7 +347,7 @@ export function createGuide(cfg) {
         return w.press();   // the frame loop sees it's done once she stops
       }
       // Skipping the last line ends it. She doesn't start it again.
-      if (T.i === lines.length - 1) { T.token++; quiet(); T.phase = 'end'; buttons(); return; }
+      if (T.i === lines.length - 1) { T.token++; quiet(); finish(); return; }
       go(T.i + 1);
     }
     const back = () => { if (T.hood) toggleHood(false); go(T.i - 1); };

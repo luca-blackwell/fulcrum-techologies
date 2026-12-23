@@ -66,37 +66,9 @@ h3{font-size:22px;letter-spacing:-.02em}
 
 /* work */
 .work{background:linear-gradient(180deg,var(--bg),#ececec)}
-.project{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(28px,5vw,70px);align-items:center;margin-top:70px}
-.project.flip .shot{order:2}
 .shot{position:relative;aspect-ratio:16/11;border-radius:var(--r);background:var(--glass);border:1px solid rgba(255,255,255,.85);box-shadow:var(--glass-edge);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:7%}
 .shot::before{content:"";position:absolute;inset:0;background:radial-gradient(80% 60% at 30% 0%,rgba(255,255,255,.9),transparent 60%);pointer-events:none}
-.meta h3{font-size:clamp(26px,2.6vw,34px);letter-spacing:-.035em;margin:16px 0 12px}
-.meta p{color:var(--mute);max-width:28em}
 .tag{display:inline-block;font-size:12px;font-weight:500;letter-spacing:.08em;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.06);color:#444}
-
-/* abstract UI mocks */
-.mock{position:relative;background:#fff;border-radius:14px;box-shadow:0 1px 0 rgba(0,0,0,.04),0 30px 50px -24px rgba(0,0,0,.35);overflow:hidden}
-.mock.desk{width:100%;aspect-ratio:16/10}
-.mock .bar{height:8%;min-height:16px;display:flex;gap:6px;align-items:center;padding:0 12px;background:#f5f5f5;border-bottom:1px solid #eee}
-.mock .bar i{width:8px;height:8px;border-radius:50%;background:#d9d9d9}
-.mock .body{display:flex;height:92%}
-.mock .side{width:22%;background:#0a0a0a;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
-.mock .side b{height:12px;width:60%;background:#fff;border-radius:4px;margin-bottom:8px}
-.mock .side span{height:8px;border-radius:4px;background:#3a3a3a}
-.mock .main{flex:1;padding:16px;display:flex;flex-direction:column;gap:14px}
-.mock .tiles{display:flex;gap:10px;height:28%}
-.mock .tiles div{flex:1;border-radius:10px;background:linear-gradient(160deg,#f4f4f4,#e6e6e6)}
-.mock .tiles div:first-child{background:linear-gradient(160deg,#2b2b2b,#000)}
-.mock .rows{display:flex;flex-direction:column;gap:9px;flex:1}
-.mock .rows span{flex:1;border-radius:6px;background:#f2f2f2;max-height:22px}
-.mock .rows span:nth-child(odd){background:#e9e9e9}
-.mock.phone{width:30%;aspect-ratio:9/19;border-radius:26px;border:6px solid #0a0a0a;z-index:2;margin-right:-8%}
-.mock.phone .notch{width:40%;height:12px;background:#0a0a0a;border-radius:0 0 10px 10px;margin:0 auto}
-.mock.phone .pbody{padding:16px 12px;display:flex;flex-direction:column;gap:10px;height:100%}
-.mock.phone .pbody b{height:56px;border-radius:12px;background:linear-gradient(160deg,#2b2b2b,#000)}
-.mock.phone .pbody span{height:26px;border-radius:8px;background:#efefef}
-.mock.phone .pbtn{margin-top:auto;margin-bottom:28px;height:30px;border-radius:999px;background:#0a0a0a}
-.mock.desk.small{width:62%}
 
 /* founder */
 .founder{background:var(--white)}
@@ -106,14 +78,11 @@ h3{font-size:22px;letter-spacing:-.02em}
 .founder .body{font-size:19px;color:#2a2a2a;margin-top:18px;max-width:32em}
 .xh{font-size:13px;font-weight:500;letter-spacing:.32em;text-transform:uppercase;color:var(--mute);margin:clamp(80px,9vw,120px) 0 10px}
 .xp{list-style:none}
-.xp>li{display:grid;grid-template-columns:200px 1fr;gap:24px;padding:34px 0;border-top:1px solid var(--line)}
-.when{color:var(--mute);font-size:15px;padding-top:3px}
-.what h4{font-size:22px;letter-spacing:-.02em;margin-bottom:12px}
-.what h4 span{color:var(--mute);font-weight:400}
-.what p{color:#3a3a3a}
-.what ul{list-style:none;display:grid;gap:8px}
-.what ul li{position:relative;padding-left:20px;color:#3a3a3a;font-size:16px}
-.what ul li::before{content:"";position:absolute;left:0;top:.7em;width:8px;height:1px;background:#999}
+.xp>li{display:grid;grid-template-columns:130px minmax(0,1fr) minmax(0,1.25fr);gap:24px;align-items:baseline;padding:24px 0;border-top:1px solid var(--line)}
+.when{color:var(--mute);font-size:15px}
+.xp h4{font-size:19px;letter-spacing:-.02em;line-height:1.3}
+.xp h4 span{color:var(--mute);font-weight:400}
+.xp p{text-wrap:balance;color:#3a3a3a;font-size:16px;line-height:1.45}
 
 /* contact */
 .contact{overflow:hidden;background:var(--bg)}
@@ -130,9 +99,8 @@ footer .in{display:flex;justify-content:space-between;align-items:center;gap:16p
 @media(max-width:900px){
   .cards{grid-template-columns:1fr}
   .card .num{margin-bottom:34px}
-  .project,.fgrid{grid-template-columns:1fr}
-  .project.flip .shot{order:0}
-  .xp>li{grid-template-columns:1fr;gap:6px}
+  .fgrid{grid-template-columns:1fr}
+  .xp>li{grid-template-columns:1fr;gap:5px;padding:20px 0}
   .curves{opacity:.45;right:-40%}
 }
 @media(max-width:640px){
@@ -171,16 +139,9 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 @media(max-width:860px){.cgrid{grid-template-columns:1fr}.cform .row2{grid-template-columns:1fr}}
 .ccard.glasspanel{max-width:none}
 
-/* Work: one system */
-.project.one .shot{padding:6% 5%;gap:0}
-.project.one .mock.phone{width:24%;margin-right:-7%}
-.project.one .mock.desk{width:70%}
-.project.one .mock.desk.portal{position:absolute;width:38%;right:4%;bottom:7%;z-index:3}
-
 /* Work: screenshot tiles */
-.shot.pic,.project.one .shot.pic{padding:0;background:#05070a;border-color:rgba(255,255,255,.4)}
+.shot.pic{padding:0;background:#05070a;border-color:rgba(255,255,255,.4)}
 .shot.pic::before{display:none}
-.shot.pic.light{background:#ececec;border-color:rgba(255,255,255,.85)}
 .shot.pic img{width:100%;height:100%;object-fit:cover;display:block}
 /* compact first screen: hero + Why + start of Work visible without scrolling */
 .hero{min-height:0;padding:clamp(88px,12.5vh,116px) 0 clamp(26px,4vh,44px)}
@@ -198,8 +159,32 @@ a.shot:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,25
 .hero{min-height:clamp(440px,56vh,640px)}
 .hero .why{margin-top:10px;font-size:clamp(15px,1.25vw,17px);color:var(--mute);max-width:40em;line-height:1.5}
 #work>.in>h2{font-size:clamp(30px,3.6vw,48px);margin-bottom:10px}
-#work .project:first-of-type{margin-top:clamp(28px,4vh,48px)}
 .hero{min-height:clamp(400px,50vh,600px);padding-bottom:clamp(24px,3.5vh,40px)}
 #work{padding-top:clamp(26px,3.6vh,44px)}
 #work .sub{font-size:16px}
 .hero{min-height:70vh;min-height:70svh}
+
+#work{scroll-margin-top:52px}
+#work .sub{max-width:none}
+.shot.pic.light{background:#ececec;border-color:rgba(255,255,255,.85)}
+/* the four demos, side by side so a visitor sees the choice */
+.demos{display:grid;grid-template-columns:1fr 1fr;gap:clamp(34px,4vw,52px) clamp(24px,3vw,40px);margin-top:clamp(24px,3.4vh,36px)}
+.demo .shot{aspect-ratio:16/9}
+.demo .tag{margin-top:18px}
+.demo h3{font-size:clamp(24px,2.2vw,30px);letter-spacing:-.035em;margin:12px 0 6px}
+.demo p{color:var(--mute);font-size:16px;line-height:1.5;max-width:32em}
+.demo .ctas{margin-top:16px;gap:10px}
+.demo .btn.sm{margin-top:0}
+@media(max-width:720px){.demos{grid-template-columns:1fr}}
+
+/* a page of plain text */
+.plain{max-width:720px;margin:0 auto;padding:clamp(120px,16vh,160px) clamp(20px,4vw,40px) 90px}
+.plain h1{font-size:clamp(38px,5vw,60px)}
+.plain .lead{margin-top:16px}
+.plain h2{font-size:22px;letter-spacing:-.02em;margin:40px 0 8px}
+.plain p{color:#3a3a3a}
+.plain .choice{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px;font-size:15px}
+.plain .btn{border:0;cursor:pointer;font-family:inherit;color:var(--ink);margin:0}
+.plain [hidden]{display:none}
+.plain .fine{text-align:left;margin-top:48px}
+footer a{text-underline-offset:3px}

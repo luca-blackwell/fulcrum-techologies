@@ -47,6 +47,8 @@
 .fg-ctl button,.fg-end button,.fg-end a{height:36px;padding:0 14px;border-radius:11px;font-size:13px;font-weight:600;color:#dcdce6;background:rgba(255,255,255,.08)!important;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap}
 .fg-ctl button:hover,.fg-end button:hover,.fg-end a:hover{background:rgba(255,255,255,.15)!important}
 .fg-ctl button:disabled{opacity:.35;cursor:default}
+.fg-end .fg-talk{margin-left:auto;padding:0 6px;color:#b9b9c6;background:none!important;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:4px}
+.fg-end .fg-talk:hover{color:#fff;background:none!important}
 .fg-box .fg-ico{width:36px;padding:0}
 .fg-box .fg-next{background:#fff!important;color:#0b0b0c;min-width:76px}
 .fg-box .fg-next:hover{background:#e6e8ff!important}
