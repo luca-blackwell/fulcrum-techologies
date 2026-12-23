@@ -10,6 +10,7 @@ import { CITIES, HOME, cityOf } from '../../../public/atlas/js/cities.js';
 import { fit, pairs, payers, plans, readRoads, slowest, total, trip } from '../../../public/atlas/js/facts.js';
 import { damage } from '../../../public/atlas/js/damage.js';
 import { RECEIPTS } from '../../../public/atlas/js/receipts.js';
+import { sealed } from '../../../public/atlas/js/sealed.js';
 
 const file = (f) => { const b = readFileSync(new URL(`../../../public/atlas/${f}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const mapsOf = (c) => ['roads', 'places', 'evening'].map((n) => file(`data/${c}/${n}.bin`));
@@ -124,4 +125,17 @@ test('a road that holds the city together stays open', async () => {
   assert.equal(core.canClose(n), false);
   assert.equal(core.canClose(-1), false);
   assert.equal(core.plan({ at: [2000, -850], closed: n }), null);
+});
+
+test('a lost file gets one more try, and the seal goes with it', async () => {
+  const real = globalThis.fetch, seen = [];
+  const lose = (n) => { seen.length = 0; globalThis.fetch = async (_, o) => { seen.push(o); if (seen.length <= n) throw new TypeError('Failed to fetch'); return new Response('ok'); }; };
+  try {
+    lose(1);
+    assert.equal((await sealed('engine.wasm', 0)).byteLength, 2);
+    assert.ok(seen.length === 2 && seen.every((o) => o.integrity.startsWith('sha256-')));
+    lose(2);
+    await assert.rejects(sealed('engine.wasm', 0));
+    assert.equal(seen.length, 2);
+  } finally { globalThis.fetch = real; }
 });
