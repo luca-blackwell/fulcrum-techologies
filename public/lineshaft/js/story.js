@@ -5,6 +5,7 @@ import { LOTS } from './orders.js';
 import { app, actions, $, machineAt } from './state.js';
 import { ask, sign } from './sheet.js';
 import { runTour } from './tour.js';
+import { compact } from './util.js';
 
 export const TOUR_T = T0 + 960 + 260; // Tuesday 10:20 AM, when the grinder breaks
 const GRINDER = machineAt('GR'), BAD_STEEL = LOTS.findIndex((l) => l.id === 'BAR-2640');
@@ -24,7 +25,7 @@ const steps = [
   },
   {
     title: 'Then a text comes in', line: '“Grinder just made a bang and stopped.” It’s the only one they have, so the red orders will ship late.', why: 'Nothing is scripted. The whole week is simulated again.',
-    target: () => $(innerWidth < 760 ? '#score' : '#orders'), enter: async () => { actions.closePanel(); if (!app.events.length) { breakGrinder(); await wait(1600); } }, ms: 9000,
+    target: () => $(compact() ? '#score' : '#orders'), enter: async () => { actions.closePanel(); if (!app.events.length) { breakGrinder(); await wait(1600); } }, ms: 9000,
   },
   {
     title: 'Lineshaft finds the ways out', line: 'It simulates thousands of possible weeks and shows the cheapest ones.', why: 'Each price comes from a full simulation.',
