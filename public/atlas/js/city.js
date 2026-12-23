@@ -11,11 +11,8 @@ vec3 fogged(vec3 c, float d){ return mix(c, uFog, smoothstep(.28, 1., d / uFar))
 // The data covers a rectangle; fade to night before its edges show.
 const EDGE = `float edge(vec2 p){ vec2 a = smoothstep(vec2(-950., -6700.), vec2(-500., -6250.), p) * smoothstep(vec2(5150., 2300.), vec2(4650., 1500.), p); return a.x * a.y; }`;
 
-export async function loadCity(url, integrity) {
-  const r = await fetch(url, { integrity });
-  if (!r.ok) throw new Error(`city: ${r.status}`);
-  const raw = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  return new DataView(raw);
+export async function unzip(file) {
+  return new DataView(await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 
 export const sideways = () => (innerWidth > innerHeight * 1.2 ? -Math.PI / 2 : 0);

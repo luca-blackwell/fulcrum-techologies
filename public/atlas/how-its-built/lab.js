@@ -5,7 +5,7 @@ import { HOURS } from '../js/core.js';
 import { Engine } from '../js/engine.js';
 import { clock, fit, num, readRoads, total } from '../js/facts.js';
 import { RECEIPTS } from '../js/receipts.js';
-import { SEALS } from '../js/seals.js';
+import { sealed } from '../js/sealed.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -106,12 +106,6 @@ for (const id of ['e-seats', ...Object.keys(SWITCH)]) $(id).addEventListener('in
 new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); again(); } }).observe($('lab-evening'));
 
 // ---- against the real counts
-
-async function sealed(name) {
-  const r = await fetch(`../${name}`, { integrity: SEALS[name] });
-  if (!r.ok) throw new Error(`${name}: ${r.status}`);
-  return r.arrayBuffer();
-}
 
 /** One dot a road: counted cars to the right, cars in Atlas upwards. */
 function scatter(canvas, held, roads) {

@@ -2,17 +2,10 @@
 import { CITIES, FILES } from './cities.js';
 import { Core } from './core.js';
 import { damage } from './damage.js';
-import { SEALS } from './seals.js';
-
-/** Fetch one of our own files. The browser refuses it if a single byte differs from the seal. */
-async function file(name) {
-  const r = await fetch(new URL(`../${name}`, import.meta.url), { integrity: SEALS[name] });
-  if (!r.ok) throw new Error(`${name}: ${r.status}`);
-  return r.arrayBuffer();
-}
+import { sealed } from './sealed.js';
 
 let core, files;
-const load = (city) => (files ??= Promise.all(['engine.wasm', ...FILES.map((f) => `data/${city}/${f}`)].map(file)));
+const load = (city) => (files ??= Promise.all(['engine.wasm', ...FILES.map((f) => `data/${city}/${f}`)].map((f) => sealed(f))));
 
 async function open({ city }) {
   if (!Object.hasOwn(CITIES, city)) throw new Error('unknown city');

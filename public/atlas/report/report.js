@@ -4,19 +4,13 @@ import { readCode, writeCode } from '../js/code.js';
 import { SEATS } from '../js/core.js';
 import { Engine } from '../js/engine.js';
 import { FIXES, GUESSES, clock, dollars, fit, hours, minutes, nearest, num, pairs, payers, plans, readRoads, round, rush, slowest, streetOf, total, trip, withFixes } from '../js/facts.js';
-import { SEALS } from '../js/seals.js';
+import { json } from '../js/sealed.js';
 
 const $ = (id) => document.getElementById(id);
 const START = 'stadium-2560--900';
 const NIGHTS = 12;
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
 const sheet = []; // everything in the tables, for the download
-
-async function json(name) {
-  const r = await fetch(`../${name}`, { integrity: SEALS[name] });
-  if (!r.ok) throw new Error(`${name}: ${r.status}`);
-  return r.json();
-}
 
 /** rows are lists of words; a number from 0 to 1 at the end draws a bar. */
 function table(id, head, rows, best = -1) {
