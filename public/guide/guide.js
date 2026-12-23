@@ -6,7 +6,7 @@
 //
 //   const guide = createGuide({
 //     id: 'corva',                     // remembers who has seen the opening card
-//     base: '/demo/guide/',            // script.json and the recordings
+//     base: '/corva/guide/',            // script.json and the recordings
 //     kicker, sentence,                // the opening card
 //     stage: { what: [line, line], problem: [...], ... },
 //     prepare: async () => true,       // get the demo ready; false = page reloads

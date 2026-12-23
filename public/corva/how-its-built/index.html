@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="canonical" href="https://www.fulcrum.contact/demo/how-its-built/">
+<link rel="canonical" href="https://www.fulcrum.contact/corva/how-its-built/">
 <meta name="theme-color" content="#07080b">
 <link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
@@ -49,12 +49,12 @@
 <meta property="og:site_name" content="Fulcrum Technologies">
 <meta property="og:title" content="How Corva is built · Fulcrum">
 <meta property="og:description" content="An event log, an offline-first field app, live sync, a tamper-evident chain and one set of security rules on both sides. Try each one.">
-<meta property="og:url" content="https://www.fulcrum.contact/demo/how-its-built/">
-<meta property="og:image" content="https://www.fulcrum.contact/img/og-demo.jpg">
+<meta property="og:url" content="https://www.fulcrum.contact/corva/how-its-built/">
+<meta property="og:image" content="https://www.fulcrum.contact/img/og-corva.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://www.fulcrum.contact/img/og-demo.jpg">
+<meta name="twitter:image" content="https://www.fulcrum.contact/img/og-corva.jpg">
 </head>
 <body>
 <nav class="bnav">
@@ -64,7 +64,7 @@
       <a href="#log">Event log</a><a href="#offline">Offline</a><a href="#sync">Live sync</a><a href="#rules">Rules</a><a href="#chain">Tamper check</a><a href="#scale">Scale</a><a href="#security">Security</a><a href="#business">The business</a>
     </div>
     <span class="sp"></span>
-    <a class="pillb" href="/demo/">Open the demo</a>
+    <a class="pillb" href="/corva/">Open the demo</a>
   </div>
 </nav>
 
@@ -125,7 +125,7 @@
   <span class="k">"prev"</span>:  { <span class="k">"status"</span>: <span class="s">"scheduled"</span>, <span class="k">"checkin"</span>: <span class="k">null</span> },
   <span class="k">"baseV"</span>: <span class="n">3</span>, <span class="k">"t"</span>: <span class="s">"2026-12-21T15:02:11Z"</span> }</pre>
       <p>Side effects are derived, not stored twice: logging parts decrements stock in the fold; when stock crosses a reorder point, a <code>rec.create</code> for a draft purchase order is emitted, merged into an open draft for the same supplier if one exists.</p>
-      <span class="src">public/demo/js/data.js</span></div>
+      <span class="src">public/corva/js/data.js</span></div>
   </div>
 </section>
 
@@ -140,7 +140,7 @@
       <p><b>Outbox with ordered replay.</b> Offline actions are applied optimistically to a local snapshot and queued in <code>localStorage</code>, so they survive the app being killed. On reconnect the outbox is flushed strictly in order, one at a time.</p>
       <p><b>Field-level conflict detection.</b> Before each queued op is committed, it is compared with events from other actors since <code>offlineSince</code>. Overlapping fields (except monotonic status) stop the flush and surface a three-way choice; notes can be merged line by line. Both edits stay in the audit log either way.</p>
       <p>The phone also reacts to the browser's real <code>online</code>/<code>offline</code> events, so airplane mode on a real phone in a live session takes the same path.</p>
-      <span class="src">public/demo/js/field.js</span></div>
+      <span class="src">public/corva/js/field.js</span></div>
   </div>
   <div class="lab" id="lab-off">
     <div class="lh"><span class="t"><i></i>Live lab: lose signal</span><span class="hint">Same algorithm as the field app, on one job.</span><span class="sp"></span><button class="lbtn" id="o-reset">Reset</button><button class="lbtn pri" id="o-net">Turn off signal on the phone</button></div>
@@ -164,7 +164,7 @@
 client → event{e}                server → ack{id, seq, h}  + broadcast
                                  server → error{bad-event | rate}</div>
       <p><b>At-least-once delivery, exactly-once effect.</b> Unacknowledged events stay in a persisted pending queue and are re-sent after every reconnect (exponential backoff, 0.8 s × 2ⁿ up to 10 s). The <code>UNIQUE(id)</code> constraint and the client's id set make duplicates harmless. Messages are processed through a single promise chain, so the hash chain has one order even under concurrent sockets. Tabs in the same browser sync over <code>BroadcastChannel</code> with no server at all.</p>
-      <span class="src">src/worker.js · public/demo/js/live.js</span></div>
+      <span class="src">src/worker.js · public/corva/js/live.js</span></div>
   </div>
 </section>
 
@@ -182,7 +182,7 @@ client → event{e}                server → ack{id, seq, h}  + broadcast
         <li>Strings starting with <code>javascript:</code>, <code>vbscript:</code> or <code>data:</code> are refused, except base64 JPEG/PNG under 450 KB. SVG is refused because it can carry script.</li>
         <li>Rendering escapes everything; images go through <code>safeImg</code> even when they came from this device.</li>
       </ul>
-      <span class="src">public/demo/js/guard.js</span></div>
+      <span class="src">public/corva/js/guard.js</span></div>
   </div>
   <div class="lab" id="lab-guard">
     <div class="lh"><span class="t"><i></i>Live lab: try to break it</span><span class="hint">Edit the change, or pick an attack.</span></div>
@@ -229,7 +229,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
     <div class="eng"><span class="tag">For engineers</span>
       <p><b>List virtualisation</b>: a spacer of <code>N × rowHeight</code> keeps the native scrollbar honest; on scroll, one <code>requestAnimationFrame</code> computes the visible window (plus overscan) and replaces a translated container's rows. DOM size is O(viewport), not O(N). Lookups go through <code>Map</code> indexes (<code>byId</code>, <code>staffById</code>, <code>custById</code>), so a re-render doesn't scan arrays.</p>
       <p>No framework, no bundler: about 3,000 lines of ES modules served as-is, which is part of why the field app opens fast on one bar of signal.</p>
-      <span class="src">public/demo/js/office.js</span></div>
+      <span class="src">public/corva/js/office.js</span></div>
   </div>
   <div class="lab" id="lab-table">
     <div class="lh"><span class="t"><i></i>Live lab: 100,000 jobs</span><span class="hint">Scroll the list as fast as you like.</span><span class="sp"></span><button class="lbtn" id="v-jump">Jump somewhere random</button></div>
@@ -272,7 +272,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
         <li><b>Cash forecast</b>: unpaid invoices by due date, booked work, payroll runs and bills, week by week.</li>
         <li><b>Multi-tenant by configuration</b>: services, parts, checklists, wording, customers and the story live in one settings module; the platform code doesn't branch on industry.</li>
       </ul>
-      <span class="src">public/demo/js/biz.js · ops.js · industries.js</span></div>
+      <span class="src">public/corva/js/biz.js · ops.js · industries.js</span></div>
   </div>
 </section>
 
@@ -291,7 +291,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
         <li><b>Ask Corva</b>: a small intent parser (amounts, days, times, names) that maps to one of a fixed set of queries and prints its steps. Role rules still apply.</li>
         <li><b>Automations, reviews, equipment</b>: new record types (<code>autos</code>, <code>runs</code>, <code>reviews</code>) added to <code>guard.js</code>, so the server accepts exactly these and nothing else.</li>
       </ul>
-      <span class="src">public/demo/js/smart.js · route.js · grow.js</span></div>
+      <span class="src">public/corva/js/smart.js · route.js · grow.js</span></div>
   </div>
   <div class="lab" id="lab-route">
     <div class="lh"><span class="t"><i></i>Live lab: shortest route</span><span class="hint">The same route code the schedule uses, on stops you can shuffle.</span><span class="sp"></span><button class="lbtn" id="r-more">Add a stop</button><button class="lbtn" id="r-new">New stops</button></div>
@@ -328,7 +328,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
 
 <div class="end">
   <p>Built by one person, end to end.</p>
-  <a class="pillb" href="/demo/">Open the demo</a>
+  <a class="pillb" href="/corva/">Open the demo</a>
   <a class="pillb ghost" href="/sentinel/how-its-built/">How Sentinel is built</a>
   <a class="pillb ghost" href="/?from=corva#contact">Talk to Luca</a>
   <a class="pillb ghost" href="/#work">See the other demos</a>

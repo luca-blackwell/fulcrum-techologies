@@ -343,7 +343,7 @@ function act(j, what) {
   }
   if (what === 'remind') toast(`Reminder sent to ${esc(customer(j.customerId).contact)} (demo: no email is actually sent)`);
   if (what === 'pdf') { downloadBlob(invoicePdf(j), `${j.invoiceNo}.pdf`); trace('event', `Generated ${j.invoiceNo}.pdf in the browser${j.photos.length ? `, with ${j.photos.length} photo${j.photos.length > 1 ? 's' : ''} and the signature` : ''}`); }
-  if (what === 'copy') { navigator.clipboard?.writeText(location.origin + '/demo/#job=' + j.id); toast('Link copied'); }
+  if (what === 'copy') { navigator.clipboard?.writeText(location.origin + '/corva/#job=' + j.id); toast('Link copied'); }
 }
 
 function undoToast(e, msg) { toast(esc(msg), { label: 'Undo', run: () => { undo(e.id, me().id); toast('Undone'); } }); }

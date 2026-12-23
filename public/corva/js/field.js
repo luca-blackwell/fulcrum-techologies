@@ -64,7 +64,7 @@ function draw() {
   let body;
   if (F.screen === 'home') body = home(list);
   else body = detail(job(F.screen));
-  const ended = PHONE && live.status().state === 'ended' ? `<div class="sheet" role="dialog"><h3>This session has ended</h3><p class="muted">The demo on the other screen was reset or switched to another business. Scan the new code to join again.</p><a class="mbtn" href="/demo/">Open the full demo</a></div>` : '';
+  const ended = PHONE && live.status().state === 'ended' ? `<div class="sheet" role="dialog"><h3>This session has ended</h3><p class="muted">The demo on the other screen was reset or switched to another business. Scan the new code to join again.</p><a class="mbtn" href="/corva/">Open the full demo</a></div>` : '';
   el.innerHTML = `${PHONE ? '' : `<div class="sbar"><span class="clock">${clock()}</span><span class="net">${net}</span></div>`}${body}${F.conflict ? conflictSheet() : ''}${ended}`;
   el.querySelector('.pbody').scrollTop = keep;
   wire();
