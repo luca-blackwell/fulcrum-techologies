@@ -2,4 +2,3 @@
 node_modules/
 engine/target/
 __pycache__/
-tools/guide-face/*.task
