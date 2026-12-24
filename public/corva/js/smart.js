@@ -15,11 +15,7 @@ export const techList = () => db.staff.filter((s) => s.role === 'technician');
 
 // ---------- skills ----------
 // Which skill a service needs. null means anyone on the team can do it.
-const NEEDS = {
-  facilities: { 'Boiler service': /HVAC/, 'AC unit repair': /HVAC/, 'Electrical inspection': /Electrical/, 'Leak repair': /Plumbing/, 'Fire alarm test': /Fire/, 'LED lighting retrofit': /Electrical/, 'Ventilation clean': /HVAC/, 'Water heater install': /Plumbing/ },
-  logistics: { 'Refrigerated delivery': /Reefer/, 'Freight pickup': /Class A/, 'Liftgate delivery': /Liftgate/, 'Full truckload': /Class A/, 'Expedited LTL': /Class A/ },
-  home: { 'AC tune-up': /HVAC/, 'AC repair': /HVAC/, 'Furnace service': /HVAC/, 'Drain cleaning': /Plumbing/, 'Leak repair': /Plumbing/, 'Water heater replacement': /Plumbing|Water heaters/, 'Electrical panel upgrade': /Electrical/, 'Ceiling fan install': /Electrical/, 'Smart thermostat install': /Smart home|HVAC/ },
-}[IND.key];
+const NEEDS = { 'Boiler service': /HVAC/, 'AC unit repair': /HVAC/, 'Electrical inspection': /Electrical/, 'Leak repair': /Plumbing/, 'Fire alarm test': /Fire/, 'LED lighting retrofit': /Electrical/, 'Ventilation clean': /HVAC/, 'Duct replacement': /HVAC/, 'Water heater install': /Plumbing/ };
 export const skillFor = (svc) => NEEDS[svc] || null;
 export const skillName = (svc) => { const r = skillFor(svc); return r ? r.source.split('|')[0] : null; };
 export const canDo = (tech, svc) => { const r = skillFor(svc); return !r || r.test(tech.skills || ''); };
@@ -50,7 +46,7 @@ export function candidates(job, startIso = job.start) {
   const t0 = performance.now();
   const start = new Date(startIso).getTime(), stop = start + job.hours * H;
   const day = new Date(start);
-  const to = at(job);
+  const to = job.spot || at(job);
   const ranked = [], excluded = [];
   for (const t of techList()) {
     if (!canDo(t, job.svc || job.title)) { excluded.push({ tech: t, why: `no ${skillName(job.svc || job.title)} skill` }); continue; }
@@ -65,7 +61,7 @@ export function candidates(job, startIso = job.start) {
     const past = db.jobs.filter((j) => j.techId === t.id && j.customerId === job.customerId && DONE.includes(j.status)).length;
     const wk = weekHours(t.id, day) + job.hours;
     const ot = Math.max(0, wk - 40);
-    const score = Math.round(100 - drive * 1.1 - load * 3 + Math.min(past, 5) * 3 - ot * 4 + (t.id === 't1' ? 0 : 0));
+    const score = Math.round(100 - drive * 1.1 - load * 3 + Math.min(past, 5) * 3 - ot * 4);
     const why = [`${drive} min drive from ${prev ? customer(prev.customerId).name : 'the yard'}`, `${load ? load + ' h booked that day' : 'nothing else booked that day'}`];
     if (past) why.push(`has done ${past} job${past > 1 ? 's' : ''} for ${customer(job.customerId).name}`);
     if (ot) why.push(`would go ${Math.round(ot * 10) / 10} h into overtime`);
@@ -122,39 +118,35 @@ export function optimizeAll(day) {
 // ---------- online booking ----------
 // Open times for a new job, from real gaps in the team's days. Each time is
 // checked with the same rules as smart dispatch, and the best person is named.
-export function openSlots(svc, siteId, customerId, days = 6) {
+export function openSlots(svc, siteId, customerId, days = 6, { spot: where, hours = [8, 9, 10, 11, 13, 14, 15], from = 1, per = 3 } = {}) {
   const s = IND.services.find((x) => x.name === svc) || IND.services[0];
   const out = [];
-  for (let d = 1; out.length < 9 && d <= days + 2; d++) {
+  for (let d = from; out.length < 9 && d <= days + 2; d++) {
     const day = new Date(TODAY.getTime() + d * DAY);
     if (day.getDay() === 0) continue;
     const dayOut = [];
-    for (const h of [8, 9, 10, 11, 13, 14, 15]) {
+    for (const h of hours) {
       if (h + s.hrs > 18) continue;
-      const st = new Date(day); st.setHours(h, 0, 0, 0);
-      const fake = { id: 'J-0', title: svc, svc, hours: s.hrs, siteId, customerId, start: st.toISOString() };
+      const st = new Date(day); st.setHours(h, (h % 1) * 60, 0, 0);
+      const fake = { id: 'J-0', title: svc, svc, hours: s.hrs, siteId, customerId, spot: where, start: st.toISOString() };
       const c = candidates(fake);
       if (c.ranked.length) dayOut.push({ start: st.toISOString(), tech: c.ranked[0].tech, score: c.ranked[0].score, drive: c.ranked[0].drive, free: c.ranked.length });
     }
     dayOut.sort((a, b) => b.score - a.score);
-    out.push(...dayOut.slice(0, 3).sort((a, b) => a.start.localeCompare(b.start)));
+    out.push(...dayOut.slice(0, per).sort((a, b) => a.start.localeCompare(b.start)));
   }
   return out.slice(0, 9);
 }
 
 // ---------- equipment at each site ----------
-const KINDS = {
-  facilities: [['Boiler', ['Boiler service', 'Leak repair']], ['Rooftop AC unit', ['AC unit repair', 'Ventilation clean']], ['Fire alarm panel', ['Fire alarm test']], ['Elevator', ['Elevator safety check']], ['Water heater', ['Water heater install', 'Leak repair']], ['Electrical panel', ['Electrical inspection', 'LED lighting retrofit']]],
-  logistics: [['Loading dock', ['Pallet delivery', 'Freight pickup', 'Full truckload']], ['Cold room', ['Refrigerated delivery']], ['Dock leveler', ['Liftgate delivery', 'Expedited LTL']], ['Returns cage', ['Returns pickup', 'Warehouse transfer']]],
-  home: [['Central AC', ['AC tune-up', 'AC repair']], ['Furnace', ['Furnace service']], ['Water heater', ['Water heater replacement', 'Leak repair']], ['Electrical panel', ['Electrical panel upgrade', 'Ceiling fan install']], ['Thermostat', ['Smart thermostat install']], ['Main drain', ['Drain cleaning']]],
-}[IND.key];
-const MAKES = { Boiler: ['Weil-McLain', 'Lochinvar'], 'Rooftop AC unit': ['Carrier', 'Trane'], 'Fire alarm panel': ['Notifier', 'Edwards'], Elevator: ['Otis', 'Schindler'], 'Water heater': ['Rheem', 'A. O. Smith'], 'Electrical panel': ['Square D', 'Eaton'], 'Loading dock': ['Dock 1-4', 'Dock A-C'], 'Cold room': ['Kolpak', 'Polar King'], 'Dock leveler': ['Rite-Hite', 'Blue Giant'], 'Returns cage': ['Cage B', 'Cage 2'], 'Central AC': ['Carrier', 'Lennox'], Furnace: ['Goodman', 'Trane'], Thermostat: ['ecobee', 'Nest'], 'Main drain': ['Cast iron', 'PVC'] };
-export const FINDINGS = IND.key === 'logistics' ? ['Damaged dock plate, needs repair', 'Door seal worn, losing cold air', 'Pallets blocking the fire exit'] : ['Worn part, replace soon', 'Small leak found', 'Near end of life, plan a replacement', 'Safety issue, fix now'];
+const KINDS = [['Boiler', ['Boiler service', 'Leak repair']], ['Rooftop AC unit', ['AC unit repair', 'Ventilation clean', 'Duct replacement']], ['Fire alarm panel', ['Fire alarm test']], ['Elevator', ['Elevator safety check']], ['Water heater', ['Water heater install', 'Leak repair']], ['Electrical panel', ['Electrical inspection', 'LED lighting retrofit']]];
+const MAKES = { Boiler: ['Weil-McLain', 'Lochinvar'], 'Rooftop AC unit': ['Carrier', 'Trane'], 'Fire alarm panel': ['Notifier', 'Edwards'], Elevator: ['Otis', 'Schindler'], 'Water heater': ['Rheem', 'A. O. Smith'], 'Electrical panel': ['Square D', 'Eaton'] };
+export const FINDINGS = ['Worn part, replace soon', 'Small leak found', 'Near end of life, plan a replacement', 'Safety issue, fix now'];
 
 const assetCache = new Map();
 export function assetsAt(siteObj) {
   if (assetCache.has(siteObj.id)) return assetCache.get(siteObj.id);
-  const h = hash(siteObj.id + IND.key);
+  const h = hash(siteObj.id + 'facilities');
   const n = 1 + (h % 3);
   const list = [];
   for (let k = 0; k < n; k++) {
@@ -190,7 +182,7 @@ export function reviews() {
     const r = h % 37 === 0 ? 2 : h % 11 === 0 ? 3 : h % 4 === 0 ? 4 : 5;
     seeded.push({ id: 'rv' + j.id, jobId: j.id, techId: j.techId, customerId: j.customerId, stars: r, text: SAY[r][h % SAY[r].length], at: j.paidAt });
   }
-  return [...db.reviews.map((x) => ({ ...x, mine: true })), ...seeded].sort((a, b) => b.at.localeCompare(a.at));
+  return [...db.reviews.map((x) => ({ ...x, mine: !x.old })), ...seeded].sort((a, b) => b.at.localeCompare(a.at));
 }
 const SAY = { 2: ['Came late and had to come back a second time.', 'Work was fine but nobody told us they were running late.'], 3: ['Got the job done, took longer than quoted.', 'OK overall. Left a bit of a mess.'], 4: ['Good work, on time.', 'Quick and friendly. Would book again.', 'Solid job, fair price.'], 5: ['Explained everything and cleaned up after. Great.', 'On time, fast and the photos in the portal were a nice touch.', 'Best service we have had. Booked the next visit already.', 'Fixed it first time.'] };
 export function ratingOf(list) { return list.length ? list.reduce((s, r) => s + r.stars, 0) / list.length : 0; }
@@ -221,9 +213,7 @@ export const poTotal = (o) => o.lines.reduce((s, l) => s + (part(l.sku)?.cost ||
 
 // ---------- quote options ----------
 // Good, better, best. The first option is the quote as the office wrote it.
-const EXTRA = IND.key === 'logistics'
-  ? [['Text updates and photo proof of delivery', 0.06], ['Guaranteed time window, 2 hours', 0.14]]
-  : [['Premium parts with a 2-year warranty', 0.12], ['Check-up visit in 6 months', 0.1]];
+const EXTRA = [['Premium parts with a 2-year warranty', 0.12], ['Check-up visit in 6 months', 0.1]];
 export function quoteOptions(q) {
   const base = q.lines.reduce((s, l) => s + l.q * l.p, 0);
   const add = (n) => EXTRA.slice(0, n).map(([d, f]) => ({ d, q: 1, p: Math.round((base * f) / 5) * 5 }));

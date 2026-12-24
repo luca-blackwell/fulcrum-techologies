@@ -1,0 +1,30 @@
+{
+  "night": [
+    ["s", "Corva Facilities. You're talking to the AI assistant, how can I help?"],
+    ["c", "Hi, um, water is pouring through the ceiling in one of our apartments. I think a pipe burst."],
+    ["s", "Okay, first let's stop the water. Find the main valve, where the pipe enters the building, and turn it all the way to the right."],
+    ["c", "Hang on. Got it. Yes, it's slowing down."],
+    ["s", "Well done. Keep people away from the wet area. I can have a plumber there at seven thirty in the morning. Does that work?"],
+    ["c", "Yes please. How much is that going to cost?"],
+    ["s", "A leak repair starts from a hundred and twenty dollars, and you see the price before any work starts. What's your name, and where are you?"],
+    ["c", "Priya Shah, Juniper Row Apartments, twenty-two ten East Sixth Street."],
+    ["s", "Thank you, Priya. You're booked for seven thirty, and I just texted you the details. If the water starts again, call back and I'll wake up the person on duty."],
+    ["c", "That's amazing. Thank you so much."]
+  ],
+  "film": [
+    ["n", "It's two in the morning, and a pipe just burst above room two fourteen."],
+    ["n", "Most companies send you to voicemail. We pick up, help you stop the water, and book a plumber while you're still on the phone."],
+    ["n", "If it's a broken duct, you don't wait two weeks for a supplier. We cut it, bend it and weld it in our own workshop."],
+    ["n", "You see your technician on a map, the price before we start, and photos when it's done."],
+    ["n", "And everything we fix is covered for twelve months."],
+    ["n", "Corva Facilities, in Austin. Book your first visit today."]
+  ],
+  "field": [
+    ["m", "The condenser fan just hums and won't start. What do I check?"],
+    ["s", "Cut the power and check it is off with a meter. Discharge the run capacitor before touching it. Measure it: replace it if it reads more than 6% below the number on its label."],
+    ["m", "There's ice all over the coil. What now?"],
+    ["s", "Turn cooling off and run only the fan until the ice is gone. Then check in this order: dirty filter, closed vents, dirty coil, slow blower. Only when airflow is right, check the refrigerant charge."],
+    ["m", "The breaker trips the second I reset it. Can I fit a bigger one?"],
+    ["s", "Unplug everything on the circuit and reset once. If it holds, add loads back one by one. If it trips at once, there is a short: test the circuit with the power off. Never fit a bigger breaker to stop the tripping."]
+  ]
+}

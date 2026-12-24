@@ -1,4 +1,4 @@
-# Runs the Lineshaft tests on every pull request and on main.
+# Runs all tests on every pull request and on main.
 name: Tests
 on:
   pull_request:

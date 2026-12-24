@@ -1,11 +1,12 @@
-import { db, load, reset, updateJob, IND, SEED_NOW, ownEvents, clearLocal, esc, CATALOG } from './data.js';
+import { db, load, reset, updateJob, IND, SEED_NOW, ownEvents, clearLocal, esc, CATALOG, rec } from './data.js';
 import * as ops from './ops.js';
-import { mountOffice, openJob, route, setRole, S } from './office.js';
+import { mountOffice, openJob, openPage, route, setRole, S } from './office.js';
+import { waiting } from './ai/team.js';
+import { helpApi } from './ai/field-help.js';
 import { mountField, fieldApi, setOnline, resolve, F } from './field.js';
 import { mountPortal, portalApi } from './portal.js';
 import { mountHood, toggle as toggleHood } from './hood.js';
 import { toast, ic, openOverlay, closeOverlay } from './ui.js';
-import { INDUSTRIES } from './industries.js';
 import * as live from './live.js';
 import { createGuide } from '/guide/guide.js';
 
@@ -23,14 +24,6 @@ if (CFG.phoneMode) document.body.classList.add('phonemode');
 if (CFG.notice) setTimeout(() => toast(esc(CFG.notice)), 400);
 
 // ---------- top bar controls ----------
-const indSel = document.getElementById('ind');
-indSel.innerHTML = Object.values(INDUSTRIES).map((i) => `<option value="${i.key}" ${i.key === IND.key ? 'selected' : ''}>${i.label}</option>`).join('');
-indSel.onchange = () => {
-  if (live.room()) live.leave({ end: true });
-  localStorage.setItem('corva-industry', indSel.value);
-  const u = new URL(location.href); u.searchParams.delete('industry'); u.searchParams.delete('room');
-  setTimeout(() => location.replace(u.pathname + u.search + u.hash), live.room() ? 200 : 0);
-};
 const hoodB = document.getElementById('hoodb');
 hoodB.insertAdjacentHTML('afterbegin', ic('code'));
 hoodB.onclick = () => toggleHood();
@@ -66,7 +59,7 @@ async function openPhone() {
   try {
     if (!live.room()) {
       const id = live.newRoomId();
-      await live.join(id, { kind: 'desktop', init: { meta: { industry: IND.key, now: SEED_NOW }, events: ownEvents() } });
+      await live.join(id, { kind: 'desktop', init: { meta: { now: SEED_NOW }, events: ownEvents() } });
       sessionStorage.setItem('corva-room', id);
     }
     const url = `${location.origin}/corva/?room=${live.room()}`;
@@ -100,7 +93,7 @@ document.getElementById('hintx').onclick = () => { hint.classList.add('gone'); l
 sizeHint(); addEventListener('resize', sizeHint);
 
 document.getElementById('reset').onclick = () => reset();
-document.getElementById('hinttext').innerHTML = `One system running all of ${esc(IND.company)}, a fictional company: the office, the field and the clients. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/corva/how-its-built/">how it's built</a>.`;
+document.getElementById('hinttext').innerHTML = `One system running all of ${esc(IND.company)}, a fictional company: the office, the workshop, the field, sales and the clients, with AI that works inside its limits. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/corva/how-its-built/">how it's built</a>.`;
 
 const h = location.hash.slice(1);
 if (CFG.phoneMode) setView('field');
@@ -201,7 +194,7 @@ async function story() {
     coach('#office .mbody .po', '14 · Stock reorders itself', used ? `${tech} used the last spare ${used.name.toLowerCase()}, so a purchase order to ${used.supplier} was drafted. Finance approves it with one click.` : 'Parts come off stock as the field app logs them, and low items get a purchase order drafted automatically.', 'left');
     await sleep(4800);
     route('audit'); await sleep(300);
-    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or switch the business at the top left.', 'right');
+    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or call the AI receptionist.', 'right');
     await sleep(6500);
   } catch { /* stopped */ }
   endCoach(); running = false; cancel = false;
@@ -213,50 +206,64 @@ const el = (s) => document.querySelector(s);
 // What happens on screen while the guide talks. Her words are in
 // guide/script.json, the box itself in /guide/guide.js. The longer story above
 // stays available as "Full story".
-const clean = () => { const j = db.byId.get(STORY_JOB); return j.status === 'scheduled' && !j.enRoute && !F.outbox.length && F.online; };
-let qid = null; // the quote the customer asks for in this run
-const quote = () => db.quotes.find((q) => q.id === qid);
+const clean = () => { const j = db.byId.get(STORY_JOB); return waiting().length > 0 && !rec('shop', 'SH-1') && !db.calls.some((c) => c.night) && j.status === 'scheduled' && !j.enRoute && !F.outbox.length && F.online; };
 const company = () => setView(wide() ? 'all' : 'office');
-const costInView = () => { const b = el('.drawer .db'), c = el('.drawer .cost'); if (b && c) b.scrollTop += c.getBoundingClientRect().top - b.getBoundingClientRect().top - 90; };
-const inView = (sel) => el(sel)?.scrollIntoView({ block: 'center' });
+// Opens an office page, waits until it is loaded and gives back its controls.
+const open = async (r) => { closeOverlay(); portalApi.chat.close(); setView('office'); if (S.role !== 'owner') setRole('owner'); if (S.route !== r) route(r); const m = await openPage(r); await new Promise((ok) => setTimeout(ok, 60)); return m; };
+const inOffice = (sel) => el(`#office ${sel}`) || el('#office .mbody');
+// On a phone the cards are stacked, so bring the one she talks about into view.
+const near = (sel) => { if (!wide()) toTop(`#office ${sel}`); };
+const wait = async (sel, ms = 3000) => { for (let t = 0; !el(sel) && t < ms; t += 60) await new Promise((r) => setTimeout(r, 60)); return el(sel); };
+const toTop = (sel) => { const m = el('#office .mbody'), t = el(sel); if (m && t) m.scrollTop += t.getBoundingClientRect().top - m.getBoundingClientRect().top - 14; };
+const story14 = async (sleep) => { // Mike's visit without signal, start to finish
+  fieldApi.onMyWay(STORY_JOB); await sleep(500); fieldApi.checkIn(STORY_JOB); await sleep(900);
+  setOnline(false); await sleep(500); fieldApi.tick(STORY_JOB); await sleep(350); fieldApi.photo(STORY_JOB); await sleep(400); fieldApi.sign(STORY_JOB);
+  const pb = el('#phone .pbody'); if (pb) pb.scrollTop = 9999;
+  const note = el('#nt'); if (note) { note.value = IND.story.techNote; fieldApi.draft(STORY_JOB).note = note.value; }
+  await sleep(350); fieldApi.complete(STORY_JOB); await sleep(700); setOnline(true); await syncedJob(); if (F.conflict) resolve('merge');
+};
+let night;
 const stageFor = {
   what: [
     { enter() { closeOverlay(); company(); setRole('owner'); route('dash'); } },
-    { enter: company, point: () => (wide() ? stage : el('#office')) },
+    { async enter() { (await open('shop')).shopApi.play(true); }, point: () => inOffice('.floor') },
+    { async enter() { await open('ai'); await wait('#office .agents'); }, point: () => inOffice('.agents') },
   ],
   problem: [
-    { async enter({ first, sleep }) { closeOverlay(); setView('portal'); if (first) portalApi.ask(); await sleep(400); }, point: () => el('#askf') || el('#portalview') },
-    { enter() { closeOverlay(); setView('portal'); }, point: () => el('#askf textarea') || el('#portalview') },
+    { async enter({ first }) { night = (await open('desk')).deskApi; if (first) night.reset(); night.tab('night'); await wait('#n-play'); toTop('#office .nightgrid'); }, point: () => inOffice('.callbox') },
+    { async enter() { night = (await open('desk')).deskApi; await wait('#n-play'); toTop('#office .nightgrid'); }, point: () => inOffice('#n-play') },
+    { async enter() { closeOverlay(); setView('office'); route('jobs'); }, point: () => el('#office .mbody') },
   ],
   does: [
-    { async enter({ first, sleep }) { closeOverlay(); if (first) { qid = portalApi.request(); await sleep(500); } setView('office'); setRole('owner'); route('quotes'); await sleep(300); }, point: () => el(`#office [data-q="${qid}"]`) || el('#office .mbody') },
-    { async enter({ sleep }) { setView('office'); ops.openQuote(qid); await sleep(300); }, point: () => el('.modal.wide .qt') },
+    { async enter({ first }) { night = (await open('desk')).deskApi; night.tab('night'); await wait('#n-play'); if (first) night.start({ muted: true }); toTop('#office .nightgrid'); }, point: () => inOffice('.callbox') },
+    { async enter() { night = (await open('desk')).deskApi; night.tab('night'); await wait('#n-play'); if (!el('#n-skip')?.hidden) night.skip(); toTop('#office .nightgrid'); near('#n-side'); }, point: () => inOffice('#n-side') },
+    { async enter({ first, sleep }) { closeOverlay(); setView('portal'); portalApi.photo(false); if (first) portalApi.chat.fresh('visitor'); const c = await portalApi.chat.open('visitor'); await sleep(200); if (first) { await c?.say('We already have a company for this'); } }, point: () => portalApi.chat.el(),
+      async during({ first, sleep }) { if (!first) return; await sleep(2300); const c = await portalApi.chat.open('visitor'); await c?.say('That sounds expensive'); } },
+    { async enter({ first, sleep }) { portalApi.chat.close(); setView('portal'); portalApi.ask(); await sleep(200); await portalApi.photo(true); await wait('.ph-pick,.ph-res'); if (first) { await sleep(300); el('.ph-pick [data-k]')?.click(); } await sleep(200); el('#phbox')?.scrollIntoView({ block: 'center' }); }, point: () => el('.ph-res') || el('#phbox') },
+    { async enter({ first }) { const s = (await open('shop')).shopApi; if (first) s.reset(); s.play(true); toTop('.floor'); }, point: () => inOffice('.floor') },
+    { async enter({ first }) { const s = (await open('shop')).shopApi; s.play(false); if (first) { s.at(200); s.tell('The press brake is down for 3 hours'); } await wait('#office .pl3', 800); el('#office .mbody').scrollTop = 0; }, point: () => inOffice('.pl3') },
+    { async enter({ first }) { const l = (await open('leads')).leadsApi; if (first) l.ask('Hotels with more than 50 people'); await wait('#office .ldr'); near('.funnel'); }, point: () => inOffice('.funnel'), async during({ first }) { if (first) (await openPage('leads')).leadsApi.look(); } },
+    { async enter() { const o = (await open('outreach')).outreachApi; o.tab('mail'); await wait('#m-check .mcheck'); near('.mform'); }, point: () => inOffice('.mform') },
+    { async enter() { const c = (await open('content')).contentApi; c.tab('film'); await wait('#f-cv'); c.quiet(); }, point: () => inOffice('.fbox') },
   ],
   decide: [
-    { enter() { setView('office'); if (!el('#qf')) ops.openQuote(qid); el('#qf .btn.pri')?.scrollIntoView({ block: 'nearest' }); }, point: () => el('#qf .btn.pri') || el('.modal.wide') || el('#office .mbody'),
-      wait: { done: () => quote()?.status !== 'requested' && quote()?.status !== 'draft', press: () => el('#qf')?.requestSubmit() } },
+    { async enter() { await open('ai'); await wait('#office .agents'); el('#office .mbody').scrollTop = 0; }, point: () => inOffice('#aiq') },
+    { async enter({ sleep }) { await open('ai'); await wait('#office .agents'); el('#office .mbody').scrollTop = 0; left = waiting().length; await sleep(50); }, point: () => el('#aiq [data-ok]') || inOffice('#aiq'),
+      wait: { done: () => waiting().length < left || !left, press: () => el('#aiq [data-ok]')?.click() } },
   ],
   result: [
-    { async enter({ sleep }) { await sleep(500); closeOverlay(); setView('portal'); if (quote().status === 'sent') portalApi.sign(qid); await sleep(300); }, point: () => el('#signf') || el('#portalview'),
-      async during({ first, sleep }) { if (!first) return; await sleep(1200); inView('#qpad'); await sleep(300); portalApi.autoSign(); inView('#qpad'); await sleep(1900); portalApi.accept(qid); await sleep(700); } },
-    { async enter({ sleep }) { closeOverlay(); setView('field'); fieldApi.open(STORY_JOB); await sleep(300); }, point: () => el('.phone'),
-      async during({ first, sleep }) {
-        if (!first) return;
-        fieldApi.onMyWay(STORY_JOB); await sleep(600); fieldApi.checkIn(STORY_JOB); await sleep(1100);
-        setOnline(false); await sleep(600); fieldApi.tick(STORY_JOB); await sleep(400); fieldApi.photo(STORY_JOB); await sleep(500); fieldApi.sign(STORY_JOB);
-        const pb = el('#phone .pbody'); if (pb) pb.scrollTop = 9999;
-        const note = el('#nt'); if (note) { note.value = IND.story.techNote; fieldApi.draft(STORY_JOB).note = note.value; }
-        await sleep(400); fieldApi.complete(STORY_JOB); await sleep(1000); setOnline(true); await syncedJob();
-        if (F.conflict) resolve('merge');
-      } },
-    { async enter({ first, sleep }) {
-      if (first) { setView('office'); openJob(STORY_JOB); await sleep(200); el('.drawer [data-act="invoice"]')?.click(); await sleep(300); }
-      setView('portal'); if (first) portalApi.pay(STORY_JOB); await sleep(200);
-    }, point: () => el('#portalview .pay') || el('#portalview'), async during({ first, sleep }) { if (!first) return; await sleep(2400); portalApi.submitPay(STORY_JOB); await sleep(1500); } },
-    { async enter({ sleep }) { setView('office'); openJob(STORY_JOB); await sleep(300); costInView(); await sleep(200); }, point: () => el('.drawer .cost') || el('.drawer') },
+    { async enter({ sleep }) { await open('ai'); await sleep(200); const r = [...document.querySelectorAll('#office .li.act')].find((x) => /Approved/.test(x.textContent)); if (r && !r.nextElementSibling?.classList.contains('trace-d')) r.click(); await sleep(60); el('#office .trace-d')?.scrollIntoView({ block: 'center' }); }, point: () => el('#office .trace-d') || inOffice('.agents') },
+    { async enter({ sleep }) { closeOverlay(); setView('field'); fieldApi.open(STORY_JOB); helpApi.quiet('There is ice all over the coil. What now?'); fieldApi.redraw(); await sleep(200); }, point: () => el('.hsheet') || el('.phone') },
+    { async enter({ sleep }) { closeOverlay(); helpApi.close(); setView('field'); fieldApi.open(STORY_JOB); await sleep(200); }, point: () => el('.phone'), async during({ first, sleep }) { if (first) await story14(sleep); } },
+    { async enter() { await open('bills'); await wait('#office .paper'); near('.paper'); }, point: () => inOffice('.paper') },
+    { async enter() { await open('chase'); await wait('#office .dayl'); toTop('#office .split'); near('.dayl'); }, point: () => el('#office .bubble') || inOffice('.split') },
+    { async enter() { closeOverlay(); setView('office'); route('customers'); }, point: () => inOffice('#ccast') },
+    { async enter() { closeOverlay(); setView('office'); route('assets'); near('#fcast'); }, point: () => inOffice('#fcast') },
+    { async enter() { closeOverlay(); setView('office'); route('dash'); }, point: () => inOffice('.brief') },
   ],
-  yours: [{ enter: company }],
+  yours: [{ enter() { portalApi.photo(false); portalApi.calm(); company(); } }, { enter: company }],
 };
+let left = 0;
 // The phone sends its saved changes one by one. Resolves when it's done.
 async function syncedJob() { for (let i = 0; i < 80 && (F.outbox.length || F.syncing) && !F.conflict; i++) await new Promise((r) => setTimeout(r, 100)); }
 
@@ -264,7 +271,8 @@ const guide = createGuide({
   id: 'corva',
   base: '/corva/guide/',
   kicker: 'Live demo · Built by Fulcrum',
-  sentence: `<b>${esc(IND.company)}</b> is a made-up company with ${parseInt(IND.size, 10)} people. One system runs all of it.`,
+  sentence: `<b>${esc(IND.company)}</b> is a made-up company with ${parseInt(IND.size, 10)} people. One system runs all of it, with AI that answers, sells, plans and checks.`,
+  length: 'Two and a half minutes, with sound and subtitles',
   stage: stageFor,
   built: '/corva/how-its-built/',
   uncounted: CFG.phoneMode,

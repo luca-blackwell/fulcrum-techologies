@@ -5,6 +5,7 @@ import { invoicePdf, downloadBlob } from './pdf.js';
 import { openSlots, quoteOptions, DEPOSIT } from './smart.js';
 import { spot, YARD } from './biz.js';
 import { trace } from './trace.js';
+import { mountChat, chatApi } from './portal-chat.js';
 
 const CLIENT = 'c1';
 const ACTOR = 'client:c1';
@@ -14,6 +15,7 @@ let el;
 export function mountPortal(node) {
   el = node;
   draw();
+  mountChat(el.parentElement, portalApi);
   setInterval(tick, 1000);
   on((e) => {
     draw();
@@ -86,6 +88,8 @@ function draw() {
   if (af) {
     el.querySelector('#aback').onclick = () => { P.asking = false; draw(); };
     af.onsubmit = (e) => { e.preventDefault(); request(af.s.value, af.d.value, af.w.value, af.site.value); };
+    el.querySelector('#phb').onclick = () => photo(!P.photo);
+    if (P.photo && eye) photoInto(el.querySelector('#phbox'));
     af.s.onchange = () => { P.svc = af.s.value; P.slot = null; P.desc = af.d.value; draw(); };
     af.site.onchange = () => { P.site = af.site.value; P.slot = null; P.desc = af.d.value; draw(); };
     el.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => { P.slot = +b.dataset.slot; P.desc = af.d.value; draw(); }));
@@ -127,6 +131,7 @@ function askView(c) {
   const sel = P.slot != null ? list[P.slot] : null;
   const day = (iso) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   return `<div class="psec"><button class="back" id="aback">${ic('back')}Back</button><h3>Request new work</h3>
+  <button type="button" class="btn photob" id="phb" aria-expanded="${!!P.photo}">${ic('cam')}Show us with a photo</button><div id="phbox" ${P.photo ? '' : 'hidden'}></div>
   <form class="pay" id="askf"><label>What do you need?<select name="s">${SERVICES.map((x) => `<option ${x.name === svc ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>
   <label>Where<select name="site">${c.sites.map((x) => `<option value="${x.id}" ${x.id === siteId ? 'selected' : ''}>${esc(x.name)} · ${esc(x.address.split(',')[0])}</option>`).join('')}</select></label>
   <label>Tell us more<textarea name="d" rows="3">${esc(P.desc ?? IND.request.text)}</textarea></label>
@@ -229,9 +234,16 @@ function autoSignQuote() {
   g.stroke(); P.sigImg = cv.toDataURL(); P.sig = P.sigImg; el.querySelector('#acc').disabled = false;
 }
 
-export function request(svc, text, when, siteId) {
+// The photo reader is only loaded when someone opens it.
+let eye = null;
+async function photo(open = true) {
+  P.photo = open; if (open) eye ||= await import('./ai/photo.js');
+  draw(); return eye;
+}
+function photoInto(box) { eye.photoView(box, (svc, text, img) => { P.photo = false; request(svc, text, 'This week', P.site, img); }); }
+export function request(svc, text, when, siteId, photo = null) {
   const id = nextId('quotes', 'Q-'), c = customer(CLIENT);
-  createRec('quotes', id, { customerId: CLIENT, siteId: siteId || c.sites[0].id, title: svc, svc, status: 'requested', lines: [], total: 0, request: `${text} (${when.toLowerCase()})`, createdAt: new Date().toISOString(), sentAt: null, acceptedAt: null, signature: null, signedBy: null, jobId: null }, ACTOR, `requested a quote for ${svc.toLowerCase()}`);
+  createRec('quotes', id, { customerId: CLIENT, siteId: siteId || c.sites[0].id, title: svc, svc, status: 'requested', lines: [], total: 0, request: `${text} (${when.toLowerCase()})`, ...(photo && { photo }), createdAt: new Date().toISOString(), sentAt: null, acceptedAt: null, signature: null, signedBy: null, jobId: null }, ACTOR, `requested a quote for ${svc.toLowerCase()}`);
   P.asking = false; draw();
   toast(`Request sent. ${esc(IND.company)} will send a quote here.`);
   return id;
@@ -276,4 +288,4 @@ export function pay(id) {
   }, 1300);
 }
 
-export const portalApi = { book, rate: (id, n) => { P.rate = id; P.stars = n; draw(); }, sendReview, pay: (id) => { P.paying = id; draw(); }, submitPay: (id) => pay(id), approve: approveJob, root: () => el, ask: () => { P.asking = true; draw(); el.scrollTop = 0; }, request: () => { const f = el.querySelector('#askf'); return request(f.s.value, f.d.value, f.w.value, f.site.value); }, sign: (id) => { P.signing = id; draw(); el.scrollTop = 0; }, autoSign: autoSignQuote, accept };
+export const portalApi = { calm: () => { P.asking = false; P.photo = false; draw(); }, chat: chatApi, photo, book, rate: (id, n) => { P.rate = id; P.stars = n; draw(); }, sendReview, pay: (id) => { P.paying = id; draw(); }, submitPay: (id) => pay(id), approve: approveJob, root: () => el, ask: () => { P.asking = true; draw(); el.scrollTop = 0; }, request: () => { const f = el.querySelector('#askf'); return request(f.s.value, f.d.value, f.w.value, f.site.value); }, sign: (id) => { P.signing = id; draw(); el.scrollTop = 0; }, autoSign: autoSignQuote, accept };

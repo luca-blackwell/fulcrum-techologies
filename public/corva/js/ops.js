@@ -33,7 +33,7 @@ export function quotes() {
     <div class="kpi"><span>Win rate, 30 days</span><b>${decided.length ? pct(won.length / decided.length) : '—'}</b><small>${won.length} of ${decided.length} decided</small></div>
     ${(() => { const l = all.filter((q) => q.sentAt && q.createdAt); const h = l.length ? l.reduce((s, q) => s + (new Date(q.sentAt) - new Date(q.createdAt)), 0) / l.length / 3600000 : 0; return `<div class="kpi"><span>Average time to answer</span><b>${h < 48 ? h.toFixed(1) + ' h' : (h / 24).toFixed(1) + ' days'}</b><small>from request to quote sent, ${l.length} quotes</small></div>`; })()}</div>
     <div class="card"><h3><div class="chips">${[['open', 'Open'], ['won', 'Won'], ['all', 'All']].map(([k, l]) => `<button class="chip ${Q.f === k ? 'on' : ''}" data-qf="${k}">${l}</button>`).join('')}</div><span class="sp"></span>${X.role().assign ? `<button class="btn sm" id="nq">${ic('plus')}New quote</button>` : ''}</h3>
-    ${rows.map((q) => `<div class="li" data-q="${q.id}" style="cursor:pointer"><span class="mono muted" style="width:62px;white-space:nowrap">${q.id}</span><div><b style="font-weight:500">${esc(q.title)}</b> <span class="muted">· ${esc(customer(q.customerId).name)}</span>${q.request ? `<div class="muted" style="font-size:12px;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">“${esc(q.request)}”</div>` : ''}</div><span class="sp"></span><span class="muted">${ago(q.sentAt || q.createdAt)}</span>${qpill(q.status)}${money() ? `<b style="width:76px;text-align:right;font-weight:500">${q.status === 'requested' ? '' : fmtMoney(q.total)}</b>` : ''}</div>`).join('') || '<div class="li muted">Nothing here.</div>'}</div></div>`;
+    ${rows.map((q) => `<div class="li" data-q="${q.id}" style="cursor:pointer"><span class="mono muted" style="width:62px;white-space:nowrap">${q.id}</span><div style="min-width:0"><b style="font-weight:500">${esc(q.title)}</b> <span class="muted">· ${esc(customer(q.customerId).name)}</span>${q.request ? `<div class="muted" style="font-size:12px;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">“${esc(q.request)}”</div>` : ''}</div><span class="sp"></span><span class="muted">${ago(q.sentAt || q.createdAt)}</span>${qpill(q.status)}${money() ? `<b style="width:76px;text-align:right;font-weight:500">${q.status === 'requested' ? '' : fmtMoney(q.total)}</b>` : ''}</div>`).join('') || '<div class="li muted">Nothing here.</div>'}</div></div>`;
   X.mb().querySelectorAll('[data-qf]').forEach((b) => (b.onclick = () => { Q.f = b.dataset.qf; quotes(); }));
   X.mb().querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => openQuote(b.dataset.q)));
   const nq = X.mb().querySelector('#nq'); if (nq) nq.onclick = () => newQuote();
@@ -61,21 +61,29 @@ export function openQuote(id) {
   const lines = q.lines.length ? q.lines.map((l) => ({ ...l })) : quoteLines(q.svc);
   const o = openOverlay(`<form class="modal wide" id="qf"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">${q.id} · ${esc(q.title)}</h2>${qpill(q.status)}</div>
     <p class="muted" style="margin:0">${esc(c.name)} · ${esc(c.contact)} · ${esc(c.sites.find((s) => s.id === q.siteId)?.address || '')}</p>
-    ${q.request ? `<div class="note"><b>${esc(c.contact.split(' ')[0])} wrote:</b> ${esc(q.request)}</div>` : ''}
+    ${q.request ? `<div class="note"><b>${esc(c.contact.split(' ')[0])} wrote:</b> ${esc(q.request)}</div>` : ''}${q.photo ? `<img class="qphoto" src="${safeImg(q.photo)}" alt="Photo from the client">` : ''}
     <table class="qt"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody id="ql">${lines.map((l, i) => `<tr><td>${edit ? `<input data-i="${i}" data-k="d" value="${esc(l.d)}">` : esc(l.d)}</td><td>${edit ? `<input data-i="${i}" data-k="q" type="number" step="0.5" min="0" value="${l.q}">` : l.q}</td><td>${edit ? `<input data-i="${i}" data-k="p" type="number" min="0" value="${l.p}">` : fmtMoney(l.p)}</td><td class="num">${fmtMoney(l.q * l.p)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="3">Total${edit ? ` <button type="button" class="lnk" id="al">+ Add line</button>` : ''}</td><td class="num" id="qtot">${fmtMoney(linesTotal(lines))}</td></tr></tfoot></table>
-    ${edit ? `<p class="muted" style="margin:0;font-size:12px">Prefilled from the price list: labor at ${fmtMoney(LABOR_RATE)}/h and parts at cost plus 60%. Change anything.</p>` : ''}
+    ${edit ? `<p class="muted" style="margin:0;font-size:12px">Prefilled from the price list: labor at ${fmtMoney(LABOR_RATE)}/h and parts at cost plus 60%. Change anything.</p><div id="advice"></div>` : ''}
     ${q.status === 'accepted' ? `<div class="note">${ic('check')} Signed by ${esc(q.signedBy || c.contact)}${q.acceptedAt ? ' ' + ago(q.acceptedAt) : ''}${q.signature ? `<br><img src="${safeImg(q.signature)}" alt="Signature" style="max-height:44px">` : ''}${q.jobId ? `<br>Became job <a href="#" id="qj">${q.jobId}</a>` : ''}</div>` : ''}
     ${q.status === 'sent' ? `<p class="muted" style="margin:0">Sent ${ago(q.sentAt)}. ${esc(c.contact.split(' ')[0])} can read and sign it in the client portal.</p>` : ''}
     <div class="acts"><button type="button" class="btn" id="cx">Close</button>${edit ? `<button type="button" class="btn" id="qs">Save draft</button><button class="btn pri">Send to ${esc(c.contact.split(' ')[0])}</button>` : ''}</div></form>`);
   const f = o.querySelector('#qf');
+  if (edit && money()) advice(o.querySelector('#advice'), q, lines, (k) => { lines.forEach((l) => (l.p = Math.round(l.p * k))); f.querySelectorAll('#ql input[data-k=p]').forEach((i) => (i.value = lines[+i.dataset.i].p)); f.oninput(); });
   const read = () => f.querySelectorAll('#ql input').forEach((inp) => { const l = lines[+inp.dataset.i]; l[inp.dataset.k] = inp.dataset.k === 'd' ? inp.value : +inp.value || 0; });
-  f.oninput = () => { read(); f.querySelectorAll('#ql tr').forEach((tr, i) => (tr.lastChild.textContent = fmtMoney(lines[i].q * lines[i].p))); f.querySelector('#qtot').textContent = fmtMoney(linesTotal(lines)); };
+  f.oninput = () => { read(); f.advise?.(); f.querySelectorAll('#ql tr').forEach((tr, i) => (tr.lastChild.textContent = fmtMoney(lines[i].q * lines[i].p))); f.querySelector('#qtot').textContent = fmtMoney(linesTotal(lines)); };
   o.querySelector('#cx').onclick = closeOverlay;
   const qj = o.querySelector('#qj'); if (qj) qj.onclick = (e) => { e.preventDefault(); closeOverlay(); X.openJob(q.jobId); };
   const al = o.querySelector('#al'); if (al) al.onclick = () => { read(); lines.push({ d: 'Extra item', q: 1, p: 50 }); closeOverlay(); updateRec('quotes', q.id, { lines, total: linesTotal(lines), status: 'draft' }, X.me().id, 'edited the quote'); openQuote(q.id); };
   const qs = o.querySelector('#qs'); if (qs) qs.onclick = () => { read(); updateRec('quotes', q.id, { lines, total: linesTotal(lines), status: 'draft' }, X.me().id, 'saved the quote'); closeOverlay(); toast('Draft saved'); };
   f.onsubmit = (ev) => { ev.preventDefault(); read(); sendQuote(q.id, lines); closeOverlay(); };
+}
+
+// The price advisor, loaded when a quote is opened. It suggests, it never
+// changes the price by itself.
+async function advice(box, q, lines, scale) {
+  const m = await import('./ai/price.js'); if (!box?.isConnected) return;
+  box.closest('form').advise = () => m.priceCard(box, q, lines, scale); m.priceCard(box, q, lines, scale);
 }
 
 export function sendQuote(id, lines) {
@@ -244,7 +252,7 @@ export function costing(j) {
   return `<div><div class="lbl">${done ? 'Job costing' : 'Estimated costing'}</div><div class="cost">
     <div><span>Labor · ${c.hours.toFixed(1)} h × ${fmtMoney(c.rate)}${c.actual ? ' <em>actual, from check-in</em>' : ''}</span><b>${fmtMoney(c.labor)}</b></div>
     ${c.parts.map((p) => `<div><span>${p.qty} × ${esc(p.name)}</span><b>${fmtMoney(p.cost)}</b></div>`).join('')}
-    <div><span>${IND.key === 'logistics' ? 'Fuel and tolls' : 'Van and travel'}</span><b>${fmtMoney(c.travel)}</b></div>
+    <div><span>Van and travel</span><b>${fmtMoney(c.travel)}</b></div>
     <div class="tot"><span>Price ${fmtMoney(j.price)} − cost ${fmtMoney(c.total)}</span><b style="color:${c.margin < 0 ? 'var(--red)' : 'var(--green)'}">${c.margin < 0 ? '−' : ''}${fmtMoney(Math.abs(c.margin))} · ${pct(c.pct)}</b></div></div></div>`;
 }
 

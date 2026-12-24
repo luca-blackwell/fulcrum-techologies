@@ -20,7 +20,7 @@ export function jobCost(j) {
   const used = j.parts || defaultParts(svc).map((p) => ({ ...p, qty: p.qty * (jit(j.id + p.sku, 0, 1) < 0.2 ? 2 : 1) }));
   const parts = used.filter((p) => p.qty > 0).map((p) => { const c = part(p.sku); return { sku: p.sku, name: c?.name || p.sku, qty: p.qty, cost: (c?.cost || 0) * p.qty }; });
   const partsTotal = parts.reduce((s, p) => s + p.cost, 0);
-  const travel = IND.key === 'logistics' ? j.hours * 18 : 22; // fuel and vehicle
+  const travel = 22; // fuel and vehicle
   const labor = hours * rate;
   const total = labor + partsTotal + travel;
   const margin = j.price - total;
@@ -68,8 +68,8 @@ export function timesheet(techId, ws = weekStart()) {
 export const techs = () => db.staff.filter((s) => s.role === 'technician');
 
 // ---------- cash ----------
-export const OPENING_CASH = { facilities: 214300, logistics: 186900, home: 152600 }[IND.key];
-export const FIXED_MONTHLY = { facilities: 41000, logistics: 58000, home: 36000 }[IND.key]; // rent, trucks, office salaries, software
+export const OPENING_CASH = 214300;
+export const FIXED_MONTHLY = 41000; // rent, trucks, office salaries, software
 export function cashForecast(weeks = 8) {
   const start = weekStart();
   const rows = [];

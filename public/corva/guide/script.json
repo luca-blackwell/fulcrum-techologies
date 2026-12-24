@@ -2,50 +2,65 @@
   "steps": {
     "what": {
       "lines": [
-        "Hi, I'll show you around. This is Corva, a made-up company.",
-        "One system runs all of it: the office, the team outside, and the customers."
+        "Hi, I'll show you around. This is Corva, a made-up company in Austin.",
+        "They look after buildings: air, water, power. They even make their own ducts.",
+        "One system runs all of it, and a team of AI assistants works inside it."
       ],
-      "hood": "Three apps read one list of changes. There is no framework and no build step. Each app redraws itself when a new change lands, so a tap on the phone shows up in the office right away.",
-      "files": "data.js · office.js · field.js · portal.js"
+      "hood": "Three apps read one list of changes. There is no framework and no build step. The AI models are small networks trained for this demo. They run on your own device, so no message you type is sent to an AI company.",
+      "files": "data.js · ai/net.js · ai/team.js"
     },
     "problem": {
       "lines": [
-        "A customer needs work done. Usually, that's an email or a phone call.",
-        "Then someone types it in again, and again. That's how things get lost."
+        "It's two fourteen in the morning. A pipe bursts, and the office is closed.",
+        "Usually, that call goes to voicemail, and the customer phones someone else.",
+        "In the daytime, people type the same things again, and things get lost."
       ],
-      "hood": "Every change is checked by the same validator in the browser and on the server. Unknown fields, wrong types and oversized values are refused before they touch the data.",
-      "files": "guard.js · portal.js"
+      "hood": "Every change is checked by the same validator in the browser and on the server. Unknown fields, wrong types and oversized values are refused before they touch the data, also when an AI made the change.",
+      "files": "guard.js"
     },
     "does": {
       "lines": [
-        "Here, the customer sends it once, and it's in the office.",
-        "The quote is already written, with the prices filled in."
+        "Here, an AI receptionist picks up on the first ring, day or night.",
+        "It helps to stop the water, finds a free plumber, and books the visit.",
+        "The same brain answers the website chat, and it knows how to handle doubts.",
+        "Customers can also send a photo. It sees what's broken, and what it costs.",
+        "If the job needs a duct, their own small factory makes it.",
+        "When a machine stops, the AI plans the whole week again, in a blink.",
+        "To sell more, it finds companies that need help, and the right person there.",
+        "It writes each email from one real fact, and checks it like a strict editor.",
+        "It also writes the posts and the offers, and it plans films like this one."
       ],
-      "hood": "The quote is worked out, not guessed by a model. Labor is the job's standard hours times the hourly rate. Parts come from the catalog at cost plus 60%.",
-      "files": "data.js, quoteLines()"
+      "hood": "Text goes through an intent model of 51,505 weights with hashed letter groups, then tools with fixed inputs, then a check that every price has a source. The workshop planner was trained on 9,600 simulated weeks and searches 260 plans around its own choice.",
+      "files": "ai/brain.js · ai/photo.js · shop/engine.js · sales/finder.js"
     },
     "decide": {
       "lines": [
-        "The system prepares it, but a person decides. Press the send button."
+        "But every assistant has a limit. Above it, it has to stop and ask a person.",
+        "Right now, that person is you. Read the first one, and press Approve."
       ],
-      "hood": "The send button only exists for roles that may send quotes. Sending adds one change with who did it, when, and the values before and after, so the history can always be read back.",
-      "files": "ops.js, sendQuote()"
+      "hood": "No model writes to the system directly. It calls propose() with a tool name, a value in dollars and a reason. The rules around it decide if it goes ahead or waits. Approving runs exactly the stored proposal, nothing new.",
+      "files": "ai/team.js, propose() · ai/actions.js"
     },
     "result": {
       "lines": [
-        "The customer signs on screen, and the quote becomes a booked job.",
-        "On site, Mike has no signal. He keeps working, and nothing is lost.",
-        "The customer pays online, right from the invoice.",
-        "And the owner sees what the job really made, after hours and parts."
+        "Done. It's written down who said yes, when, and why the AI asked.",
+        "On site, Mike asks the handbook a question, and gets the right page.",
+        "He has no signal, but he keeps working, and nothing is lost.",
+        "Every supplier bill is checked line by line. This one charges too much.",
+        "Unpaid invoices get a polite reminder. Never at night, and never twice a week.",
+        "It notices which customer may be leaving, and tells you why.",
+        "And which machine will probably break next, so the visit comes first.",
+        "Every morning, the owner gets a short brief, and can have it read out loud."
       ],
-      "hood": "With no signal, changes wait in a queue on the phone and are replayed in order when it's back. If the office changed the same field meanwhile, the app asks which to keep instead of overwriting.",
-      "files": "field.js, sync() · biz.js"
+      "hood": "With no signal, changes wait in a queue and are replayed in order. Leaving customers are found with a BG/NBD model fitted on this company's visits while the page opens. Bills are read from word positions, then matched with the order, the delivery and the price list.",
+      "files": "field.js · ai/predict.js · ai/reader.js · ai/brief.js"
     },
     "yours": {
       "lines": [
-        "That's Corva. Now it's your turn. Click anything, you can't break it."
+        "That's Corva. Now it's your turn. Call the receptionist, or stop a machine.",
+        "Click anything you like. You can't break it."
       ],
-      "hood": "You have your own private copy, saved in this browser. The build page lets you attack the validator, break the history and search 100,000 jobs with the code this demo runs.",
+      "hood": "You have your own private copy, saved in this browser. The build page lets you attack the validator, break the history, talk to the text model and search 100,000 jobs with the code this demo runs.",
       "files": "how-its-built/"
     }
   }
