@@ -6,7 +6,7 @@
 
 Needs ffmpeg. The first run downloads the Kokoro voice model (Apache 2.0,
 about 350 MB) to ~/.cache/guide-voice. Only lines whose text changed are
-recorded again. They go in a folder with the guide's name, sophie/, with one
+recorded again, or all of them when the voice or speed changes. They go in a folder with the guide's name, sophie/, with one
 MP3 per line and a voice.json: when each word starts, and how open the mouth is 20 times a second.
 """
 import argparse
@@ -20,10 +20,11 @@ import numpy as np
 
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 CACHE = pathlib.Path.home() / ".cache/guide-voice"
-SPEED = 0.84       # about 155 words a minute: calm, and easy to read along with
+SPEED = 0.92       # calm, and easy to read along with (this voice is slow by nature)
 LOUDNESS = 0.085   # RMS of the spoken parts, the same for every line
 MOUTH_FPS = 20
-VOICE = "bf_emma"   # the name Kokoro gives this voice, not the guide's name
+BLEND = {"bf_isabella": 0.6, "af_nicole": 0.4}  # Kokoro voices mixed into hers: soft and breathy
+VOICE = "+".join(f"{v}:{w}" for v, w in BLEND.items()) + f"@{SPEED}"  # part of each line's hash
 NAME = "sophie"     # the guide
 FORMAT = "2"       # change it to force every line to be recorded again
 
@@ -107,7 +108,8 @@ def main():
     todo = [k for k in lines if k not in keep]
     if todo:
         k = model()
-        make = lambda text: k.create_timed(text, VOICE, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
+        style = sum(k.voices[v] * w for v, w in BLEND.items()).astype(np.float32)
+        make = lambda text: k.create_timed(text, style, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
         for key in todo:
             audio, rate, timings = make(lines[key])
             loud = np.abs(audio) > 0.02
