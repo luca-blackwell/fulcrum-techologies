@@ -139,4 +139,4 @@ function tests(el) {
     trace('ai', `Receptionist practice tests: ${V.tests.passed} of ${TESTS.length} passed`, { ms: V.tests.ms }); if (X.S.route === 'desk' && V.tab === 'tests') page();
   };
 }
-export const deskApi = { tab: (t) => { V.tab = t; page(); }, start, stop: stopNight, state: () => N, ready: () => !!script };
+export const deskApi = { tab: (t) => { V.tab = t; page(); }, start, stop: stopNight, skip: () => document.getElementById('n-skip')?.click(), reset, ready: () => !!script };

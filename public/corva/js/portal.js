@@ -288,4 +288,4 @@ export function pay(id) {
   }, 1300);
 }
 
-export const portalApi = { chat: chatApi, photo, book, rate: (id, n) => { P.rate = id; P.stars = n; draw(); }, sendReview, pay: (id) => { P.paying = id; draw(); }, submitPay: (id) => pay(id), approve: approveJob, root: () => el, ask: () => { P.asking = true; draw(); el.scrollTop = 0; }, request: () => { const f = el.querySelector('#askf'); return request(f.s.value, f.d.value, f.w.value, f.site.value); }, sign: (id) => { P.signing = id; draw(); el.scrollTop = 0; }, autoSign: autoSignQuote, accept };
+export const portalApi = { calm: () => { P.asking = false; P.photo = false; draw(); }, chat: chatApi, photo, book, rate: (id, n) => { P.rate = id; P.stars = n; draw(); }, sendReview, pay: (id) => { P.paying = id; draw(); }, submitPay: (id) => pay(id), approve: approveJob, root: () => el, ask: () => { P.asking = true; draw(); el.scrollTop = 0; }, request: () => { const f = el.querySelector('#askf'); return request(f.s.value, f.d.value, f.w.value, f.site.value); }, sign: (id) => { P.signing = id; draw(); el.scrollTop = 0; }, autoSign: autoSignQuote, accept };

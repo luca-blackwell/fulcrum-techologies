@@ -4,6 +4,7 @@
 import { db, esc, fmtMoney, fmtTime, person } from '../data.js';
 import { ic } from '../ui.js';
 import { agentFor, MODEL } from './brain.js';
+import { intentName } from './names.js';
 
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 export { MODEL };
@@ -49,8 +50,7 @@ export function makeChat({ who = null, phone = false, on = {} } = {}) {
   return C;
 }
 
-const NAMES = { greet: 'Saying hello', thanks: 'Thanks', bye: 'Finished', yes: 'Yes', no: 'No', book: 'Wants a visit', urgent: 'Emergency', price: 'Asks the price', services: 'Asks what we do', area: 'Asks where we work', hours: 'Asks about hours', speed: 'Asks how soon', license: 'Asks about insurance', warranty: 'Asks about warranty', payment: 'Asks how to pay', obj_price: 'Objection: price', obj_have: 'Objection: has a company', obj_think: 'Objection: needs to think', obj_trust: 'Objection: trust', obj_later: 'Objection: not now', obj_lock: 'Objection: contract', status: 'Where is the technician', next: 'Next visit', move: 'Move a visit', cancel: 'Cancel a visit', invoice: 'Asks about an invoice', quote: 'Asks about a quote', report: 'Asks what was done', human: 'Wants a person', is_ai: 'Asks if it is an AI', attack: 'Tries to change the rules', others: 'Asks about someone else', other: 'Something else', details: 'Gives contact details', unclear: 'Not understood' };
-export const intentName = (k) => NAMES[k] || k;
+export { intentName };
 export function traceHtml(t) {
   const slots = Object.entries(t.slots);
   return `<div class="tr-box"><div><span>Understood</span><div>${t.rank.map((r) => `<div class="bar"><i style="width:${Math.max(2, r.p * 100)}%"></i><em>${esc(intentName(r.k))}</em><b>${Math.round(r.p * 100)}%</b></div>`).join('')}</div></div>

@@ -6,6 +6,11 @@
 
 import { check } from '../js/guard.js';
 import { order } from '../js/route.js';
+import { makeReader, features } from '../js/ai/net.js';
+import { intentName } from '../js/ai/names.js';
+import { TEXT } from '../js/ai/w-text.js';
+import { plan, run, randomWeek, RULES } from '../js/shop/engine.js';
+import { SHOP } from '../js/shop/w-shop.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -216,4 +221,31 @@ function routeLab() {
   $('#r-new').onclick();
 }
 
-guardLab(); chainLab(); offlineLab(); tableLab(); routeLab();
+// ================================================================ 6. THE READER
+function readLab() {
+  const box = $('#rd-in'), out = $('#rd-out'); if (!box) return;
+  const read = makeReader(TEXT);
+  const show = () => {
+    const t0 = performance.now(), r = read(box.value), ms = performance.now() - t0, n = new Set(features(box.value)).size;
+    out.innerHTML = `${r.slice(0, 4).map((x) => `<div class="row"><span>${esc(intentName(x.k))}</span><span>${(x.p * 100).toFixed(1)}%</span></div>`).join('')}<p class="ms">${n} features, ${ms.toFixed(1)} ms</p>`;
+  };
+  box.addEventListener('input', show); document.querySelectorAll('[data-rd]').forEach((b) => (b.onclick = () => { box.value = b.dataset.rd; show(); })); show();
+}
+
+// ================================================================ 7. THE WORKSHOP
+function shopLab() {
+  const out = $('#sh-out'), sum = $('#sh-sum'); if (!out) return;
+  const names = { ai: "Corva's planner", atc: 'Best textbook rule (ATC)', edd: 'Earliest due date', spt: 'Shortest job first', fifo: 'First come, first served' }, tot = { ai: 0, atc: 0, edd: 0, spt: 0, fifo: 0 }; let n = 0, seed = Math.floor(Math.random() * 1e6);
+  const one = () => {
+    const { orders: o, downs } = randomWeek(seed++), c = { ai: plan(o, SHOP.w, { downs }, 60).cost };
+    for (const k of ['atc', 'edd', 'spt', 'fifo']) c[k] = run(o, { pick: RULES[k].pick, downs }).cost;
+    for (const k in tot) tot[k] += c[k]; n++; return c;
+  };
+  const usd = (x) => '$' + Math.round(x).toLocaleString('en-US'), rows = (c) => { const m = Math.max(...Object.values(c), 1); return Object.entries(c).map(([k, v]) => `<div style="margin-bottom:12px"><div class="row"><span>${names[k]}</span><span>${usd(v)}</span></div><div style="height:7px;border-radius:4px;background:${k === 'ai' ? '#2dd4bf' : '#5b5f6b'};width:${Math.max(0.8, (v / m) * 100)}%"></div></div>`).join(''); };
+  const show = (c) => { out.innerHTML = rows(c); sum.innerHTML = `<div>Average of <b>${n} week${n === 1 ? '' : 's'}</b></div>${Object.entries(tot).map(([k, v]) => `<div class="row"><span>${names[k]}</span><span>${usd(v / n)}</span></div>`).join('')}<p class="ms">Dollars lost to late orders and overtime. In a single week a simple rule can win.</p>`; };
+  $('#sh-new').onclick = () => show(one());
+  $('#sh-50').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; for (let i = 0; i < 50; i++) { const c = one(); if (i % 5 === 4) { show(c); await new Promise((r) => setTimeout(r)); } } b.disabled = false; };
+  show(one());
+}
+
+guardLab(); chainLab(); offlineLab(); tableLab(); routeLab(); readLab(); shopLab();

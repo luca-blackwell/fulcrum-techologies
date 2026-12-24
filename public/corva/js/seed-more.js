@@ -51,11 +51,13 @@ const POSTS = [
   { kind: 'post', status: 'published', d: -9, title: 'The five-minute vent check', text: 'Your vents can tell you a lot in five minutes.\n\nHold a sheet of paper under each one. If it barely moves, air is getting lost on the way, usually at a loose duct seam.\n\nWe found this in 7 of the last 10 offices we visited. Closing the seams took one morning each.', n: { seen: 2140, likes: 38, talks: 3 } },
   { kind: 'post', status: 'published', d: -4, title: 'Why we make our own ducts', text: 'We used to wait eleven days for a custom duct.\n\nNow we cut, bend and weld them in our own shop, and most jobs are ready in two or three days. The hotel does not have to close a floor while we wait for a truck.', n: { seen: 3380, likes: 71, talks: 6 } },
   { kind: 'post', status: 'scheduled', d: 1, title: 'What a night call looks like', text: 'At 2:14 AM a pipe burst above an apartment.\n\nOur assistant picked up on the first ring, told the caller how to close the valve, and had a plumber booked for 7:30 AM.\n\nNobody on our team woke up. The water was off in four minutes.' },
-  { kind: 'promo', status: 'draft', d: 6, title: 'Winter boiler check', text: 'Before the first freeze: a full boiler check for $180, normally from $220. We test the safety valve, clean the burner and leave you a one-page report.\n\nUntil January 31, for up to 40 buildings.' },
+  { kind: 'promo', status: 'draft', d: 6, title: 'Winter boiler check', text: 'A full boiler check for $180 before the first freeze, normally $220.\n\nWe test the safety valve, clean the burner and leave you a one-page report with photos.\n\nUntil January 31, for up to 40 buildings. Which morning suits you?' },
 ];
 
 export function seedMore({ staff, customers, jobs, today, now, blank }) {
   const cust = (n) => customers.find((c) => c.name === n), days = workDays(today, 6);
+  // Whoever phoned is the person we know there.
+  for (const k of CALLS) { const c = cust(k.from); if (c) { c.contact = k.who; c.email = `${k.who.split(' ')[0].toLowerCase()}@${c.email.split('@')[1]}`; } }
   const hvac = staff.filter((s) => /HVAC/.test(s.skills || ''));
   let n = 20600;
 

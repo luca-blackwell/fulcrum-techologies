@@ -7,6 +7,7 @@ import { ic, avatar, toast, openOverlay, closeOverlay } from './ui.js';
 import { trace } from './trace.js';
 import { spot, YARD } from './biz.js';
 import * as sm from './smart.js';
+import { failCard, wireFail } from './ai/watch.js';
 
 let X;
 export function bind(x) { X = x; }
@@ -98,8 +99,10 @@ export function assets() {
   const ct = (k) => all.filter((a) => a.s.state === k).length;
   X.header('Equipment', '<span class="muted">Every unit at every site, with its full service history</span>');
   X.mb().innerHTML = `<div class="dash"><div class="kpis"><div class="kpi"><span>Units on record</span><b>${all.length}</b><small>at ${db.customers.reduce((s, c) => s + c.sites.length, 0)} sites</small></div><div class="kpi"><span>Service due</span><b>${ct('due')}</b><small class="${ct('due') ? 'dn' : ''}">no visit in 6 months</small></div><div class="kpi"><span>Near end of life</span><b>${ct('old')}</b><small>replacement work to quote</small></div><div class="kpi"><span>Open findings</span><b>${ct('finding')}</b><small>logged from the field app</small></div></div>
+  ${failCard(X)}
   <div class="card"><h3><div class="chips">${[['all', 'All'], ['finding', 'Findings'], ['due', 'Service due'], ['old', 'End of life'], ['ok', 'OK']].map(([k, l]) => `<button class="chip ${AF.f === k ? 'on' : ''}" data-af="${k}">${l}</button>`).join('')}</div></h3>
   <div class="tscroll"><table class="qt flat"><thead><tr><th>Unit</th><th>Where</th><th>Installed</th><th>Visits</th><th>Last service</th><th></th></tr></thead><tbody>${rows.slice(0, 200).map((a) => `<tr><td><b style="font-weight:500">${esc(a.type)}</b><div class="mono muted" style="font-size:11px">${a.id} · ${esc(a.make)} · SN ${a.serial}</div></td><td>${esc(a.customer.name)}<div class="muted" style="font-size:11.5px">${esc(a.site.address.split(',')[0])}</div></td><td class="num">${a.installed}<div class="muted" style="font-size:11px">${a.s.age} yrs</div></td><td class="num">${a.s.done.length}</td><td>${a.s.last ? `<a href="#" data-oj="${a.s.last.id}">${fmtDate(a.s.last.start)}</a>` : '<span class="muted">Never</span>'}</td><td><span class="pill ${ASTATE[a.s.state][0]}"><i></i>${ASTATE[a.s.state][1]}</span>${a.s.finding ? `<div class="muted" style="font-size:11px;margin-top:3px"><a href="#" data-oq="${a.s.finding.id}">${a.s.finding.id}</a> ${esc(a.s.finding.request.split(' (')[0])}</div>` : ''}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+  wireFail(X, assets);
   X.mb().querySelectorAll('[data-af]').forEach((b) => (b.onclick = () => { AF.f = b.dataset.af; assets(); }));
   X.mb().querySelectorAll('[data-oj]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); X.openJob(a.dataset.oj); }));
   X.mb().querySelectorAll('[data-oq]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); X.route('quotes'); X.openQuote(a.dataset.oq); }));
