@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { rightAddress } from '../src/address.js';
+import { hidden, rightAddress } from '../src/address.js';
 
 const W = 'https://www.fulcrum.contact', go = (a) => rightAddress(new URL(a));
 
@@ -27,11 +27,20 @@ test('one step to https and www, whatever was missing', () => {
 test('every page in the sitemap exists and is checked for its address', () => {
   const pages = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>https:\/\/www\.fulcrum\.contact([^<]*)</g)].map((m) => m[1]);
   const first = readFileSync('wrangler.jsonc', 'utf8').match(/"run_worker_first": \[([^\]]*)\]/)[1];
-  assert.ok(pages.length > 8);
+  assert.ok(pages.length > 5);
   for (const p of pages) {
     assert.ok(existsSync(`public${p}index.html`), p);
     assert.ok(first.includes(`"${p}"`), `${p} is missing under run_worker_first`);
   }
+});
+
+test('hidden demos lead home, and nothing on show links to them', () => {
+  const at = (p) => hidden(new URL(W + p));
+  for (const d of ['lineshaft', 'atlas']) for (const p of ['', '/', '/index.html', '/how-its-built/']) assert.equal(at(`/${d}${p}`), '/#work', d + p);
+  assert.equal(at('/atlas/report/'), '/#work');
+  assert.equal(at('/lineshaft/approve/'), '/#work');
+  for (const p of ['/', '/corva/', '/sentinel/', '/lineshaft/js/engine.js', '/atlas/engine.wasm']) assert.equal(at(p), null, p);
+  for (const f of ['index.html', 'sitemap.xml', '404.html', 'corva/index.html', 'sentinel/index.html']) assert.ok(!/(lineshaft|atlas)\//.test(readFileSync(`public/${f}`, 'utf8')), f);
 });
 
 test('nothing on the site still points at /demo/', () => {
