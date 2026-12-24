@@ -27,9 +27,9 @@
 .fg-main{display:flex;gap:18px;padding:18px 20px 8px;align-items:center}
 .fg-main .fg-face{width:92px;height:92px}
 .fg-body{flex:1;min-width:0}
-.fg-top{display:flex;align-items:center;gap:12px;padding-right:30px}
-.fg-dots{display:flex;gap:4px;list-style:none}
-.fg-dots li{width:22px;height:4px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
+.fg-top{display:flex;min-width:0;align-items:center;gap:12px;padding-right:30px}
+.fg-dots{display:flex;gap:4px;flex:0 1 auto;min-width:0;max-width:100%;list-style:none}
+.fg-dots li{flex-shrink:1;width:22px;min-width:4px;height:4px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
 .fg-dots i{display:block;height:100%;width:0;border-radius:4px;background:#aeb8ff}
 .fg-dots .done i{width:100%}
 /* chapters that can be clicked: the bar is thin, the button around it is not */
