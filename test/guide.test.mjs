@@ -21,7 +21,7 @@ for (const demo of demos) {
     for (const s of STEPS) assert.ok(steps[s].lines.length && steps[s].hood, s);
     for (const [k, t] of lines) assert.ok(t.length <= 78, `${k} is ${t.length} characters`);
     const words = lines.reduce((n, [, t]) => n + t.split(' ').length, 0);
-    assert.ok(words <= 170, `${words} words is more than about a minute`);
+    assert.ok(words <= 420, `${words} words is more than about three minutes`);
   });
 
   for (const voice of readdirSync(dir).filter((f) => statSync(new URL(f, dir)).isDirectory())) {

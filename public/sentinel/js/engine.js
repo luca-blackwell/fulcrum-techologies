@@ -12,6 +12,8 @@ import { DEVICES, DRONES, TEAMS, FENCE, place, SUSPECT_PLATE, GRID } from './wor
 import { hAt, los, isWater } from './terrain.js';
 import { route, commsPath, snap } from './net.js';
 import { arrivalMap, arrivalAt, arrivalAlong, arrivalNear, perimeter, IGNITE_T, IGNITION, WIND, NONE } from './fire.js';
+import { personAt, behavior, ALARM, CLIMB, INSIDE, PHOTO } from './intruder.js';
+import { CHECKS } from './faces.js';
 import { dist, hash, noise, bearing, polyLength, alongPoly, SCALE, minutes, compass, fmtMin } from './util.js';
 
 export const END = 240, DT = 0.25;
@@ -75,7 +77,9 @@ export const PROPOSALS = {
   P5: { case: 'SEN-1043', title: 'Close tie switch TS-4 so Valley East keeps power', why: 'If the utility cuts Line 1 ahead of the fire, Ridge Substation goes dark with 4,380 customers and Calder Valley Hospital. Closing TS-4 feeds it from the north.', icon: 'grid' },
   P6: { case: 'SEN-1043', title: 'Reroute Engine 41 by Skyline Road', why: 'Pine Hollow Road will be cut by the fire minutes after Engine 41 would pass. Skyline stays clear for more than an hour.', icon: 'route' },
   P7: { case: 'SEN-1043', title: 'Evacuation order for Pine Hollow · 1,860 residents, both roads out', why: `The forecast, run 100 times, has the fire at the first homes in 28 to 77 minutes. Simulating every car, using both roads out clears everyone in ${Math.round(evacRun('split').clearMin)} minutes; one road would take ${Math.round(evacRun('west').clearMin)}.`, icon: 'evac' },
-  P8: { case: 'both', title: 'Close both cases and seal the evidence packs', why: 'Both incidents are over. Sealing locks every clip, track, decision and approval with a hash chain, ready for the Sheriff and the insurer.', icon: 'seal' },
+  P9: { case: 'SEN-1044', title: 'Send guard team Bravo to the control building', why: 'Someone climbed the south fence and their face matches nobody on the staff list. The system does not know who they are, only that they are not staff. Bravo is the closest team.', icon: 'team' },
+  P10: { case: 'SEN-1044', title: 'Send the report to the Sheriff and ask for a deputy', why: 'The report is written from the log, and every line links to its proof. It gives no name, because the system has none. Finding out who this is is a job for the Sheriff.', icon: 'share' },
+  P8: { case: 'both', title: 'Close every case and seal the evidence packs', why: 'All the incidents are over. Sealing locks every clip, track, decision and approval with a hash chain, ready for the Sheriff and the insurer.', icon: 'seal' },
 };
 
 // Rules: each suggestion comes from one named rule. A rule switched off is
@@ -87,7 +91,9 @@ export const RULES = [
   { id: 'R4', props: ['P5'], when: 'The forecast puts fire under a power line that feeds the hospital', then: 'Suggest the grid switch that feeds it from a second side' },
   { id: 'R5', props: ['P6'], when: "A crew's route crosses where the fire will be within 15 minutes of them", then: 'Suggest the safest other route' },
   { id: 'R6', props: ['P7'], when: 'The forecast reaches homes', then: 'Suggest an evacuation order, with the plan that clears people fastest' },
-  { id: 'R7', props: ['P8'], when: 'Both cases are resolved', then: 'Suggest closing the cases and sealing the evidence' },
+  { id: 'R8', props: ['P9'], when: 'Someone is inside the fence and their face matches nobody on the staff list', then: 'Suggest sending the closest guard team' },
+  { id: 'R9', props: ['P10'], when: 'Guards have stopped someone, or an intruder has left', then: 'Suggest sending the police report to the Sheriff' },
+  { id: 'R7', props: ['P8'], when: 'Every case is resolved', then: 'Suggest closing the cases and sealing the evidence' },
 ];
 export const ruleOf = pid => RULES.find(r => r.props.includes(pid));
 export const rulesOff = actions => {
@@ -145,6 +151,7 @@ export function run(actions = [], opts = {}) {
   const seen = new Set();
   const once = (k, fn) => { if (!seen.has(k)) { seen.add(k); fn(); } };
   let tdoa = null, leadId = null, decoysGone = 0;
+  let held = null, heldAt = null, personGone = null, policeAt = null, alarmAt = null;
 
   const fireMin = t => {
     if (t < IGNITE_T) return -1;
@@ -305,6 +312,29 @@ export function run(actions = [], opts = {}) {
     }
     if (linkedAt && t >= linkedAt + 1.5) offer('P3', t);
 
+    // ----- the person at the fence -----
+    const pp = held || (personGone ? null : personAt(t));
+    if (pp && !held) {
+      if (alarmAt == null && t < CLIMB && t >= 121) {
+        const b = behavior(personAt, 120, t);
+        if (b.score >= ALARM) {
+          alarmAt = t; cased['SEN-1044'] = t;
+          ev(t, 'warn', 'behavior', `Someone is behaving strangely by the south fence: ${b.why.slice(0, 3).map(w => w[0].charAt(0).toLowerCase() + w[0].slice(1)).join(', ')}. Camera C-4 turned to watch. Case SEN-1044 opened.`, { case: 'SEN-1044', cam: 'C-4', at: pp });
+          evid(t, 'SEN-1044', 'track', `Walking pattern by the south fence · score ${b.score} of 100`, 'C-4');
+        }
+      }
+      if (t >= CLIMB) once('climb', () => { ev(t, 'crit', 'climb', 'The person climbed the south fence. Everyone else is busy with the fire.', { case: 'SEN-1044', cam: 'C-4', at: pp }); evid(t, 'SEN-1044', 'clip', 'Thermal clip · C-4 · climbing the south fence', 'C-4'); });
+      if (t >= INSIDE) {
+        once('face', () => { ev(t, 'crit', 'face', `Face check: no match. The closest of the ${CHECKS.yard.scores.length} staff scores ${CHECKS.yard.best.score.toFixed(2)}, and a match needs ${CHECKS.yard.need.toFixed(2)}. The system knows this is not staff. It does not know who it is.`, { case: 'SEN-1044', cam: 'C-4' }); evid(t, 'SEN-1044', 'face', `Face check · no match (best ${CHECKS.yard.best.score.toFixed(2)}, needs ${CHECKS.yard.need.toFixed(2)})`, 'C-4'); });
+        offer('P9', t);
+      }
+      if (t >= PHOTO) once('photo', () => { ev(t, 'crit', 'photo', `At the control building door they held up a photo of ${CHECKS.photo.best.name}. The face matches, but it is flat and never blinks, so the door stayed locked.`, { case: 'SEN-1044', cam: 'C-5' }); evid(t, 'SEN-1044', 'face', 'Photo held up to the door camera · refused', 'C-5'); });
+    }
+    if (!held && t > 168 && !personGone) {
+      personGone = t;
+      ev(t, 'warn', 'left', 'The person climbed back over the fence and left before anyone came.', { case: 'SEN-1044' });
+    }
+
     // ----- our drones -----
     for (const d of drones) {
       const userCmd = actions.filter(a => a.drone === d.id && a.t <= t).pop();
@@ -359,13 +389,36 @@ export function run(actions = [], opts = {}) {
     if (approved('P2', t) && bravo.mode === 'idle') { setRoute(bravo, GATE2, t); bravo.mode = 'moving'; bravo.task = 'Driving to Gate 2'; ev(t, 'info', 'team', 'Guard team Bravo dispatched to Gate 2.', { case: 'SEN-1042', team: 'BRAVO' }); }
     if (moveTeam(bravo, t) === 'arrived') { bravo.task = 'Holding Gate 2, observing the SUV'; msgs.push({ t, from: 'BRAVO', text: 'At Gate 2. SUV visible on the shoulder, one person outside with a case.' }); }
 
+    if (approved('P9', t) && !bravo.guard && !personGone && pp) { bravo.guard = t; bravo.mode = 'moving'; bravo.task = 'Going to the control building'; ev(t, 'info', 'team', 'Guard team Bravo sent to the control building.', { case: 'SEN-1044', team: 'BRAVO' }); }
+    if (bravo.guard && !held && pp) {
+      // On foot inside the fence: straight to where the camera sees them.
+      const d = dist(bravo.p, pp), k = Math.min(1, bravo.speed * DT / (d || 1));
+      bravo.route = [bravo.p.slice(), pp.slice()]; bravo.s = 0; bravo.rlen = d;
+      bravo.p = [bravo.p[0] + (pp[0] - bravo.p[0]) * k, bravo.p[1] + (pp[1] - bravo.p[1]) * k];
+      if (d < 0.02) {
+        held = pp.slice(); heldAt = t; bravo.mode = 'arrived'; bravo.route = null; bravo.task = 'Holding one person at the control building';
+        ev(t, 'ok', 'held', 'Guard team Bravo stopped the person. Nobody was hurt, and nothing was opened.', { case: 'SEN-1044', team: 'BRAVO' });
+        msgs.push({ t: t + 0.5, from: 'BRAVO', text: 'One person stopped at the control building. Calm, not hurt. Waiting for the Sheriff.' });
+        evid(t, 'SEN-1044', 'stop', 'Guard report · one person stopped', 'BRAVO');
+      }
+    }
+    if (bravo.guard && personGone && bravo.mode === 'moving') { bravo.mode = 'arrived'; bravo.route = null; bravo.task = 'Checking the south fence'; }
+
     const s12 = TM('S12');
-    if (approved('P3', t) && s12.mode === 'idle') { s12.mode = 'moving'; s12.task = `Intercepting ${SUSPECT_PLATE}`; ev(t, 'info', 'share', `Plate ${SUSPECT_PLATE}, photos and live position shared with Sheriff's dispatch. Unit 12 responding.`, { case: 'SEN-1042', team: 'S12' }); evid(t, 'SEN-1042', 'share', 'Disclosure record · Sheriff dispatch', 'Ops'); }
-    if (s12.mode === 'moving' && !vStopped) {
+    if ((heldAt && t >= heldAt + 1.5) || personGone) offer('P10', t);
+    if (approved('P10', t)) once('report', () => { ev(t, 'info', 'share', 'Police report sent to the Sheriff, with each line tied to its proof.', { case: 'SEN-1044' }); evid(t, 'SEN-1044', 'share', 'Police report · sent to the Sheriff', 'Ops'); });
+    if (approved('P10', t) && held && !s12.plant && (vStopped || vGone || s12.mode === 'idle')) { s12.plant = t; setRoute(s12, GATE2, t); s12.mode = 'moving'; s12.task = 'Driving to the power plant'; }
+    if (s12.plant && !policeAt && moveTeam(s12, t) === 'arrived') {
+      policeAt = t; s12.task = 'With the person at the power plant'; bravo.task = 'Handed the person over to the Sheriff';
+      ev(t, 'ok', 'handover', 'Sheriff unit 12 arrived and took over. The deputy will find out who it is.', { case: 'SEN-1044', team: 'S12' });
+      msgs.push({ t, from: 'S12', text: 'At the plant. I have the person and the report. Taking it from here.' });
+    }
+    if (approved('P3', t) && s12.mode === 'idle' && !vGone) { s12.mode = 'moving'; s12.task = `Intercepting ${SUSPECT_PLATE}`; ev(t, 'info', 'share', `Plate ${SUSPECT_PLATE}, photos and live position shared with Sheriff's dispatch. Unit 12 responding.`, { case: 'SEN-1042', team: 'S12' }); evid(t, 'SEN-1042', 'share', 'Disclosure record · Sheriff dispatch', 'Ops'); }
+    if (s12.mode === 'moving' && !vStopped && !s12.plant) {
       if (i % 8 === 0) setRoute(s12, vp, t);
       if (moveTeam(s12, t) === 'arrived') s12.mode = 'moving';
     }
-    if (s12.mode !== 'idle' && !vStopped && vmoving && dist(s12.p, vp) < 0.25) {
+    if (s12.mode !== 'idle' && !s12.plant && !vStopped && vmoving && dist(s12.p, vp) < 0.25) {
       vStopped = t; s12.mode = 'arrived'; s12.task = `Traffic stop on ${snap(vp).e.road.name}`;
       ev(t, 'ok', 'stop', `Sheriff unit 12 stopped ${SUSPECT_PLATE} on ${snap(vp).e.road.name}. A quadcopter and controller were in the back seat.`, { case: 'SEN-1042', team: 'S12' });
       msgs.push({ t: t + 2, from: 'S12', text: `Stopped ${SUSPECT_PLATE}. Driver cooperative. Drone and controller in the back seat, serial matches.` });
@@ -418,8 +471,9 @@ export function run(actions = [], opts = {}) {
       msgs.push({ t, from: 'E41', text: 'Forward spread stopped at Skyline. Mopping up the flanks.' });
       evid(t, 'SEN-1043', 'map', 'Final fire perimeter · D-3 + model', 'D-3');
     }
-    if (contained && (vStopped || vGone) && t >= contained + 6) offer('P8', t);
-    if (approved('P8', t)) once('close', () => ev(t, 'ok', 'close', 'Both cases closed. All evidence sealed so it can\'t be changed.', { case: 'both' }));
+    const personDone = policeAt || personGone || (props.P10 && props.P10.status === 'declined' && t > props.P10.dt) || skipped.P10 != null;
+    if (contained && (vStopped || vGone) && personDone && t >= contained + 6) offer('P8', t);
+    if (approved('P8', t)) once('close', () => ev(t, 'ok', 'close', 'Every case closed. All evidence sealed so it can\'t be changed.', { case: 'both' }));
 
     // ----- comms (every 2 s) -----
     if (i % 8 === 0) {
@@ -432,6 +486,7 @@ export function run(actions = [], opts = {}) {
       t, fm,
       hostile: h && h.alt > 0 ? { p: h.p, alt: h.alt } : null, lead: leadId,
       vehicle: vehVisible ? { p: vp, moving: vmoving, hdg: vh, stopped: !!vStopped } : null,
+      person: pp ? { p: pp, held: !!held, inside: t >= CLIMB } : null,
       boats: BOATS.map(b => ({ id: b.id, name: b.name, cls: b.cls, p: boatAt(b, t) })),
       tracks, tentative: fusion.tentatives(), raws: reports.filter(r => r.p).map(r => ({ k: r.kind, s: r.sensor, p: r.p, clutter: r.clutter })),
       tdoa, swarm: swarm.map(q => ({ id: q.id, p: q.p, alt: q.alt })),
@@ -450,6 +505,11 @@ export function run(actions = [], opts = {}) {
       if (approved('P1', t) || approved('P2', t)) return 'Responding';
       return 'Triage';
     }
+    if (id === 'SEN-1044') {
+      if (policeAt && t >= policeAt) return 'Handed off';
+      if (personGone && t >= personGone) return 'Person left';
+      return approved('P9', t) ? 'Responding' : 'Triage';
+    }
     if (contained && t >= contained) return 'Contained';
     if (t >= 92) return 'Responding';
     return t >= 90 ? 'Confirmed' : 'Triage';
@@ -457,7 +517,7 @@ export function run(actions = [], opts = {}) {
 
   events.sort((a, b) => a.t - b.t);
   msgs.sort((a, b) => a.t - b.t);
-  SIM = { frames, events, msgs, evidence, props, skipped, rulesOff: off, caseState, contained, landedAt, gridSwitched, vStopped, vGone, e41Blocked, linkedAt, arr, ms: performance.now() - t0, actions, fireMin, approved, storyAt };
+  SIM = { alarmAt, heldAt, personGone, policeAt, frames, events, msgs, evidence, props, skipped, rulesOff: off, caseState, contained, landedAt, gridSwitched, vStopped, vGone, e41Blocked, linkedAt, arr, ms: performance.now() - t0, actions, fireMin, approved, storyAt };
   return SIM;
 }
 
@@ -480,6 +540,7 @@ export function frameAt(t) {
     t,
     hostile: a.hostile && b.hostile ? { ...a.hostile, p: L(a.hostile.p, b.hostile.p) } : a.hostile,
     vehicle: a.vehicle && b.vehicle ? { ...a.vehicle, p: L(a.vehicle.p, b.vehicle.p) } : a.vehicle,
+    person: a.person && b.person ? { ...a.person, p: L(a.person.p, b.person.p) } : a.person,
     drones: a.drones.map((d, i) => ({ ...d, p: L(d.p, b.drones[i].p) })),
     teams: a.teams.map((x, i) => ({ ...x, p: L(x.p, b.teams[i].p) })),
     boats: a.boats.map((x, i) => ({ ...x, p: L(x.p, b.boats[i].p) })),

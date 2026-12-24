@@ -102,7 +102,7 @@ export function createGuide(cfg) {
     card = make('fg-cardwrap', `<div class="fg-card" role="dialog" aria-modal="true" aria-labelledby="fg-s">
       <span class="fg-face big">${portrait()}</span><span class="fg-kick">${esc(cfg.kicker)}</span>
       <p id="fg-s">${again ? 'Ready when you are.' : cfg.sentence}</p>
-      <button class="fg-go">${icon('play')}Show me around</button><small>One minute, with sound and subtitles</small>
+      <button class="fg-go">${icon('play')}Show me around</button><small>${esc(cfg.length || 'One minute, with sound and subtitles')}</small>
       <button class="fg-alone">Explore alone</button></div>`);
     document.body.append(card);
     bubble.hidden = true;

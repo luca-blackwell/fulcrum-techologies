@@ -640,6 +640,8 @@ async function rulesLab() {
     if (S.e41Blocked) lost.push('Engine 41 drives into the fire');
     if (!S.gridSwitched) lost.push('the hospital goes onto backup power');
     if (!S.props.P7) lost.push('nobody is told to leave Pine Hollow');
+    if (!S.heldAt) lost.push('nobody stops the person at the plant');
+    if (!S.policeAt) lost.push('the police get no report');
     if (!S.props.P8) lost.push('the evidence is never sealed');
     if (!S.props.P4 && !lost.length) lost.push('no drone maps the real fire edge (the forecast still holds tonight)');
     if (!S.props.P1 && S.vStopped) lost.splice(0, 0, 'no drone follows the intruder (the plate camera still finds the SUV)');
@@ -648,8 +650,21 @@ async function rulesLab() {
   out.innerHTML = rows.join('') + `<div class="ms">${E.RULES.length} full replays of the night, ${total.toFixed(0)} ms in your browser</div>`;
 }
 
+// ============================================================= 9. FACES LAB
+async function facesLab() {
+  const F = await import('../js/faces.js'), n = $('#fa-n');
+  const draw = () => {
+    const need = +n.value, e = F.errors(need), pc = v => (v / e.n * 100).toFixed(1) + '%';
+    $('#fa-v').textContent = need.toFixed(2);
+    $('#fa-out').innerHTML = `<div class="row"><span>Strangers let in (false accept rate)</span><span class="${e.wrongIn ? 'bad' : 'good'}">${e.wrongIn} of ${e.n} · ${pc(e.wrongIn)}</span></div>
+      <div class="row"><span>Staff turned away (false reject rate)</span><span class="${e.wrongOut ? 'warn' : 'good'}">${e.wrongOut} of ${e.n} · ${pc(e.wrongOut)}</span></div>
+      <div class="row"><span>The person tonight</span><span class="${F.CHECKS.yard.best.score >= need ? 'bad' : 'good'}">best score ${F.CHECKS.yard.best.score.toFixed(2)} · ${F.CHECKS.yard.best.score >= need ? 'let in by mistake' : 'not staff'}</span></div>`;
+  };
+  n.addEventListener('input', draw); draw();
+}
+
 // ------------------------------------------------------------------ boot
-const sections = [['#lab-fire', fireLab], ['#lab-track', trackLab], ['#lab-tdoa', tdoaLab], ['#lab-sat', satLab], ['#lab-los', losLab], ['#lab-evac', evacLab], ['#lab-resim', resimLab], ['#lab-rules', rulesLab]];
+const sections = [['#lab-fire', fireLab], ['#lab-track', trackLab], ['#lab-tdoa', tdoaLab], ['#lab-sat', satLab], ['#lab-los', losLab], ['#lab-evac', evacLab], ['#lab-resim', resimLab], ['#lab-rules', rulesLab], ['#lab-faces', facesLab]];
 (async () => {
   // The tracker and satellite labs need no terrain; the rest wait for it.
   trackLab(); satLab();

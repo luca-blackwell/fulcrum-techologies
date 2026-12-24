@@ -60,6 +60,7 @@ export const DEVICES = [
   { id: 'C-1', kind: 'cam', name: 'Plant west fence · thermal', p: [-4.84, -1.6], agl: 9, range: 1.4, fw: '6.1.4', link: 'fiber', site: 'plant', look: 270 },
   { id: 'C-3', kind: 'cam', name: 'Plant north fence · PTZ thermal', p: [-4.6, -1.32], agl: 12, range: 2.6, fw: '6.1.4', link: 'fiber', site: 'plant', look: 300, ptz: true },
   { id: 'C-4', kind: 'cam', name: 'Plant south yard · thermal', p: [-4.4, -1.9], agl: 9, range: 1.4, fw: '6.1.2', link: 'fiber', site: 'plant', look: 180, outdated: true },
+  { id: 'C-5', kind: 'cam', name: 'Control building door · face check', p: [-4.359, -1.795], agl: 3, range: 0.05, fw: '6.1.4', link: 'fiber', site: 'plant', look: 185, door: true },
   { id: 'C-7', kind: 'cam', name: 'Gate 2 approach · plate reader', p: [-3.77, -1.98], agl: 6, range: 1.1, fw: '6.1.4', link: 'fiber', site: 'plant', look: 172, alpr: true },
   { id: 'C-9', kind: 'cam', name: 'Coast Hwy at Calder · plate reader', p: [-4.12, 0.1], agl: 7, range: 0.6, fw: '6.0.9', link: 'cell', site: 'town', look: 200, alpr: true },
   { id: 'C-12', kind: 'cam', name: 'Ridge lookout · thermal + visible', p: [2.7, -0.5], agl: 15, range: 14, fw: '6.1.4', link: 'mesh', site: 'ridge', look: 150, ptz: true },

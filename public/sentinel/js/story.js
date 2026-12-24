@@ -72,6 +72,18 @@ export const CHAPTERS = [
     text: () => { const s = evacRun('split'), w = evacRun('west'); return `Every one of ${s.cars} cars is simulated. Using both roads, everyone is out in ${Math.round(s.clearMin)} minutes instead of ${Math.round(w.clearMin)}.`; },
   },
   {
+    t: 132.5, title: 'Someone by the fence', shot: [-4.4, -1.95, 1.9, 0.8, 0], panel: 'person', spot: f => f.person ? f.person.p : null, look: 'The red mark south of the plant', layers: { comms: false },
+    text: 'Everyone is busy with the fire. A person walks up and down by the power plant fence, and the system notices.',
+  },
+  {
+    t: 143, title: 'A face it doesn\'t know', shot: [-4.4, -1.85, 1.9, 0.8, 0], panel: 'person', spot: f => f.person ? f.person.p : null, look: 'The face check on the left',
+    text: 'They climb in. Their face matches nobody on the staff list. The system suggests sending guards.',
+  },
+  {
+    t: 149.6, title: 'A photo doesn\'t open the door', shot: [-4.38, -1.8, 1.9, 0.8, 0], panel: 'person', spot: f => f.person ? f.person.p : null, look: 'The control building',
+    text: () => SIM.heldAt ? 'They hold up a photo of a staff member. It is flat and never blinks, so the door stays locked. Guards stop them, and the Sheriff gets a report.' : 'They hold up a photo of a staff member. It is flat and never blinks, so the door stays locked. No guards were sent, so they walk away.',
+  },
+  {
     t: 160, title: 'The line is cut, the lights stay on', shot: [1.8, -0.8, 7.5, 0.8, -0.4], panel: 'grid', spot: () => [1.6, -1.2], look: 'Ridge Substation stays lit', layers: { grid: true },
     text: 'The power line is cut, but the hospital stays lit thanks to the switch.',
   },
