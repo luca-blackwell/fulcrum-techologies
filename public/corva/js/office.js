@@ -9,12 +9,15 @@ import { reviews, ratingOf } from './smart.js';
 
 const ROLES = {
   owner: { user: 'u1', label: 'Owner', routes: '*', assign: true, money: true },
-  dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'ask', 'quotes', 'jobs', 'schedule', 'contracts', 'customers', 'team', 'stock', 'assets', 'timesheets', 'automations', 'reviews'], assign: true, money: false },
-  finance: { user: 'u4', label: 'Finance', routes: ['dash', 'ask', 'quotes', 'jobs', 'contracts', 'customers', 'stock', 'assets', 'invoices', 'profit', 'timesheets', 'reports', 'automations', 'reviews', 'audit', 'integrations'], assign: false, money: true },
+  dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'ask', 'quotes', 'jobs', 'schedule', 'contracts', 'customers', 'team', 'stock', 'assets', 'timesheets', 'automations', 'reviews', 'ai', 'desk', 'shop', 'leads', 'outreach', 'content'], assign: true, money: false },
+  finance: { user: 'u4', label: 'Finance', routes: ['dash', 'ask', 'quotes', 'jobs', 'contracts', 'customers', 'stock', 'assets', 'invoices', 'profit', 'timesheets', 'reports', 'automations', 'reviews', 'ai', 'shop', 'bills', 'chase', 'audit', 'integrations'], assign: false, money: true },
 };
 const NAV = [
-  ['dash', 'Dashboard', 'home'], ['ask', 'Ask Corva', 'spark'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule & map', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'], ['assets', 'Equipment', 'tool'],
-  ['-', 'Finance'], ['invoices', 'Invoices', 'inv'], ['profit', 'Profit & cash', 'trend'], ['timesheets', 'Timesheets & payroll', 'clock'], ['reports', 'Reports', 'chart'],
+  ['dash', 'Dashboard', 'home'], ['ask', 'Ask Corva', 'spark'],
+  ['-', 'AI'], ['ai', 'AI team', 'team'], ['desk', 'Receptionist', 'phone'],
+  ['-', 'Work'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule & map', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'], ['assets', 'Equipment', 'tool'], ['shop', 'Workshop', 'factory'],
+  ['-', 'Sales'], ['leads', 'Leads', 'target'], ['outreach', 'Outreach', 'msg'], ['content', 'Content & video', 'film'],
+  ['-', 'Finance'], ['invoices', 'Invoices', 'inv'], ['chase', 'Get paid', 'clock'], ['bills', 'Supplier bills', 'doc'], ['profit', 'Profit & cash', 'trend'], ['timesheets', 'Timesheets & payroll', 'clock'], ['reports', 'Reports', 'chart'],
   ['-', 'Growth'], ['automations', 'Automations', 'gear'], ['reviews', 'Reviews', 'star'],
   ['-', 'Admin'], ['audit', 'Audit log', 'hist'], ['integrations', 'Integrations', 'plug'],
 ];
@@ -24,22 +27,39 @@ let root, mbody;
 const role = () => ROLES[S.role];
 const me = () => person(role().user);
 const can = (r) => role().routes === '*' || role().routes.includes(r);
-export const actorName = (a) => (a?.startsWith('client:') ? customer(a.slice(7)).contact + ' (client)' : person(a)?.name || 'System');
+// The newer screens are loaded the first time someone opens them, so the demo
+// starts as fast as it did without them.
+const CTX = {};
+const LAZY = { ai: () => import('./ai/p-team.js'), desk: () => import('./ai/p-desk.js'), shop: () => import('./shop/p-shop.js'), leads: () => import('./sales/p-leads.js'), outreach: () => import('./sales/p-outreach.js'), content: () => import('./sales/p-content.js'), bills: () => import('./ai/p-bills.js'), chase: () => import('./ai/p-chase.js') };
+const loaded = {};
+export async function openPage(r) {
+  if (!loaded[r]) { const m = await LAZY[r](); m.bind(CTX); loaded[r] = m; }
+  return loaded[r];
+}
+function lazy(r) {
+  if (loaded[r]) return loaded[r].page();
+  header(NAV.find((n) => n[0] === r)[1]);
+  mbody.innerHTML = '<div class="lockpage">Loading…</div>';
+  openPage(r).then(() => S.route === r && can(r) && loaded[r].page(), () => { if (S.route === r) mbody.innerHTML = '<div class="lockpage"><b>This page did not load</b>Check your connection and open it again.</div>'; });
+}
+export const actorName = (a) => (a?.startsWith('client:') ? customer(a.slice(7)).contact + ' (client)' : person(a)?.name || 'Corva');
 
 export function mountOffice(el) {
   root = el;
   ops.bind({ header, mb: () => mbody, role, me, openJob, route });
   grow.bind({ header, mb: () => mbody, role, me, openJob, route, openQuote: ops.openQuote, S });
+  Object.assign(CTX, { header, mb: () => mbody, role, me, openJob, route, openQuote: ops.openQuote, S, actorName });
   shell();
   route(S.route);
   on((e) => {
     if (e.type === 'sync.log' && S.route !== 'integrations') return;
     const keep = mbody?.scrollTop;
+    if (loaded[S.route]?.hold?.(e)) { drawNav(); return; }
     drawMain();
     if (mbody && keep) mbody.scrollTop = keep;
     if (e.jobId) flashJob(e.jobId);
     if (e.actor && root.offsetParent && !Object.values(ROLES).some((r) => r.user === e.actor) && e.type !== 'sync.log') {
-      const go = e.coll === 'quotes' ? () => { route('quotes'); ops.openQuote(e.recId); } : e.coll === 'pos' ? () => route('stock') : e.jobId ? () => openJob(e.jobId) : null;
+      const go = e.coll === 'quotes' ? () => { route('quotes'); ops.openQuote(e.recId); } : e.coll === 'pos' ? () => route('stock') : e.coll === 'acts' ? () => route('ai') : e.jobId ? () => openJob(e.jobId) : null;
       toast(`${esc(actorName(e.actor))} ${esc(e.label)}${e.jobId && !e.label.includes(e.jobId) ? ' · ' + e.jobId : ''}`, go && { label: 'Open', run: go });
     }
     document.querySelectorAll('.kpi').forEach((k) => { k.classList.remove('flash'); void k.offsetWidth; k.classList.add('flash'); });
@@ -76,7 +96,7 @@ function drawNav() {
   root.querySelector('#nav').innerHTML = NAV.map(([r, label, icon]) => {
     if (r === '-') return `<div class="sect">${label}</div>`;
     const lock = !can(r);
-    const ct = r === 'jobs' ? unassigned : r === 'invoices' && !lock ? unpaid : '';
+    const ct = r === 'jobs' ? unassigned : r === 'ai' && !lock ? db.acts.filter((x) => x.status === 'waiting').length || '' : r === 'invoices' && !lock ? unpaid : '';
     return `<button class="nav ${S.route === r ? 'on' : ''} ${lock ? 'locked' : ''}" data-r="${r}">${ic(icon)}${label}${lock ? ic('lock', 'lock') : ct ? `<span class="ct">${ct}</span>` : ''}</button>`;
   }).join('');
 }
@@ -99,6 +119,8 @@ function drawMain() {
     return;
   }
   if (S.route !== 'schedule' || S.sched !== 'map') ops.stopMap();
+  for (const [r, m] of Object.entries(loaded)) if (r !== S.route) m.leave?.();
+  if (LAZY[S.route]) return lazy(S.route);
   ({ dash, jobs, schedule, customers, team, invoices, reports, audit, integrations, quotes: ops.quotes, contracts: ops.contracts, stock: ops.stock, timesheets: ops.timesheets, profit: ops.profit, assets: grow.assets, automations: grow.automations, reviews: grow.reviewsPage, ask: grow.askPage })[S.route]();
 }
 
@@ -493,7 +515,7 @@ function audit() {
   mbody.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { undo(b.dataset.u, me().id); toast('Change undone. The undo is logged too.'); }));
 }
 function diff(e) {
-  if (e.type === 'rec.create') return `+ new ${{ quotes: 'quote', contracts: 'contract', pos: 'purchase order', tsok: 'timesheet approval', autos: 'automation setting', runs: 'automation run', reviews: 'review' }[e.coll]}`;
+  if (e.type === 'rec.create') return `+ new ${{ quotes: 'quote', contracts: 'contract', pos: 'purchase order', tsok: 'timesheet approval', autos: 'automation setting', runs: 'automation run', reviews: 'review', customers: 'customer', acts: 'AI action', agents: 'AI setting', calls: 'call', leads: 'lead', posts: 'post', bills: 'supplier bill', shop: 'workshop change' }[e.coll]}`;
   if (e.type === 'rec.update') return Object.keys(e.patch).filter((k) => !['lines', 'signature'].includes(k)).map((k) => `${k}: ${short(e.prev?.[k])} → ${short(e.patch[k])}`).join('   ') || Object.keys(e.patch).join(', ') + ' updated';
   if (e.type === 'job.create') return `+ ${e.job.title} for ${customer(e.job.customerId).name}`;
   return Object.keys(e.patch).filter((k) => !['photos', 'signature', 'checklist'].includes(k)).map((k) => `${k}: ${short(e.prev?.[k])} → ${short(e.patch[k])}`).join('   ') || Object.keys(e.patch).join(', ') + ' updated';

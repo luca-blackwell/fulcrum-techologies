@@ -1,0 +1,3 @@
+// Chance of winning a quote, and chance of a unit failing within 90 days.
+// Made by tools/corva-models/train_tables.py on simulated history. Do not edit by hand.
+export const TABLES = {"win":{"w":[-0.7066,-0.9183,-0.5679,0.5067,0.3123,-0.2977,0.5986,0.3138,0.6482],"trained":9000,"tested":3000,"auc":0.799,"calib":[[0.104,0.097,207],[0.307,0.296,307],[0.514,0.498,512],[0.708,0.68,945],[0.883,0.888,1029]]},"fail":{"w":[0.2238,0.9218,0.3887,0.3239,0.4383,-0.8291,-0.0697,-0.4309,-1.14,0.4967,-1.5312,-3.5043],"kinds":["Boiler","Rooftop AC unit","Fire alarm panel","Elevator","Water heater","Electrical panel"],"trained":7000,"tested":2000,"auc":0.821,"rate":0.148,"calib":[[0.071,0.062,1488],[0.281,0.266,327],[0.486,0.589,124],[0.683,0.825,57]]}};

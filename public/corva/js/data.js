@@ -1,18 +1,17 @@
-// Corva: a fictional company of about 60 people (facilities, logistics or home
-// services). The company is generated from a fixed seed relative to today, so
+// Corva Facilities: a fictional maintenance company of about 60 people. The company is generated from a fixed seed relative to today, so
 // every visitor sees the same believable history. Everything a visitor changes
 // is an event, replayed on top of the seed.
 
-import { INDUSTRIES } from './industries.js';
+import { COMPANY } from './company.js';
+import { seedMore } from './seed-more.js';
 import { trace } from './trace.js';
 import { check } from './guard.js';
 import * as live from './live.js';
 
-// Set by boot.js before this module loads: which business to show, the moment
-// the company was generated (so two devices in a live session see the same
+// Set by boot.js before this module loads: the moment the company was generated (so two devices in a live session see the same
 // company), and the live session id if there is one.
 const CFG = globalThis.CORVA || {};
-export const IND = INDUSTRIES[CFG.industry] || INDUSTRIES.facilities;
+export const IND = COMPANY;
 export const SEED_NOW = CFG.now || Date.now();
 export const ROOM = () => live.room();
 export const TODAY = (() => { const d = new Date(SEED_NOW); d.setHours(0, 0, 0, 0); return d; })();
@@ -30,11 +29,12 @@ function rng(seed) {
 const FIRST = ['James','Ashley','Tyler','Emily','Chris','Jessica','Brandon','Lauren','Kevin','Amanda','Ryan','Nicole','Josh','Hannah','Derek','Kayla','Marcus','Brittany','Luis','Taylor','Andre','Jordan','Cody','Maria'];
 const LAST = ['Johnson','Carter','Nguyen','Walker','Hughes','Ramirez','Bennett','Coleman','Patel','Foster','Hayes','Morgan','Price','Sullivan','Jenkins','Russell','Garza','Kim'];
 export const SERVICES = IND.services;
+const HISTORY = SERVICES.filter((s) => !s.made); // what the made-up past jobs are picked from
 export const STATUSES = ['new', 'scheduled', 'in_progress', 'done', 'invoiced', 'paid'];
 export const STATUS_LABEL = { new: 'New', scheduled: 'Scheduled', in_progress: 'In progress', done: 'Done', invoiced: 'Invoiced', paid: 'Paid', cancelled: 'Canceled' };
 
 function buildSeed() {
-  const r = rng(20261220 + IND.key.length);
+  const r = rng(20261230);
   const pick = (a) => a[Math.floor(r() * a.length)];
   const between = (a, b) => Math.round(a + r() * (b - a));
 
@@ -52,21 +52,19 @@ function buildSeed() {
 
   const address = () => { const st = pick(IND.streets); return `${between(1, 98) * 100 + between(0, 99)} ${st[0]}, Austin, TX ${st[1]}`; };
   const slug = (n) => n.toLowerCase().replace(/[^a-z]/g, '');
-  const list = IND.households
-    ? [[IND.first.name, IND.first.kind], ...Array.from({ length: IND.households }, () => [person(), r() < 0.15 ? 'Landlord' : 'Homeowner'])]
-    : [[IND.first.name, IND.first.kind], ...IND.clients];
+  const list = [[IND.first.name, IND.first.kind], ...IND.clients];
   const customers = list.map(([name, kind], i) => {
-    const contact = IND.households ? name : person();
-    const n = IND.households ? (kind === 'Landlord' ? between(2, 3) : 1) : between(1, 4);
+    const contact = person();
+    const n = between(1, 4);
     const sites = Array.from({ length: n }, (_, k) => ({ id: `s${i}-${k}`, name: k === 0 ? IND.siteNames[0] : `${IND.siteNames[1]} ${k + 1}`, address: address() }));
-    return { id: 'c' + (i + 1), name, kind, contact, email: IND.households ? slug(name.split(' ')[0]) + '.' + slug(name.split(' ')[1]) + '@example.com' : slug(contact.split(' ')[0]) + '@' + slug(name) + '.example', phone: `(512) 555-01${String(between(10, 99))}`, sites, since: new Date(TODAY - between(200, 1400) * DAY).toISOString() };
+    return { id: 'c' + (i + 1), name, kind, contact, email: slug(contact.split(' ')[0]) + '@' + slug(name) + '.example', phone: `(512) 555-01${String(between(10, 99))}`, sites, since: new Date(TODAY - between(200, 1400) * DAY).toISOString() };
   });
   Object.assign(customers[0], { contact: IND.first.contact, email: IND.first.email, phone: IND.first.phone });
 
   const jobs = [];
   let n = 10000;
   const now = SEED_NOW;
-  const custWeight = IND.households ? 1 : 1.6;
+  const custWeight = 1.6;
   for (let d = -183; d <= 14; d++) {
     const day = new Date(TODAY.getTime() + d * DAY);
     const dow = day.getDay();
@@ -74,7 +72,7 @@ function buildSeed() {
     const starts = Array.from({ length: count }, () => (7 + between(0, 9)) * 2 + (r() < 0.5 ? 0 : 1)).sort((a, b) => a - b);
     const busy = {};
     for (let k = 0; k < count; k++) {
-      const svc = pick(SERVICES);
+      const svc = pick(HISTORY);
       const cust = customers[1 + Math.floor(Math.pow(r(), custWeight) * (customers.length - 1))];
       const site = pick(cust.sites);
       const slot = starts[k] / 2;
@@ -103,7 +101,7 @@ function buildSeed() {
   // The first customer's history, so their portal has invoices and past work.
   const first = customers[0];
   for (let k = 0; k < 9; k++) {
-    const svc = pick(SERVICES), when = new Date(TODAY.getTime() - between(2, 170) * DAY + (8 + between(0, 8)) * 3600000);
+    const svc = pick(HISTORY), when = new Date(TODAY.getTime() - between(2, 170) * DAY + (8 + between(0, 8)) * 3600000);
     const age = (TODAY - when) / DAY;
     const status = age < 12 && k < 3 ? 'invoiced' : 'paid';
     jobs.push({ id: 'J-' + n++, customerId: first.id, siteId: pick(first.sites).id, title: svc.name, techId: pick(techs).id, status, start: when.toISOString(), hours: svc.hrs, price: Math.round(between(svc.price[0], svc.price[1]) / 5) * 5, notes: '', photos: [], signature: null, checkin: null, checklist: null, approved: true, invoiceNo: 'INV-' + (n + 31000), paidAt: status === 'paid' ? new Date(when.getTime() + between(3, 20) * DAY).toISOString() : null, v: 1 });
@@ -117,14 +115,17 @@ function buildSeed() {
   jobs.push({ id: 'J-20482', customerId: first.id, siteId: first.sites[0].id, title: S.second.title, techId: 't1', status: 'scheduled', start: at(3), hours: 2, price: S.second.price, notes: S.second.notes, approved: true, ...blank });
   const mikeToday = jobs.filter((j) => j.techId === 't1' && sameDay(j.start, TODAY) && !j.id.startsWith('J-2048'));
   mikeToday.forEach((j, i) => { if (i > 1) j.techId = 't2'; });
-  return { staff, customers, jobs, ...seedBusiness(r, pick, between, customers, techs, at) };
+  const rest = seedBusiness(r, pick, between, customers, techs, at);
+  const { morePos, made, ...more } = seedMore({ staff, customers, jobs, today: TODAY, now, blank });
+  rest.pos.push(...morePos);
+  return { staff, customers, jobs, ...rest, ...more };
 }
 
 
 // Quotes, recurring contracts, stock and purchase orders. Seeded the same way
 // as the jobs, so every visitor sees the same company.
 export const CATALOG = IND.parts.map(([sku, name, cost, stock, reorder, supplier, use]) => ({ sku, name, cost, stock, reorder, supplier, use }));
-export const LABOR_RATE = IND.key === 'logistics' ? 85 : 95; // what the client pays per hour on a quote
+export const LABOR_RATE = 95; // what the client pays per hour on a quote
 export const svcByName = (n) => SERVICES.find((s) => s.name === n);
 export function defaultParts(svc) { return CATALOG.filter((p) => p.use[svc]).map((p) => ({ sku: p.sku, qty: p.use[svc] })); }
 export function quoteLines(svcName) {
@@ -141,14 +142,14 @@ function seedBusiness(r, pick, between, customers, techs, at) {
   const qStat = ['accepted', 'accepted', 'accepted', 'declined', 'sent', 'sent', 'sent', 'requested', 'draft', 'accepted', 'sent', 'expired'];
   qStat.forEach((status, i) => {
     const c = customers[1 + Math.floor(r() * (customers.length - 1))];
-    const svc = pick(SERVICES.filter((x) => x.hrs >= 3));
+    const svc = pick(HISTORY.filter((x) => x.hrs >= 3));
     const lines = quoteLines(svc.name);
     const created = TODAY.getTime() - between(1, 26) * D;
     quotes.push({ id: 'Q-' + q++, customerId: c.id, siteId: c.sites[0].id, title: svc.name, svc: svc.name, status, lines, total: linesTotal(lines), request: '', createdAt: iso(created), sentAt: status === 'requested' || status === 'draft' ? null : iso(created + D), acceptedAt: status === 'accepted' ? iso(created + between(2, 5) * D) : null, signature: null, signedBy: status === 'accepted' ? c.contact : null, jobId: null, by: 'u2' });
   });
   const S = IND.story;
-  const lines = quoteLines(svcByName(S.quote.title) ? S.quote.title : SERVICES.find((x) => x.hrs >= 4).name);
-  quotes.push({ id: 'Q-' + q++, customerId: customers[0].id, siteId: customers[0].sites[0].id, title: S.quote.title, svc: svcByName(S.quote.title) ? S.quote.title : SERVICES.find((x) => x.hrs >= 4).name, status: 'sent', lines, total: linesTotal(lines), request: S.quote.notes, createdAt: iso(TODAY.getTime() - 2 * D), sentAt: iso(TODAY.getTime() - D), acceptedAt: null, signature: null, signedBy: null, jobId: null, by: 'u2', validUntil: iso(TODAY.getTime() + 29 * D) });
+  const lines = quoteLines(S.quote.title);
+  quotes.push({ id: 'Q-' + q++, customerId: customers[0].id, siteId: customers[0].sites[0].id, title: S.quote.title, svc: S.quote.title, status: 'sent', lines, total: linesTotal(lines), request: S.quote.notes, createdAt: iso(TODAY.getTime() - 2 * D), sentAt: iso(TODAY.getTime() - D), acceptedAt: null, signature: null, signedBy: null, jobId: null, by: 'u2', validUntil: iso(TODAY.getTime() + 29 * D) });
 
   const contracts = [];
   const per = { weekly: 52 / 12, monthly: 1, quarterly: 1 / 3 };
@@ -178,12 +179,12 @@ export function sameDay(iso, d) { const x = new Date(iso); return x.getFullYear(
 // in order. Changes are kept on this device, shared with other tabs through
 // BroadcastChannel, and in a live session sent to the server and on to every
 // other device.
-const KEY = live.room() ? 'corva-room-' + live.room() : `corva-demo-v2-${IND.key}-${TODAY.toISOString().slice(0, 10)}`;
+const KEY = live.room() ? 'corva-room-' + live.room() : `corva-demo-v3-${TODAY.toISOString().slice(0, 10)}`;
 const listeners = new Set();
 const chan = 'BroadcastChannel' in self ? new BroadcastChannel('corva-demo-' + KEY) : null;
 
-export const db = { staff: [], customers: [], jobs: [], quotes: [], contracts: [], pos: [], stock: {}, tsok: [], autos: [], runs: [], reviews: [], byId: new Map(), events: [], sync: [], log: [], ids: new Set() };
-export const COLLS = ['quotes', 'contracts', 'pos', 'tsok', 'autos', 'runs', 'reviews'];
+export const db = { staff: [], customers: [], jobs: [], quotes: [], contracts: [], pos: [], stock: {}, tsok: [], autos: [], runs: [], reviews: [], acts: [], agents: [], calls: [], leads: [], posts: [], bills: [], shop: [], byId: new Map(), events: [], sync: [], log: [], ids: new Set() };
+export const COLLS = ['quotes', 'contracts', 'pos', 'tsok', 'autos', 'runs', 'reviews', 'customers', 'acts', 'agents', 'calls', 'leads', 'posts', 'bills', 'shop'];
 export const rec = (coll, id) => db[coll].find((x) => x.id === id);
 
 function index() { db.byId = new Map(db.jobs.map((j) => [j.id, j])); db.staffById = new Map(db.staff.map((s) => [s.id, s])); db.custById = new Map(db.customers.map((c) => [c.id, c])); }
@@ -201,7 +202,7 @@ function applyEvent(e) {
       Object.assign(j, e.patch); if (e.patch.parts) j.partsUsed = true; j.v = (j.v || 1) + 1;
     }
   }
-  else if (e.type === 'rec.create') { if (!COLLS.includes(e.coll) || rec(e.coll, e.recId)) return false; db[e.coll].push({ ...e.rec }); }
+  else if (e.type === 'rec.create') { if (!COLLS.includes(e.coll) || rec(e.coll, e.recId)) return false; db[e.coll].push({ ...e.rec }); if (e.coll === 'customers') db.custById.set(e.recId, rec('customers', e.recId)); }
   else if (e.type === 'rec.update') {
     const x = COLLS.includes(e.coll) && rec(e.coll, e.recId); if (!x) return false;
     if (e.coll === 'pos' && e.patch.status === 'received' && x.status !== 'received') x.lines.forEach((l) => (db.stock[l.sku] = (db.stock[l.sku] ?? 0) + l.qty));
@@ -239,6 +240,14 @@ function seedSyncLog() {
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(db.log)); } catch { /* storage full: keep in memory */ }
 }
+// Runs something against the company and puts everything back after. Nothing is
+// saved, sent or shown. The assistant's practice conversations use it.
+let quiet = false;
+export function sandbox(run) {
+  const keep = { jobs: db.jobs.map((j) => ({ ...j })), stock: { ...db.stock }, sync: db.sync.slice(), events: db.events.slice(), log: db.log.slice(), ids: new Set(db.ids), ...Object.fromEntries(COLLS.map((c) => [c, db[c].map((x) => ({ ...x }))])) };
+  quiet = true;
+  try { return run(); } finally { quiet = false; Object.assign(db, keep); index(); }
+}
 // Runs a change through the same door as one arriving from another device.
 // "Try an attack" uses it to show that forged changes are turned away.
 export const tryChange = (e) => applyEvent(e);
@@ -250,6 +259,7 @@ export function commit(e, { broadcast = true } = {}) {
   e.t = e.t || new Date().toISOString();
   const t0 = performance.now();
   applyEvent(e);
+  if (quiet) return e;
   persist();
   if (broadcast && chan) chan.postMessage(e);
   emit(e);
@@ -318,6 +328,7 @@ export function undo(eventId, actor) {
 }
 
 export function logSync(app, msg, ok = true) {
+  if (quiet) return;
   commit({ type: 'sync.log', entry: { t: new Date().toISOString(), app, msg, ok, own: true } });
 }
 

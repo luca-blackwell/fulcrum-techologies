@@ -9,7 +9,7 @@ import { assetsAt, assetState, FINDINGS } from './smart.js';
 const TECH = 't1';
 const ME = () => person(TECH).name.split(' ')[0];
 const PHONE = !!globalThis.CORVA?.phoneMode;
-const OB_KEY = 'corva-outbox-v2-' + (live.room() || IND.key + '-' + TODAY.toISOString().slice(0, 10));
+const OB_KEY = 'corva-outbox-v2-' + (live.room() || TODAY.toISOString().slice(0, 10));
 export const F = { online: true, screen: 'home', outbox: [], snapshot: null, offlineSince: null, missed: 0, syncing: false, draft: {}, auto: false, locating: false };
 let el, pendingDraw = false;
 document.addEventListener('focusout', () => { if (pendingDraw) { pendingDraw = false; setTimeout(draw, 0); } });
@@ -64,7 +64,7 @@ function draw() {
   let body;
   if (F.screen === 'home') body = home(list);
   else body = detail(job(F.screen));
-  const ended = PHONE && live.status().state === 'ended' ? `<div class="sheet" role="dialog"><h3>This session has ended</h3><p class="muted">The demo on the other screen was reset or switched to another business. Scan the new code to join again.</p><a class="mbtn" href="/corva/">Open the full demo</a></div>` : '';
+  const ended = PHONE && live.status().state === 'ended' ? `<div class="sheet" role="dialog"><h3>This session has ended</h3><p class="muted">The demo on the other screen was reset. Scan the new code to join again.</p><a class="mbtn" href="/corva/">Open the full demo</a></div>` : '';
   el.innerHTML = `${PHONE ? '' : `<div class="sbar"><span class="clock">${clock()}</span><span class="net">${net}</span></div>`}${body}${F.conflict ? conflictSheet() : ''}${ended}`;
   el.querySelector('.pbody').scrollTop = keep;
   wire();
@@ -106,7 +106,7 @@ function detail(j) {
     ${j.checkin ? `<div class="mcard"><p>${ic('check')} Checked in at ${fmtTime(j.checkin.t)} · GPS ${j.checkin.lat.toFixed(4)}, ${j.checkin.lng.toFixed(4)} (±${j.checkin.acc} m)</p></div>` : ''}
     ${started ? `
       <div class="mcard"><h4>Checklist</h4>${d.checks.map((c, i) => `<label class="chk"><input type="checkbox" data-c="${i}" ${c.done ? 'checked' : ''}>${esc(c.t)}</label>`).join('')}</div>
-      <div class="mcard"><h4>${IND.key === 'logistics' ? 'Supplies used' : 'Parts used'}</h4>${d.parts.map((p, i) => { const c = CATALOG.find((x) => x.sku === p.sku); return `<div class="prt"><span>${esc(c.name)}<small>${db.stock[p.sku] ?? 0} in stock</small></span><button class="step" data-pm="${i}" aria-label="One less">−</button><b>${p.qty}</b><button class="step" data-pp="${i}" aria-label="One more">+</button></div>`; }).join('') || '<p>None yet.</p>'}
+      <div class="mcard"><h4>Parts used</h4>${d.parts.map((p, i) => { const c = CATALOG.find((x) => x.sku === p.sku); return `<div class="prt"><span>${esc(c.name)}<small>${db.stock[p.sku] ?? 0} in stock</small></span><button class="step" data-pm="${i}" aria-label="One less">−</button><b>${p.qty}</b><button class="step" data-pp="${i}" aria-label="One more">+</button></div>`; }).join('') || '<p>None yet.</p>'}
         <select class="addp" id="addp"><option value="">+ Add a part from the van</option>${CATALOG.filter((c) => !d.parts.some((p) => p.sku === c.sku)).map((c) => `<option value="${c.sku}">${esc(c.name)}</option>`).join('')}</select></div>
       <div class="mcard"><div class="r"><h4>Photos</h4><span class="sp"></span><button class="btn sm" id="ph">${ic('cam')}Take photo</button><input type="file" accept="image/*" capture="environment" id="file" hidden></div>${d.photos.length ? `<div class="photos">${d.photos.map((p) => `<img src="${safeImg(p)}" alt="Site photo">`).join('')}</div>` : '<p>At least one photo is needed.</p>'}</div>
       <div class="mcard"><h4>Note for the office</h4><textarea class="note" id="nt" rows="2" placeholder="Anything the office should know…">${esc(d.note)}</textarea></div>

@@ -144,7 +144,6 @@ const MAX_MSG = 1000 * 1024;      // one message (a new session sends its histor
 const MAX_ROOM_BYTES = 8 * 1024 * 1024;
 const BURST = { n: 40, ms: 10000 }; // changes per connection
 const TTL = 24 * 3600 * 1000;
-const INDUSTRIES = new Set(['facilities', 'logistics', 'home']);
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 const GENESIS = '0'.repeat(64);
@@ -182,7 +181,7 @@ export class Room extends DurableObject {
       let meta = await this.ctx.storage.get('meta');
       if (!meta && msg.init?.meta) {
         const im = msg.init.meta;
-        meta = { industry: INDUSTRIES.has(im.industry) ? im.industry : 'facilities', now: Number(im.now) || Date.now(), created: Date.now() };
+        meta = { now: Number(im.now) || Date.now(), created: Date.now() };
         await this.ctx.storage.put('meta', meta);
         await this.ctx.storage.setAlarm(Date.now() + TTL);
         const init = Array.isArray(msg.init.events) ? msg.init.events.slice(0, MAX_EVENTS) : [];

@@ -8,13 +8,13 @@
 // way into another object's prototype.
 
 export const TYPES = new Set(['job.update', 'job.create', 'sync.log', 'rec.create', 'rec.update']);
-export const COLLS = new Set(['quotes', 'contracts', 'pos', 'tsok', 'autos', 'runs', 'reviews']);
+export const COLLS = new Set(['quotes', 'contracts', 'pos', 'tsok', 'autos', 'runs', 'reviews', 'customers', 'acts', 'agents', 'calls', 'leads', 'posts', 'bills', 'shop']);
 export const IMAGE = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
 const KEY = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const ACTOR = /^(u\d{1,3}|t\d{1,3}|system|client:c\d{1,4})$/;
 const ID = /^[a-z0-9]{6,40}$/;
 const JOB = /^J-\d{1,7}$/;
-const REC = /^(Q-\d{1,7}|PO-\d{1,7}|CT-\d{1,7}|AU-\d{1,3}|RN-\d{1,7}|RV-\d{1,7}|t\d{1,3}-[\w-]{1,24})$/;
+const REC = /^(Q-\d{1,7}|PO-\d{1,7}|CT-\d{1,7}|AU-\d{1,3}|RN-\d{1,7}|RV-\d{1,7}|AC-\d{1,7}|AG-\d{1,2}|CL-\d{1,7}|LD-\d{1,7}|PT-\d{1,7}|BL-\d{1,7}|SH-\d{1,3}|c\d{1,4}|t\d{1,3}-[\w-]{1,24})$/;
 const LIMITS = { text: 5000, image: 450 * 1024, depth: 6, keys: 64, items: 200, total: 1200 * 1024 };
 
 // Returns null if the change is fine, or a short reason it was refused.

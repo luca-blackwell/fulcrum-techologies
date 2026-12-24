@@ -38,6 +38,16 @@ const P = {
   gear: '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6 5 5M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/>',
   route: '<circle cx="3.5" cy="12.5" r="1.5"/><circle cx="12.5" cy="3.5" r="1.5"/><path d="M5 12.5h5a2.5 2.5 0 0 0 0-5H6a2.5 2.5 0 0 1 0-5h5"/>',
   tool: '<path d="M10.5 2a3 3 0 0 0-2.8 4L2.5 11.2l2.3 2.3L10 8.3a3 3 0 0 0 4-2.8l-1.8 1.8-1.9-.4-.4-1.9z"/>',
+  mic: '<rect x="5.8" y="1.8" width="4.4" height="7.6" rx="2.2"/><path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2"/>',
+  play: '<path d="M5 3v10l8-5z"/>',
+  pause: '<path d="M5.5 3v10M10.5 3v10"/>',
+  send: '<path d="M2.5 8 13.5 2.8 10.6 13.4 7.7 9z"/><path d="m7.7 9 5.8-6.2"/>',
+  film: '<rect x="2" y="3" width="12" height="10" rx="1.6"/><path d="M5 3v10M11 3v10M2 6.3h3M2 9.7h3M11 6.3h3M11 9.7h3"/>',
+  eye: '<path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.9"/>',
+  target: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.6"/>',
+  shield: '<path d="M8 1.8 13 3.6v4c0 3.2-2 5.4-5 6.6-3-1.2-5-3.4-5-6.6v-4z"/><path d="m5.8 7.8 1.6 1.6 2.9-3"/>',
+  factory: '<path d="M2 13.5v-7l3.6 2.2V6.5l3.6 2.2V6.5L12.8 9H14v4.5z"/><path d="M5 11.2h.1M8 11.2h.1M11 11.2h.1"/>',
+  team: '<circle cx="8" cy="4" r="2"/><circle cx="3.4" cy="11.6" r="1.8"/><circle cx="12.6" cy="11.6" r="1.8"/><path d="M7 5.8 4.3 10M9 5.8l2.7 4.2M5.2 11.6h5.6"/>',
   doc: '<path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3M6 8h4.5M6 10.5h4.5"/>',
 };
 export const ic = (n, cls = '') => `<svg class="${cls}" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;

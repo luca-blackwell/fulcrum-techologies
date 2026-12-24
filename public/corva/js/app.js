@@ -5,7 +5,6 @@ import { mountField, fieldApi, setOnline, resolve, F } from './field.js';
 import { mountPortal, portalApi } from './portal.js';
 import { mountHood, toggle as toggleHood } from './hood.js';
 import { toast, ic, openOverlay, closeOverlay } from './ui.js';
-import { INDUSTRIES } from './industries.js';
 import * as live from './live.js';
 import { createGuide } from '/guide/guide.js';
 
@@ -23,14 +22,6 @@ if (CFG.phoneMode) document.body.classList.add('phonemode');
 if (CFG.notice) setTimeout(() => toast(esc(CFG.notice)), 400);
 
 // ---------- top bar controls ----------
-const indSel = document.getElementById('ind');
-indSel.innerHTML = Object.values(INDUSTRIES).map((i) => `<option value="${i.key}" ${i.key === IND.key ? 'selected' : ''}>${i.label}</option>`).join('');
-indSel.onchange = () => {
-  if (live.room()) live.leave({ end: true });
-  localStorage.setItem('corva-industry', indSel.value);
-  const u = new URL(location.href); u.searchParams.delete('industry'); u.searchParams.delete('room');
-  setTimeout(() => location.replace(u.pathname + u.search + u.hash), live.room() ? 200 : 0);
-};
 const hoodB = document.getElementById('hoodb');
 hoodB.insertAdjacentHTML('afterbegin', ic('code'));
 hoodB.onclick = () => toggleHood();
@@ -66,7 +57,7 @@ async function openPhone() {
   try {
     if (!live.room()) {
       const id = live.newRoomId();
-      await live.join(id, { kind: 'desktop', init: { meta: { industry: IND.key, now: SEED_NOW }, events: ownEvents() } });
+      await live.join(id, { kind: 'desktop', init: { meta: { now: SEED_NOW }, events: ownEvents() } });
       sessionStorage.setItem('corva-room', id);
     }
     const url = `${location.origin}/corva/?room=${live.room()}`;
@@ -201,7 +192,7 @@ async function story() {
     coach('#office .mbody .po', '14 · Stock reorders itself', used ? `${tech} used the last spare ${used.name.toLowerCase()}, so a purchase order to ${used.supplier} was drafted. Finance approves it with one click.` : 'Parts come off stock as the field app logs them, and low items get a purchase order drafted automatically.', 'left');
     await sleep(4800);
     route('audit'); await sleep(300);
-    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or switch the business at the top left.', 'right');
+    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or call the AI receptionist.', 'right');
     await sleep(6500);
   } catch { /* stopped */ }
   endCoach(); running = false; cancel = false;

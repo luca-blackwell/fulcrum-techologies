@@ -10,6 +10,7 @@ import * as live from './live.js';
 import { F } from './field.js';
 
 const KINDS = {
+  ai: ['AI team', '#0d9488', 'An AI worked something out, used a tool, or stopped for a person.'],
   boot: ['Start', '#a3a3a8', 'The company is rebuilt from a seed plus your saved changes.'],
   event: ['Change', '#9fb0ff', 'Every edit is an event with who, what and the values before and after.'],
   tab: ['Other tab', '#c4b5fd', 'Changes reach your other open windows instantly, with no server.'],
@@ -118,7 +119,7 @@ function draw() {
 function drawFeed(body) {
   if (!dev()) H.filter = null;
   body.innerHTML = `<p class="hp">${dev()
-    ? `State is a pure function of <code>seed(${esc(IND.key)})</code> plus an append-only event log. Every change goes through <code>guard.check()</code>, is applied, persisted, hashed into a SHA-256 chain and fanned out over BroadcastChannel and WebSocket. Click a row for the raw event.`
+    ? `State is a pure function of <code>seed(20261230)</code> plus an append-only event log. Every change goes through <code>guard.check()</code>, is applied, persisted, hashed into a SHA-256 chain and fanned out over BroadcastChannel and WebSocket. Click a row for the raw event.`
     : `Every click in the demo becomes one entry in ${esc(IND.company)}'s shared record, newest at the top. The office, the phone and the client portal all read from that same record, which is why they always agree.`}</p>
   <div class="hs${dev() ? '' : ' four'}" id="hs"></div>
   <div class="hl" ${dev() ? '' : 'hidden'}>${Object.entries(KINDS).filter(([k]) => k !== 'boot').map(([k, [n, c, d]]) => `<button data-k="${k}" class="${H.filter === k ? 'on' : ''}" title="${esc(d)}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>
@@ -239,7 +240,7 @@ const route = (t) => {
     event: [[from, 'log'], ...(live.room() ? [['log', 'server']] : [])],
     tab: [['tabs', 'log']], net: e ? [['server', 'log']] : [['log', 'server']], ack: [['server', 'log']],
     sync: [['field', 'log'], ['log', 'server']], outbox: [['field', 'field']], conflict: [['field', 'field']],
-    integration: [['log', 'integ']], security: [['log', 'log']], boot: [['log', 'log']],
+    integration: [['log', 'integ']], security: [['log', 'log']], ai: [['office', 'log']], boot: [['log', 'log']],
   }[t.kind] || [];
 };
 function pulse(t) {
