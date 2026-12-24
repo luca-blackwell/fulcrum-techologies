@@ -378,9 +378,11 @@ export function run() {
       evid(t, 'SEN-1043', 'sat', 'Satellite thermal detection · pass NOAA-class 21', 'SAT');
     });
     if (t >= 90) once('smoke', () => {
-      ev(t, 'crit', 'smoke', 'The ridge camera (C-12) confirms smoke and flames. The fire forecast starts, using the live wind from the ridge weather mast.', { case: 'SEN-1043', cam: 'C-12' });
+      ev(t, 'crit', 'smoke', 'The ridge camera (C-12) confirms smoke and flames. The fire forecast starts.', { case: 'SEN-1043', cam: 'C-12' });
       evid(t, 'SEN-1043', 'clip', 'Thermal + visible clip · C-12 · first flame', 'C-12');
     });
+    if (t >= 91) once('mast', () => ev(t, 'warn', 'device', 'The wind sensor on the ridge (WX-2) is stuck at 2 mph. The shape of the fire says 18 mph.', { case: 'SEN-1043', device: 'WX-2' }));
+    if (t >= 92.5) once('fix', () => { ev(t, 'ai', 'decision', 'New code live: the forecast reads the wind from the fire', { case: 'SEN-1043' }); evid(t, 'SEN-1043', 'code', 'Code change · windAfter · passed on 200 test fires', 'AI'); });
     if (t >= 93) offer('P4', 93);
     const e41 = TM('E41'), e17 = TM('E17');
     if (t >= 92 && e41.mode === 'idle') { setRoute(e41, PINE, t); e41.mode = 'moving'; e41.task = 'County dispatch: to Pine Hollow'; ev(t, 'info', 'team', 'County dispatch sent Engine 41 to Pine Hollow by Pine Hollow Road.', { case: 'SEN-1043', team: 'E41' }); }

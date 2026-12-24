@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 
 const STEPS = ['what', 'problem', 'does', 'decide', 'result', 'yours'];
 // Sentinel is a longer story in chapters of its own (cfg.steps in main.js).
-const OWN = { sentinel: ['what', 'find', 'track', 'pilot', 'heat', 'spread', 'decide', 'radio', 'notice', 'face', 'proof', 'end'] };
+const OWN = { sentinel: ['what', 'find', 'track', 'pilot', 'heat', 'wind', 'spread', 'decide', 'radio', 'notice', 'face', 'proof', 'end'] };
 const root = new URL('../public/', import.meta.url);
 const demos = readdirSync(root).filter((d) => existsSync(new URL(`${d}/guide/script.json`, root)));
 
@@ -24,7 +24,7 @@ for (const demo of demos) {
     for (const s of order) assert.ok(steps[s].lines.length && steps[s].hood, s);
     for (const [k, t] of lines) assert.ok(t.length <= 78, `${k} is ${t.length} characters`);
     const words = lines.reduce((n, [, t]) => n + t.split(' ').length, 0);
-    const most = OWN[demo] ? 680 : 420;
+    const most = OWN[demo] ? 860 : 420;
     assert.ok(words <= most, `${words} words is more than ${most}`);
   });
 

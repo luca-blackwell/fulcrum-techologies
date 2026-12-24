@@ -104,8 +104,8 @@ const DIRS = (() => {
   return out.map(([x, y]) => ({ x, y, km: Math.hypot(x, y) * CELL, ux: x / Math.hypot(x, y), uy: y / Math.hypot(x, y) }));
 })();
 
-// Returns { arr: Float32Array minutes after ignition, ms }.
-export function arrivalMap(wind = WIND, ign = IGNITION, dead = MOISTURE) {
+// Returns { arr: Float32Array minutes after ignition, ms }. Stops `until` minutes in.
+export function arrivalMap(wind = WIND, ign = IGNITION, dead = MOISTURE, until = 600) {
   const t0 = performance.now();
   const F = fuel(), M = rothermel(dead);
   const arr = new Float32Array(G * G).fill(NONE);
@@ -126,7 +126,7 @@ export function arrivalMap(wind = WIND, ign = IGNITION, dead = MOISTURE) {
   while (heap.size) {
     const k = heap.pop(), t = heap.lastKey;
     if (t > arr[k]) continue;
-    if (t > 600) break;
+    if (t > until) break;
     if (head[k] < 0) cell(k);
     const i = k % G, j = (k / G) | 0;
     for (const d of DIRS) {
@@ -135,7 +135,7 @@ export function arrivalMap(wind = WIND, ign = IGNITION, dead = MOISTURE) {
       const n = nj * G + ni, f = Math.min(F[k], F[n]);
       if (f <= 0) continue;
       const rate = f * speedToward(head[k], ecc[k], d.ux * dx[k] + d.uy * dy[k]);
-      const nt = t + d.km / rate;
+      const nt = Math.fround(t + d.km / rate);   // same precision as arr, or the check above drops good cells
       if (nt < arr[n]) { arr[n] = nt; heap.push(nt, n); }
     }
   }

@@ -5,7 +5,6 @@
 
 import { spectrum } from './helpers.js';
 import { GRID } from './world.js';
-import { PEOPLE } from './evac.js';
 import { NONE, arrivalAlong } from './fire.js';
 import { dist, noise, sha256 } from './util.js';
 
@@ -86,16 +85,6 @@ export function headStart(pts, arr, nowMin, kmPerMin) {
     gone += dist(pts[i - 1], pts[i]);
   }
   return least;
-}
-// People still in town when the fire gets there, averaged over all 100 fires.
-export function harm(plan, orderMin, fires) {
-  let people = 0;
-  for (const fire of fires) {
-    const left = fire.min - orderMin;                 // minutes they have
-    const now = left < 0 ? 0 : (plan.counts.findLast(c => c.min <= left)?.safe ?? 0);
-    people += (1 - now / plan.cars) * PEOPLE;
-  }
-  return people / fires.length;
 }
 
 // ---------- proof ----------

@@ -1,15 +1,15 @@
 // Face check. The faces here are drawn, not real people: each one is 24 shape
-// numbers that place 34 points in 3D. The check does what a real one does:
-// find the points, turn them into a list of 128 numbers (an embedding), and
-// compare that list with the lists of staff who agreed to it. A real system
-// gets its numbers from a trained network; owncam.js runs one on a visitor's
-// own camera.
+// numbers that place 34 points in 3D. The check does what a real one does: a
+// network reads the picture and gives a list of 128 numbers (an embedding), and
+// that list is compared with the lists of staff who agreed to it.
 
 import { STAFF } from './world.js';
 import { hash } from './util.js';
+import { load, conv, pool, dense } from './nn.js';
 
 const gauss = (...k) => Math.sqrt(-2 * Math.log(1 - hash(...k) * 0.9999)) * Math.cos(2 * Math.PI * hash(...k, 77));
-export const SHAPES = 24, NUMBERS = 128;
+export const SHAPES = 24, NUMBERS = 128, SIDE = 48;
+const SEED = { 'emp-0412': 11, 'emp-0587': 23, 'emp-0218': 37 };
 // Default match line: how alike two lists must be to count as the same person.
 export const NEED = 0.7;
 
@@ -39,34 +39,49 @@ const flat = P => {
   const dx = R[0] - L[0], dy = R[1] - L[1], d = Math.hypot(dx, dy), c = dx / d, n = dy / d, mx = (L[0] + R[0]) / 2, my = (L[1] + R[1]) / 2;
   return P.map(([x, y]) => { const u = (x - mx) / d, v = (y - my) / d; return [u * c + v * n, v * c - u * n]; });
 };
-// How each measure varies between people, so that all of them count the same.
-const POP = (() => {
-  const all = Array.from({ length: 300 }, (_, i) => flat(points(shapeOf(5000 + i))).flat());
-  const n = all[0].length, mean = Array(n).fill(0), sd = Array(n).fill(0);
-  for (const a of all) a.forEach((v, i) => { mean[i] += v / all.length; });
-  for (const a of all) a.forEach((v, i) => { sd[i] += (v - mean[i]) ** 2 / all.length; });
-  return { mean, sd: sd.map(v => Math.sqrt(v) + 0.012) };
-})();
-const MIX = Array.from({ length: NUMBERS }, (_, r) => POP.mean.map((_, c) => gauss(r, c, 9)));
-export function embed(P) {
-  const z = flat(P).flat().map((v, i) => (v - POP.mean[i]) / POP.sd[i]);
-  const e = MIX.map(row => row.reduce((s, w, i) => s + w * z[i], 0)), L = Math.hypot(...e);
-  return e.map(v => v / L);
+// ---------- the network ----------
+// It learned from 43,200 drawn pictures of 2,700 made-up people, each one turned,
+// lit and blurred differently. The aim: pictures of one person give lists that
+// point the same way, and lists of different people point apart.
+let net = null;
+export const size = () => net.size;
+// Take out the light: average gray 0, contrast 1.
+const even = pic => { let m = 0, q = 0; for (const v of pic) m += v / pic.length; for (const v of pic) q += (v - m) ** 2 / pic.length; const sd = Math.sqrt(q) + 8; return Float32Array.from(pic, v => (v - m) / sd); };
+export function embed(pic, look) {
+  let x = even(pic), side = SIDE;
+  for (const [w, b] of [[net.w0, net.b0], [net.w1, net.b1], [net.w2, net.b2]]) {
+    x = conv(x, side, side, w, b); look?.(x, side);       // look: lets the card show what it sees
+    x = pool(x, side, side); side /= 2;
+  }
+  const e = dense(x, net.w3, net.b3, false), long = Math.hypot(...e);
+  return Array.from(e, v => v / long);
 }
 export const alike = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
-// What a camera measures: the points, each a little off. `blur` 1 is a clear picture.
-export const seen = (s, blur, shot) => points(s).map(([x, y, z], i) => [x + gauss(shot, i, 1) * 0.0028 * blur, y + gauss(shot, i, 2) * 0.0028 * blur, z]);
 
-const SEED = { 'emp-0412': 11, 'emp-0587': 23, 'emp-0218': 37 };
-export const PEOPLE = STAFF.map(p => ({ ...p, shape: shapeOf(SEED[p.id]), list: embed(seen(shapeOf(SEED[p.id]), 0.6, SEED[p.id])) }));
+// Staff who agreed gave five pictures each. Their list is the average of the five.
+export const PEOPLE = STAFF.map(p => ({ ...p, shape: shapeOf(SEED[p.id]) }));
 export const STRANGER = shapeOf(406);
 
 // Compare one picture with everyone who agreed.
-export function check(P, need = NEED) {
-  const list = embed(P);
+export function check(pic, need = NEED) {
+  const list = embed(pic);
   const scores = PEOPLE.map(p => ({ id: p.id, name: p.name, score: alike(list, p.list) })).sort((a, b) => b.score - a.score);
-  return { list, scores, best: scores[0], need, match: scores[0].score >= need };
+  return { list, pic, scores, best: scores[0], need, match: scores[0].score >= need };
 }
+// The pictures: five of each staff member, one from the yard camera, one from the door.
+export async function loadFaces() {
+  net = await load('face');
+  const all = new Uint8Array(await (await fetch(new URL('../data/faces.bin', import.meta.url))).arrayBuffer()), pic = i => all.subarray(i * SIDE * SIDE, (i + 1) * SIDE * SIDE);
+  PEOPLE.forEach((p, i) => {
+    p.pics = [0, 1, 2, 3, 4].map(k => pic(i * 5 + k));
+    const sum = p.pics.map(q => embed(q)).reduce((a, b) => a.map((v, k) => v + b[k])), long = Math.hypot(...sum);
+    p.list = sum.map(v => v / long);
+  });
+  CHECKS.yard = check(pic(PEOPLE.length * 5));
+  CHECKS.photo = { ...check(pic(PEOPLE.length * 5 + 1)), shift: turnShift(PEOPLE[2].shape, 0.25, true) };
+}
+export const CHECKS = {};
+
 // Is it a live face? A turning head moves the nose against the eyes, because
 // the nose sticks out. A photo is flat, so everything moves together. And
 // people blink. `turn` in radians; returns how far the nose moved, in eye widths.
@@ -75,26 +90,6 @@ export function turnShift(s, turn, isFlat) {
   return Math.abs(at(turn) - at(-turn));
 }
 export const LIVE = 0.12;
-export const CHECKS = {
-  yard: check(seen(STRANGER, 1.6, 1)),
-  photo: { ...check(seen(PEOPLE[2].shape, 1.2, 2)), shift: turnShift(PEOPLE[2].shape, 0.25, true) },
-};
-
-// Everything that could be measured about the match line: how often it lets a
-// stranger through, and how often it turns staff away.
-let trials = null;
-export function errors(need) {
-  if (!trials) {
-    trials = { same: [], other: [] };
-    for (let i = 0; i < 600; i++) {
-      const s = shapeOf(9000 + i), a = embed(seen(s, 0.6, i));
-      trials.same.push(alike(a, embed(seen(s, 1 + 2 * hash(i, 3), 3000 + i))));
-      trials.other.push(alike(a, embed(seen(shapeOf(20000 + i), 1.5, 6000 + i))));
-    }
-  }
-  return { n: 600, wrongIn: trials.other.filter(v => v >= need).length, wrongOut: trials.same.filter(v => v < need).length };
-}
-
 // ---------- drawing ----------
 // opts: { turn, blink, hide (blurred), dots, flat (a photo), color }
 export function drawFace(g, s, x, y, r, o = {}) {

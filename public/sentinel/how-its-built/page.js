@@ -3,7 +3,7 @@
 
 import { loadTerrain } from '../js/terrain.js';
 import { run } from '../js/engine.js';
-import { CARDS, mountCard, forecast, sealTonight, paintCode, plain } from '../js/how.js';
+import { CARDS, mountCard, forecast, loadAI, sealTonight, paintCode, plain } from '../js/how.js';
 import { tex } from '../js/tex.js';
 import { esc } from '../js/util.js';
 import { GROUPS, DEEP } from './deep.js';
@@ -25,7 +25,7 @@ for (const [id, title, cards] of GROUPS) {
   document.getElementById('parts').append(s);
 }
 
-await loadTerrain();
+await Promise.all([loadTerrain(), loadAI()]);
 run();
 forecast();
 sealTonight(CARDS.seal.span[1]);
