@@ -60,16 +60,20 @@ async function live(el, f, stream) {
   };
   v.srcObject = stream; await v.play();
   cv.width = v.videoWidth; cv.height = v.videoHeight;
-  const opts = new f.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 });
+  // How big a face is in the picture decides which size finds it, so try the
+  // sizes in turn and stay on the one that works.
+  const sizes = [224, 416, 320, 160].map(inputSize => new f.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.4 }));
+  let size = 0, missed = 0;
   while (on && el.isConnected) {
     const t0 = performance.now(), numbers = keep || n % 4 === 0;
     let r = null;
-    try { const q = f.detectSingleFace(v, opts).withFaceLandmarks(true); r = await (numbers ? q.withFaceDescriptor() : q); } catch (err) { if (on) throw err; }
+    try { const q = f.detectSingleFace(v, sizes[size]).withFaceLandmarks(true); r = await (numbers ? q.withFaceDescriptor() : q); } catch (err) { if (on) throw err; }
     if (!on || !el.isConnected) break;
     n++;
     g.clearRect(0, 0, cv.width, cv.height);
     el.querySelector('[data-oc=keep]').disabled = !r;
-    if (!r) { put('who', 'No face in the picture'); await wait(120); continue; }
+    if (!r) { size = (size + 1) % sizes.length; if (++missed >= sizes.length) put('who', 'No face in the picture'); await wait(40); continue; }
+    missed = 0;
     const P = r.landmarks.positions;
     g.fillStyle = '#7cc4ff'; for (const p of P) { g.beginPath(); g.arc(p.x, p.y, 2.2, 0, 7); g.fill(); }
     // Blink: the eye gets much flatter than it normally is, then opens again.

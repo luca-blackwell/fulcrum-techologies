@@ -150,7 +150,7 @@ const HELPERS = [
     mount(el) {
       let m = 12, fog = false; const now = camCanvas(), old = camCanvas();
       el.innerHTML = `<canvas class="ai-cv" width="640" height="360" style="aspect-ratio:16/9"></canvas><div class="slider"><span>Fire burning</span><input type="range" min="0" max="45" value="${m}" aria-label="Minutes of fire"><b></b></div><label class="sw" style="margin:4px 0 8px"><input type="checkbox"><i></i><span>Add fog</span></label><div data-out></div>
-      ${tech('How it finds smoke', '<p>The picture is compared with one taken before the fire, block by block (40 by 22). The middle change of all blocks is removed first, so fog, which lifts everything, cancels out. What is left is joined into patches with a <b>connected-components</b> search. A soft bright patch of 5 or more blocks counts as smoke.</p><p style="margin-top:6px">It reads real pixels of the drawn camera picture, not the simulation behind it. A real system would add a trained network on top.</p>')}`;
+      ${tech('How it finds smoke', '<p>The picture is compared with one taken before the fire, block by block (40 by 22). Fog fades a whole picture in one simple way (less contrast, more light), so the code fits that change first with a <b>trimmed least-squares</b> line and removes it. What is left is joined into patches with a <b>connected-components</b> search. A soft bright patch of 5 or more blocks counts as smoke.</p><p style="margin-top:6px">It reads real pixels of the drawn camera picture, not the simulation behind it. A real system would add a trained network on top.</p>')}`;
       const cv = el.querySelector('canvas'), g = cv.getContext('2d'), sl = el.querySelector('[type=range]'), fg = el.querySelector('[type=checkbox]');
       shoot(old, 'C-12', 60, { close: true }); const a = gray(old), before = H.blocks(a.a, a.w, a.h);
       const draw = () => {
@@ -179,7 +179,7 @@ const HELPERS = [
         g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5; g.beginPath(); FENCE.forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p))); g.closePath(); g.stroke();
         g.strokeStyle = '#ff5a4e'; g.lineWidth = 2.5; g.setLineDash([6, 4]); g.beginPath(); r.path.forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p))); g.stroke(); g.setLineDash([]);
         const [dx, dy] = r.path[r.path.length - 1]; g.fillStyle = '#fff'; g.fillRect(X([dx]) - 4, Y([0, dy]) - 4, 8, 8);
-        g.font = '10px Inter, sans-serif'; for (const [list, col] of [[H.YARD_CAMS, '#7cc4ff'], [extra, '#4ec98a']]) for (const q of list) { g.fillStyle = col; g.beginPath(); g.arc(X(q.p), Y(q.p), 4, 0, 7); g.fill(); g.fillText(q.id, X(q.p) + 6, Y(q.p) - 5); }
+        g.font = '10px Inter, sans-serif'; for (const [list, col] of [[H.YARD_CAMS, '#7cc4ff'], [extra, '#4ec98a']]) for (const q of list) { g.fillStyle = col; g.beginPath(); g.arc(X(q.p), Y(q.p), 4, 0, 7); g.fill(); g.fillText(q.id, X(q.p) + 6, Y(q.p) + (list === extra ? 14 : -5)); }
         const pc = v => v > 0.995 ? 'over 99%' : Math.round(v * 100) + '%';
         setHtml(el.querySelector('[data-out]'), `<div class="kpis"><div class="kpi ${first < 0.5 ? 'red' : ''}"><b>${pc(first)}</b><span>chance to be seen, today</span></div><div class="kpi ${r.seen < 0.5 ? 'red' : 'green'}"><b>${pc(r.seen)}</b><span>with ${extra.length} new camera${extra.length === 1 ? '' : 's'}</span></div><div class="kpi"><b>${r.side[0].toUpperCase() + r.side.slice(1)}</b><span>weakest side</span></div></div><p class="t2" style="margin-top:8px">Blue is what cameras see. The red line is the way in they are most likely to miss, to the control building (white).</p>`);
         el.querySelector('[data-add]').disabled = extra.length >= 3;
@@ -275,3 +275,28 @@ export const helpersPanel = {
   update() { if (open?.live && body?.isConnected) { const was = [...body.querySelectorAll('details')].map(d => d.open), b = body._h; setHtml(body, open.render()); if (body._h !== b) body.querySelectorAll('details').forEach((d, i) => { d.open = !!was[i]; }); } },
   frame() { if (body && !body.isConnected) leave(); else tick?.(); },
 };
+
+// ================= the card Emma points at =================
+// 0 points on the face, 1 the numbers, 2 nobody matches, 3 the photo, 4 the report.
+let cardAt = null;
+export function faceCard(k) {
+  cardAt = k;
+  let el = document.querySelector('#facecard');
+  if (k == null) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'facecard'; el.className = 'glass'; document.querySelector('#app').append(el); }
+  if (k === 4) { const L = H.policeReport(S.t = 166); el.innerHTML = `<div class="paper"><h4>Report to the Calder County Sheriff</h4>${L.slice(0, 5).map((l, i) => `<p>${esc(l.text)} <button tabindex="-1">${i + 1}</button></p>`).join('')}</div>`; return; }
+  const v = VISITS[k === 3 ? 'photo' : 'stranger'], r = check(seen(v.shape, v.blur, v.shot));
+  el.innerHTML = `<canvas></canvas>${k >= 2 ? r.scores.map(s => `<div class="cmp"><span>${esc(s.name)}</span><div class="bar ${s.score >= NEED ? '' : 'red'}"><i style="width:${Math.max(0, s.score) * 100}%"></i><u style="left:${NEED * 100}%"></u></div><b class="mono">${s.score.toFixed(2)}</b></div>`).join('') : ''}${k === 2 ? pill('Not staff', 'red') : k === 3 ? pill('A photo, not a person', 'amber') : ''}`;
+  const cv = el.querySelector('canvas');
+  const t0 = performance.now();
+  (function paint() {
+    if (cardAt !== k || !cv.isConnected) return;
+    const g = board(cv, 340, 180), t = (performance.now() - t0) / 1000, a = Math.sin(t * 1.1) * 0.22;
+    g.fillStyle = '#17191c'; g.fillRect(0, 0, 340, 180);
+    const x = k === 0 ? 170 : 96;
+    if (k === 3) { g.save(); g.translate(x, 90); g.scale(Math.cos(a * 1.6), 1); g.fillStyle = '#d9d9d9'; g.fillRect(-68, -84, 136, 168); g.fillStyle = '#5a5d61'; g.fillRect(-60, -76, 120, 152); drawFace(g, v.shape, 0, 0, 52, { flat: true, dots: true, color: '#ffb547' }); g.restore(); }
+    else drawFace(g, v.shape, x, 90, 60, { turn: a, dots: true, hide: true, color: '#ff8d84' });
+    if (k > 0) { const n = k === 1 ? Math.min(128, t * 60) : 128; r.list.slice(0, n).forEach((q, i) => { const c = Math.max(-1, Math.min(1, q * 5)); g.fillStyle = c > 0 ? `rgba(124,196,255,${0.12 + c * 0.88})` : `rgba(255,181,71,${0.12 - c * 0.88})`; g.fillRect(202 + (i % 12) * 10, 26 + (i / 12 | 0) * 12, 8.8, 10.6); }); }
+    requestAnimationFrame(paint);
+  })();
+}

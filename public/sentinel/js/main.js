@@ -15,6 +15,7 @@ import { restoreTech, trackName } from './panels2.js';
 import { drawZones, drawTrails, saveForReport } from './ops.js';
 import { INSIDE } from './intruder.js';
 import { CHAPTERS, chapterAt, textOf, readTime, val } from './story.js';
+import { faceCard } from './aipanels.js';
 import { createGuide } from '/guide/guide.js';
 import { whatWasClicked, nameFor, explainHtml, INTRO } from './guide.js';
 
@@ -94,6 +95,9 @@ function fullStory() { S.story = true; S.guided = true; $('#story').checked = tr
 // camera holds on the subject. Everything else is hidden.
 const COUNTY = [-1.2, 0.2, 17, 0.75, -0.45];
 const PLANT = [-4.4, -1.6], VEH = [-3.73, -2.3], RIDGE = [4.75, -4.05], HOMES = [2.0, -2.8];
+const YARD = [-4.42, -1.93, 1.7, 0.75, -0.1], GATE = [-4.41, -1.9];
+const walker = f => f.person ? f.person.p : null;
+const faceEl = () => $('#facecard');
 const middle = a => a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a.reduce((s, x) => s + x.p[1], 0) / a.length] : null;
 const intruders = f => middle(f.tracks.filter(x => x.domain === 'air'));
 const ourDrone = f => { const d = f.drones.find(x => x.id === 'D-2'); return d && d.alt > 0 ? d.p : null; };
@@ -104,6 +108,7 @@ function line({ from, to, shot, hold, spot, round = 190, layers = {}, enter, ...
     round: spot && round,
     point: spot && (() => { const el = $('.mk.spot'); return el?.style.display === 'none' ? null : el; }),
     enter: async o => {
+      if (rest.point !== faceEl) faceCard(null);
       S.tour = { spot }; S.playing = false; S.t = lastEvT = val(from); dirty = true;
       document.body.classList.remove('tourprops');
       const sm = small(), [X, Y, d, tilt, az] = shot, off = (sm ? 0.22 : 0.13) * d * Math.sin(tilt);
@@ -125,13 +130,16 @@ const askAt = () => SIM.props.P1.at + 1;
 const guideStage = {
   what: [
     line({ from: 1, to: 2, shot: COUNTY, hold: [-2.6, -0.4] }),
-    line({ from: 2, to: 3, shot: COUNTY, hold: [-2.6, -0.4], spot: () => PLANT }),
+    line({ from: 2, to: 2.5, shot: COUNTY, hold: [-2.6, -0.4], spot: () => PLANT }),
+    line({ from: 2.5, to: 3, shot: COUNTY, hold: [-2.6, -0.4] }),
   ],
   problem: [
     line({ from: 12, to: 16, shot: [-6.7, -0.95, 4.6, 0.8, -1.1], spot: intruders }),
-    line({ from: 16, to: 19, shot: [-6.4, -0.95, 3.4, 0.8, -1.1], spot: intruders }),
+    line({ from: 15, to: 18, shot: [-6.4, -0.95, 3.4, 0.8, -1.1], spot: intruders }),
+    line({ from: 18, to: 20, shot: [-6.1, -0.95, 3.4, 0.8, -1.1], spot: intruders }),
   ],
   does: [
+    line({ from: 18, to: 21, shot: [-5.8, -0.9, 3.4, 0.8, -1.1], spot: intruders }),
     line({ from: 19, to: 23.5, shot: [-3.9, -2.0, 3.6, 0.6, -0.6], hold: VEH, spot: () => VEH }),
     line({ from: 23.5, to: 25.5, shot: [-3.9, -2.0, 3.6, 0.6, -0.6], hold: VEH, spot: () => VEH }),
   ],
@@ -146,14 +154,23 @@ const guideStage = {
     line({ from: 72, to: 88, shot: [1.6, -2.6, 12, 0.7, -0.35], hold: RIDGE, spot: () => RIDGE }),
     line({ from: 90, to: 104, shot: [3.2, -3.4, 8, 0.85, -0.3], hold: RIDGE, spot: () => RIDGE, round: 300, layers: { odds: true } }),
     line({ from: 118, to: 175, shot: [0.6, -2.4, 6.5, 0.8, -0.35], hold: HOMES, spot: () => HOMES, round: 260 }),
+    line({ from: 126, to: 131, shot: YARD, hold: GATE, spot: walker, round: 150 }),
+    line({ from: 131, to: 141, shot: YARD, hold: GATE, spot: walker, round: 150 }),
+    line({ from: 143, to: 143.2, shot: YARD, hold: GATE, enter: () => faceCard(0), point: faceEl }),
+    line({ from: 143.2, to: 143.4, shot: YARD, hold: GATE, enter: () => faceCard(1), point: faceEl }),
+    line({ from: 143.4, to: 143.6, shot: YARD, hold: GATE, enter: () => faceCard(2), point: faceEl }),
+    line({ from: 148.5, to: 149.8, shot: YARD, hold: GATE, enter: () => faceCard(3), point: faceEl }),
+    line({ from: 149.6, to: 152, shot: YARD, hold: GATE, enter: () => faceCard(null), spot: walker, round: 170 }),
+    line({ from: 160, to: 166, shot: YARD, hold: GATE, enter: () => faceCard(4), point: faceEl }),
   ],
-  yours: [line({ from: 175, to: 176, shot: COUNTY, hold: [1.5, -1.5] })],
+  yours: [line({ from: 175, to: 176, shot: COUNTY, hold: [1.5, -1.5], enter: () => faceCard(null) }), line({ from: 176, to: 177, shot: COUNTY, hold: [1.5, -1.5] })],
 };
 const guide = createGuide({
   id: 'sentinel',
   base: '/sentinel/guide/',
   kicker: 'Live demo · Built by Fulcrum · all data is made up',
-  sentence: '<b>Sentinel</b> is a control room that spots drones and fires, and lets a person decide.',
+  sentence: '<b>Sentinel</b> is a control room that spots drones, fires and intruders, and lets a person decide.',
+  length: 'Two minutes, with sound and subtitles',
   stage: guideStage,
   built: '/sentinel/how-its-built/',
   more: [{ key: 'full', label: 'Full story' }, { href: '/sentinel/how-its-built/', label: "How it's built" }],
@@ -168,7 +185,7 @@ const guide = createGuide({
   },
   onSkip: () => { closeIntro(); exploreMode(); },
   onEnd: how => {
-    S.tour = null; document.body.classList.remove('tourprops');
+    faceCard(null); S.tour = null; document.body.classList.remove('tourprops');
     if (S.layers.odds) setLayer('odds', false);
     S.actions = []; rerun(); // the whole night, as it runs on its own
     if (how === 'full') fullStory(); else exploreMode();
@@ -513,6 +530,7 @@ function renderChapter(force) {
   const g = $('#guide');
   g.hidden = S.intro;
   g.classList.toggle('panelopen', small() && !!S.panel);
+  document.body.classList.toggle('panelopen', small() && !!S.panel);
   if (S.chap < 0) { el.innerHTML = '<p class="ghint">Press play to start the night.</p>'; el.dataset.k = ''; return; }
   const c = CHAPTERS[S.chap];
   el.hidden = false;

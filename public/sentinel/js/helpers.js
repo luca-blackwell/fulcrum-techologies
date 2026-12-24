@@ -55,6 +55,12 @@ export function listen(x) {
     for (let h = 1; h <= 8; h++) { const db = 20 * Math.log10(peak(f * h) / floor(f * h)); if (db > 16) { lines++; value += Math.min(db, 40); } }
     if (lines > best.lines || (lines === best.lines && value > best.value)) best = { note: f, lines, value };
   }
+  // The exact note: where the multiples really peak.
+  if (best.lines) {
+    let sum = 0, n = 0;
+    for (let h = 1; h <= 8; h++) { const f = best.note * h, w = Math.max(2, Math.round(f * 0.03 / hz)), c = Math.round(f / hz); let at = c; for (let i = c - w; i <= c + w; i++) if (S[i] > S[at]) at = i; sum += S[at] * at * hz / h; n += S[at]; }
+    best.note = Math.round(sum / n);
+  }
   return { S, ...best, sure: Math.round(Math.min(98, best.lines / 8 * 98)), drone: best.lines >= 5 };
 }
 
@@ -68,8 +74,18 @@ export function blocks(img, w, h) {
   return out.map((v, k) => v / n[k]);
 }
 export function findSmoke(now, before) {
-  const d = now.map((v, k) => v - before[k]), sorted = [...d].sort((a, b) => a - b), all = sorted[sorted.length >> 1];
-  const on = d.map(v => v - all > 5 ? 1 : 0), seen = new Uint8Array(on.length);
+  // Haze and exposure change a picture as gain x before + lift. Fit that line to
+  // the blocks that agree with it, and look only at what it can't explain.
+  let gain = 1, lift = 0, use = [...now.keys()];
+  for (let pass = 0; pass < 6; pass++) {
+    const n = use.length, mx = use.reduce((s, k) => s + before[k], 0) / n, my = use.reduce((s, k) => s + now[k], 0) / n;
+    let xy = 0, xx = 1e-6; for (const k of use) { xy += (before[k] - mx) * (now[k] - my); xx += (before[k] - mx) ** 2; }
+    gain = Math.max(0.3, Math.min(1.5, xy / xx)); lift = my - gain * mx;
+    const off = [...now.keys()].map(k => [Math.abs(now[k] - gain * before[k] - lift), k]).sort((a, b) => a[0] - b[0]);
+    use = off.slice(0, Math.round(off.length * 0.6)).map(o => o[1]);
+  }
+  const all = lift + (gain - 1) * 60;
+  const on = now.map((v, k) => v - gain * before[k] - lift > 5 * gain ? 1 : 0), seen = new Uint8Array(on.length);
   let best = [];
   for (let k = 0; k < on.length; k++) {
     if (!on[k] || seen[k]) continue;

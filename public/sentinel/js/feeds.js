@@ -43,7 +43,7 @@ const px = (c, metres, d) => (metres / 1000 / d) * (180 / Math.PI) / c.fov * W;
 // Terrain rendered column by column (a height-field ray caster).
 const landCache = new Map();
 function landscape(c) {
-  const key = c.id + c.az.toFixed(1) + c.fov;
+  const key = c.id + c.az.toFixed(1) + c.fov + (c.follow ? 'p' + c.pitch : '');
   if (landCache.has(key)) return landCache.get(key);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
   const g = cv.getContext('2d');
@@ -268,6 +268,12 @@ export function drawFeed(cv, id, t, f, ctx) {
       const el = Math.atan2((hAt(air.p[0], air.p[1]) + air.alt - c.h0) / 1000, d) * 180 / Math.PI;
       c = cam(id, { az: Math.round(az * 2) / 2, fov: Math.max(8, Math.min(40, d * 22)), pitch: el, zoom: Math.round(48 / Math.max(8, Math.min(40, d * 22))) });
     }
+  }
+  // C-4 turns to the person it was asked to watch.
+  if (id === 'C-4' && f.person && !f.person.held && t >= 131 && f.person.p[1] < -1.905) {
+    const dx = f.person.p[0] - c.p[0], dy = f.person.p[1] - c.p[1], d = Math.hypot(dx, dy);
+    const el = Math.atan2((hAt(f.person.p[0], f.person.p[1]) + 1 - c.h0) / 1000, d) * 180 / Math.PI;
+    c = cam(id, { az: Math.round(Math.atan2(dx, dy) * 180 / Math.PI / 3) * 3, pitch: Math.round(el / 3) * 3 + 3, fov: 40, zoom: 2, follow: true });
   }
   if (id === 'C-12' && (t >= 88 || ctx.close)) c = cam(id, { az: 150, fov: 22, pitch: -2.6, zoom: 2 });
   g.drawImage(landscape(c), 0, 0);
