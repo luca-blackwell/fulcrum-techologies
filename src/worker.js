@@ -21,7 +21,7 @@ import { check } from '../public/corva/js/guard.js';
 import { APPROVAL } from './approvals.js';
 import { ATLAS, atlas } from './atlas.js';
 import { COUNT, LINK, NUMBERS, counter, isBot, read } from './counts.js';
-import { rightAddress } from './address.js';
+import { hidden, rightAddress } from './address.js';
 import { canMail, mail } from './mail.js';
 import { DEMOS } from '../public/js/kinds.js';
 
@@ -71,6 +71,8 @@ export default {
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     const to = rightAddress(url);
     if (to && (req.method === 'GET' || req.method === 'HEAD')) return new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=3600' } });
+    const away = hidden(url);
+    if (away) return new Response(null, { status: 302, headers: { location: away, 'cache-control': 'no-store' } });
     return env.ASSETS.fetch(req);
   },
 };
