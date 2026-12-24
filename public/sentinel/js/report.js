@@ -18,26 +18,27 @@ await loadTerrain();
 run(actions);
 
 const span = (a, b) => a != null && b != null && b >= a && b <= t + 1e-6 ? fmtDur(b - a) : '—';
-const { drone: d, fire: f } = kpis();
+const { drone: d, fire: f, person: q } = kpis();
 const props = Object.entries(SIM.props).filter(([, p]) => p.at <= t);
 const mine = actions.filter(a => a.type === 'decide').length;
 const off = [...SIM.rulesOff];
 const evs = SIM.events.filter(e => e.t <= t);
 const zs = zoneStatus(t);
 const ZT = { Clear: 'green', Ready: 'blue', Warning: 'amber', Order: 'red' };
-const caseTag = c => c === 'SEN-1042' ? 'Drone' : c === 'SEN-1043' ? 'Fire' : '';
+const caseTag = c => c === 'SEN-1042' ? 'Drone' : c === 'SEN-1043' ? 'Fire' : c === 'SEN-1044' ? 'Person' : '';
 const decision = p => p.status === 'approved' && p.dt <= t ? `<span class="tag green">Approved</span> ${esc(p.by)}${p.auto ? '' : ' (you)'} at ${clock(p.dt, false)}`
   : p.status === 'declined' ? `<span class="tag red">Declined</span>${p.by ? ' ' + esc(p.by) : ''}` : '<span class="tag">Waiting</span>';
 
 const outcome = [
   SIM.vStopped != null && SIM.vStopped <= t ? `Sheriff stopped the SUV at ${clock(SIM.vStopped, false)}.` : SIM.vGone != null && SIM.vGone <= t ? `The SUV left the county at ${clock(SIM.vGone, false)}. Track lost.` : 'Drone case still open.',
+  SIM.heldAt != null && SIM.heldAt <= t ? `Guards stopped a person at the control building at ${clock(SIM.heldAt, false)}.` : SIM.personGone != null && SIM.personGone <= t ? `The person at the plant left at ${clock(SIM.personGone, false)} before anyone came.` : '',
   SIM.contained != null && SIM.contained <= t ? `Fire contained at ${clock(SIM.contained, false)}.` : 'Fire not contained yet.',
   SIM.e41Blocked != null && SIM.e41Blocked <= t ? `Engine 41 was blocked by fire at ${clock(SIM.e41Blocked, false)}.` : '',
 ].filter(Boolean).join(' ');
 
 $('#doc').innerHTML = `
 <h1>After-action report</h1>
-<p class="meta">Calder County operations · night of December 19 · 01:52 to ${clock(t, false)} · cases SEN-1042 and SEN-1043</p>
+<p class="meta">Calder County operations · night of December 19 · 01:52 to ${clock(t, false)} · cases SEN-1042, SEN-1043 and SEN-1044</p>
 <span class="stamp">Demo · made-up county and data</span>
 <div class="cards">
   <div><b>${span(d.detect, d.done)}</b><span>Drone first seen → SUV stopped</span></div>
@@ -62,6 +63,11 @@ $('#doc').innerHTML = `
 <tr><td>Seen from space → confirmed by camera</td><td class="mono">${span(f.detect, f.confirm)}</td></tr>
 <tr><td>Evacuation suggested → approved</td><td class="mono">${span(f.suggested, f.approved)}</td></tr>
 <tr><td>Seen from space → contained</td><td class="mono">${span(f.detect, f.done)}</td></tr>
+<tr><th>Person case · SEN-1044</th><th></th></tr>
+<tr><td>Strange behavior seen → over the fence</td><td class="mono">${span(q.detect, q.climb)}</td></tr>
+<tr><td>Over the fence → face check</td><td class="mono">${span(q.climb, q.face)}</td></tr>
+<tr><td>Over the fence → stopped by guards</td><td class="mono">${span(q.climb, q.held)}</td></tr>
+<tr><td>Stopped → Sheriff takes over</td><td class="mono">${span(q.held, q.done)}</td></tr>
 </table>
 <h2>Decisions</h2>
 <table><tr><th>Time</th><th>Suggestion</th><th>Rule</th><th>Decision</th></tr>

@@ -8,6 +8,7 @@ import { esc, clock, minutes, fmtMin, fmtKm, compass, sha256, dist, polyLength, 
 import { drawGraph } from './graph.js';
 import { tracks as tracks2, sats, evacPanel, ensembleSection, plain } from './panels2.js';
 import { evacRun, carsAt } from './evac.js';
+import { personPanel, helpersPanel } from './aipanels.js';
 import { threatsPanel, rulesPanel, zonesPanel, alertPanel, crewPanel, reportPanel } from './ops.js';
 
 const ic = d => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -31,9 +32,16 @@ export const ICONS = {
   zones: ic('<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><path d="M10 3v3.5"/>'),
   alert: ic('<path d="M4 14.5h12l-1.5-2V9a4.5 4.5 0 00-9 0v3.5z"/><path d="M8.5 16.5a1.6 1.6 0 003 0"/>'),
   rules: ic('<path d="M4 5h8M4 10h12M4 15h6"/><circle cx="15" cy="5" r="1.6"/><circle cx="13" cy="15" r="1.6"/>'),
+  person: ic('<circle cx="10" cy="8" r="3"/><path d="M4.8 16.5c.6-3 2.6-4.5 5.2-4.5s4.6 1.5 5.2 4.5"/><path d="M2.5 5.5v-3h3M17.5 5.5v-3h-3"/>'),
+  helpers: ic('<path d="M8 3l1.5 4L13.5 8.500 9.500 10 8 14l-1.500-4L2.500 8.500l4-1.500z"/><path d="M15 11.500l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
   report: ic('<path d="M5 2.5h7l3 3v12H5z"/><path d="M8 10h4M8 13h4M8 7h2"/>'),
 };
 
+const CASES = {
+  'SEN-1042': { short: 'Drone over the power plant', name: 'Drone over Coastline Energy Center', steps: ['Triage', 'Responding', 'Handed off', 'Closed'] },
+  'SEN-1043': { short: 'Wildfire on the ridge', name: 'Wildfire on the ridge east of Pine Hollow', steps: ['Triage', 'Confirmed', 'Responding', 'Contained', 'Closed'] },
+  'SEN-1044': { short: 'Person at the power plant', name: 'Person inside Coastline Energy Center', steps: ['Triage', 'Responding', 'Handed off', 'Closed'] },
+};
 const pill = (txt, c = '') => `<span class="pill ${c}"><i></i>${esc(txt)}</span>`;
 const SEV_PILL = { crit: 'red', warn: 'amber', ok: 'green', ai: 'violet', info: '' };
 const SEV_NAME = { crit: 'Critical', warn: 'Warning', ok: 'Resolved', ai: 'Analyst', info: 'Info' };
@@ -55,7 +63,7 @@ const overview = {
   plain: 'One screen for the whole county. Sensors report in, the system connects the dots and suggests what to do, and a person approves every action.',
   html() {
     const f = frame(), gs = gridState(S.t);
-    const cases = ['SEN-1042', 'SEN-1043'].map(id => [id, SIM.caseState(id, S.t)]).filter(c => c[1]);
+    const cases = Object.keys(CASES).map(id => [id, SIM.caseState(id, S.t)]).filter(c => c[1]);
     const open = cases.filter(c => c[1] !== 'Closed').length;
     const crews = f.teams.filter(t => t.mode !== 'idle').length + f.drones.filter(d => d.mode !== 'docked').length;
     let evac = 0;
@@ -71,7 +79,7 @@ const overview = {
       <div class="kpi ${evac ? 'amber' : ''}"><b>${evac.toLocaleString()}</b><span>people evacuated</span></div>
     </div>
     <div class="sec">Cases</div>
-    ${cases.length ? cases.map(([id, st]) => `<div class="card click" data-go="case:${id}"><div class="row"><b class="t1">${id}</b><span class="t2">${id === 'SEN-1042' ? 'Drone over the power plant' : 'Wildfire on the ridge'}</span><span class="sp"></span>${pill(st, st === 'Closed' ? 'green' : st === 'Handed off' || st === 'Contained' ? 'blue' : 'red')}</div></div>`).join('') : '<div class="empty">No open cases. Everything quiet.</div>'}
+    ${cases.length ? cases.map(([id, st]) => `<div class="card click" data-go="case:${id}"><div class="row"><b class="t1">${id}</b><span class="t2">${CASES[id].short}</span><span class="sp"></span>${pill(st, st === 'Closed' ? 'green' : st === 'Handed off' || st === 'Person left' || st === 'Contained' ? 'blue' : 'red')}</div></div>`).join('') : '<div class="empty">No open cases. Everything quiet.</div>'}
     <div class="sec">Live events<span class="sp"></span><span class="t3">${SIM.events.filter(e => e.t <= S.t).length} so far</span></div>
     ${evs.length ? evs.map(evRow).join('') : '<div class="empty">Nothing yet. Press play.</div>'}`;
   },
@@ -83,7 +91,7 @@ const cams = {
   plain: 'Live video from the cameras. Boxes show what the AI recognizes: drones, people, cars, heat. Faces stay blurred unless they belong to staff who agreed to badge matching.',
   mount(el) {
     const allowed = can('cams');
-    const list = FEED_IDS.filter(id => S.role !== 'field' || ['C-1', 'C-3', 'C-4', 'C-7'].includes(id));
+    const list = FEED_IDS.filter(id => S.role !== 'field' || ['C-1', 'C-3', 'C-4', 'C-5', 'C-7'].includes(id));
     const drones = ['D-2', 'D-3'];
     if (!allowed) { el.innerHTML = locked('Auditors see recorded evidence in cases, not live video. Every view of a live feed is logged.'); return; }
     if (!list.includes(S.feed) && !drones.includes(S.feed) && S.feed !== 'D-1') S.feed = list[0];
@@ -340,7 +348,7 @@ const cases = {
     const sel = S.caseSel || 'SEN-1042';
     const items = SIM.evidence.filter(e => e.t <= S.t && (e.case === sel));
     const st = SIM.caseState(sel, S.t);
-    const steps = sel === 'SEN-1042' ? ['Triage', 'Responding', 'Handed off', 'Closed'] : ['Triage', 'Confirmed', 'Responding', 'Contained', 'Closed'];
+    const steps = CASES[sel].steps.map(s => s === 'Handed off' && st === 'Person left' ? st : s);
     const idx = steps.indexOf(st);
     const decisions = Object.values(SIM.props).filter(p => (p.case === sel || p.case === 'both') && p.at <= S.t);
     let chain = '';
@@ -354,8 +362,8 @@ const cases = {
     }).join('');
     chain = prev;
     const sealed = SIM.approved('P8', S.t);
-    return `<div class="seg" style="margin-bottom:10px">${['SEN-1042', 'SEN-1043'].map(id => `<button data-case="${id}" class="${sel === id ? 'on' : ''}">${id}</button>`).join('')}</div>
-    ${st ? `<div class="card"><div class="row"><b class="t1">${sel === 'SEN-1042' ? 'Drone over Coastline Energy Center' : 'Wildfire on the ridge east of Pine Hollow'}</b><span class="sp"></span>${pill(st, st === 'Closed' ? 'green' : 'amber')}</div>
+    return `<div class="seg" style="margin-bottom:10px">${Object.keys(CASES).map(id => `<button data-case="${id}" class="${sel === id ? 'on' : ''}">${id}</button>`).join('')}</div>
+    ${st ? `<div class="card"><div class="row"><b class="t1">${CASES[sel].name}</b><span class="sp"></span>${pill(st, st === 'Closed' ? 'green' : 'amber')}</div>
     <div class="row" style="margin-top:10px;gap:4px">${steps.map((s, i) => `<div style="flex:1"><div class="bar ${i <= idx ? '' : ''}"><i style="width:${i <= idx ? 100 : 0}%;background:${i <= idx ? 'var(--violet)' : ''}"></i></div><div class="t3" style="margin-top:4px">${s}</div></div>`).join('')}</div></div>
     <div class="sec">Decisions</div>
     ${decisions.map(p => `<div class="ev"><time>${clock(p.at, false)}</time><div><p>${esc(p.title)}</p><span class="t3">${p.status === 'pending' || p.dt > S.t ? 'waiting for approval' : `${p.status} by ${p.by} at ${clock(p.dt, false)}`}</span></div></div>`).join('') || '<div class="empty">None yet.</div>'}
@@ -410,4 +418,4 @@ function permTable(perms) {
   <p class="t3" style="margin-top:6px">Plant security lead sees plant cameras only.</p>`;
 }
 
-export const PANELS = { overview, threats: threatsPanel, tracks: tracks2, cams, drones, teams, crew: crewPanel, sats, fire, zones: zonesPanel, evac: evacPanel, alert: alertPanel, grid, devices, rules: rulesPanel, entities, cases, report: reportPanel, access };
+export const PANELS = { overview, person: personPanel, helpers: helpersPanel, threats: threatsPanel, tracks: tracks2, cams, drones, teams, crew: crewPanel, sats, fire, zones: zonesPanel, evac: evacPanel, alert: alertPanel, grid, devices, rules: rulesPanel, entities, cases, report: reportPanel, access };

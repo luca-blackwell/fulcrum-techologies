@@ -456,3 +456,33 @@ ul.why li{display:flex;gap:8px;font-size:11.5px;color:var(--ink2)}ul.why li span
 @media (max-width:1360px){.brand span,.who span{display:none}}
 @media (max-width:1000px){a.hib,.clock small{display:none}}
 @media (max-width:360px){.who select{max-width:84px}.top{padding:0 8px;gap:8px}.top .ghost{padding:7px 4px}}
+
+/* the person at the plant and the AI helpers */
+.mk.walker>.g{border-radius:50%;width:16px;height:16px}
+.mk.walker>.g::before{border-radius:50%}
+.ai-cv{display:block;width:100%;border-radius:10px;border:1px solid var(--line);margin:10px 0 8px;background:#12151a}
+.seg.wrap{display:flex;flex-wrap:wrap}
+.cmp{display:grid;grid-template-columns:78px 1fr 40px;gap:10px;align-items:center;font-size:12px;margin:7px 0}
+.cmp .bar{position:relative;overflow:visible;height:7px}
+.cmp .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff}
+.cmp b{text-align:right;font-weight:500}
+.how{padding-left:20px;font-size:12.5px;line-height:1.5;color:var(--ink2)}
+.how li{margin:5px 0}.how b{color:var(--ink)}
+.hp{display:grid;grid-template-columns:20px 1fr;gap:8px;width:100%;text-align:left;align-items:baseline}
+.hp .t1{display:block;font-size:13.5px}.hp .t2{display:block;font-size:12.5px;margin-top:2px}
+.hp-t{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:12px 0 2px}
+.hp-l{font-size:12.5px;margin-bottom:12px}
+.hp-b .t2{font-size:12.5px}
+.score{font-size:22px}.score.red{color:var(--red)}
+.oc{position:relative;border-radius:10px;overflow:hidden;background:#000;transform:scaleX(-1)}
+.oc video{display:block;width:100%}.oc canvas{position:absolute;inset:0;width:100%;height:100%}
+.oc-b{flex-wrap:wrap;margin:10px 0}
+.oc-r{display:grid;grid-template-columns:1fr;gap:5px;margin-top:10px}
+.oc-r>div{display:flex;gap:10px;justify-content:space-between;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.035);font-size:12.5px}
+.oc-r b{font-weight:600}.oc-r span{color:var(--mute);text-align:right}
+.oc-r .ok span{color:var(--green)}.oc-r .no span{color:var(--red)}
+.paper{background:#f4f3ef;color:#17181a;border-radius:10px;padding:16px 16px 12px}
+.paper h4{font-size:14.5px}.paper small{color:#666;font-size:11px}
+.paper p{font-size:13px;line-height:1.55;margin-top:9px}
+.paper p button{font-size:10px;font-weight:600;vertical-align:super;line-height:1;padding:2px 5px;border-radius:5px;background:#dfe6ee;color:#17406b}
+.paper ol{margin:12px 0 0;padding:10px 0 0 18px;border-top:1px solid #d8d6cf;font-size:11px;line-height:1.6;color:#555}

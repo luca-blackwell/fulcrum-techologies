@@ -7,6 +7,11 @@ import { hAt } from './terrain.js';
 import { DEVICES, FENCE, ROADS, SUSPECT_PLATE, STAFF } from './world.js';
 import { IGNITION, IGNITE_T, NONE } from './fire.js';
 import { clock, hash, minutes } from './util.js';
+import { drawFace, STRANGER, PEOPLE } from './faces.js';
+import { AT_DOOR, PHOTO, INSIDE, CLIMB, GIVE_UP } from './intruder.js';
+
+// Set while a picture is drawn for the helpers, which want raw pixels: no boxes, no text.
+let plainShot = false;
 
 const W = 640, Hh = 360;
 const CAMS = {
@@ -18,7 +23,7 @@ const CAMS = {
   'C-12': { az: 152, fov: 46, pitch: -2.5, mode: 'thermal', ptz: true },
   'C-14': { az: 236, fov: 60, pitch: -1.2, mode: 'ir' },
 };
-export const FEED_IDS = ['C-3', 'C-7', 'C-12', 'C-9', 'C-14', 'C-1', 'C-4'];
+export const FEED_IDS = ['C-3', 'C-5', 'C-4', 'C-7', 'C-12', 'C-9', 'C-14', 'C-1'];
 
 function cam(id, over = {}) {
   const d = DEVICES.find(x => x.id === id);
@@ -92,6 +97,7 @@ function hot(g, x, y, rx, ry, a = 1) {
   g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
 }
 function box(g, x, y, w, h, label, color = '#ff5a4e', sub, subDy = 13) {
+  if (plainShot) return;
   g.strokeStyle = color; g.lineWidth = 1.5;
   const c = Math.min(10, w / 3, h / 3);
   g.beginPath();
@@ -189,6 +195,7 @@ function structures(g, c) {
 }
 
 function hud(g, c, t, extra = {}) {
+  if (plainShot) return;
   g.font = '600 11px "JetBrains Mono", monospace';
   g.fillStyle = 'rgba(255,255,255,.92)';
   g.fillText(`${c.id} · ${c.name.toUpperCase()}`, 12, 20);
@@ -247,6 +254,8 @@ export function drawFeed(cv, id, t, f, ctx) {
   const g = cv.getContext('2d');
   if (cv.width !== W) { cv.width = W; cv.height = Hh; }
   const out = { dets: [] };
+  plainShot = !!ctx.plain;
+  if (id === 'C-5') { drawDoor(g, t, f); return out; }
   if (id.startsWith('D-')) return drawDrone(g, id, t, f, ctx), out;
   const masked = !ctx.unmasked;
   let c = cam(id);
@@ -260,7 +269,7 @@ export function drawFeed(cv, id, t, f, ctx) {
       c = cam(id, { az: Math.round(az * 2) / 2, fov: Math.max(8, Math.min(40, d * 22)), pitch: el, zoom: Math.round(48 / Math.max(8, Math.min(40, d * 22))) });
     }
   }
-  if (id === 'C-12' && t >= 88) c = cam(id, { az: 150, fov: 22, pitch: -2.6, zoom: 2 });
+  if (id === 'C-12' && (t >= 88 || ctx.close)) c = cam(id, { az: 150, fov: 22, pitch: -2.6, zoom: 2 });
   g.drawImage(landscape(c), 0, 0);
   const maxD = id === 'C-12' ? 16 : 3;
   if (id === 'C-7' || id === 'C-9') roadsFor(g, c, maxD);
@@ -311,7 +320,17 @@ export function drawFeed(cv, id, t, f, ctx) {
       }
     }
   }
-  if (id === 'C-4') {
+  if (id === 'C-4' && f.person && !f.person.held && f.person.p[1] < -1.905) {
+    const p = proj(c, f.person.p[0], f.person.p[1], 0);
+    if (p.ok) {
+      const s = px(c, 1.8, p.d), up = t >= CLIMB && t < INSIDE ? s * 0.5 * Math.sin((t - CLIMB) / (INSIDE - CLIMB) * Math.PI) : 0, y = p.y - up;
+      person(g, p.x, y, s, 0.95); pixelate(g, p.x - s * 0.2, y - s * 1.1, s * 0.4, s * 0.38);
+      const lab = t >= INSIDE && t < GIVE_UP ? 'FACE CHECK · NO MATCH' : t >= CLIMB && t < GIVE_UP ? 'PERSON · CLIMBING FENCE' : 'PERSON · BY THE FENCE';
+      box(g, p.x - s * 0.35, y - s * 1.15, s * 0.7, s * 1.17, lab, '#ff5a4e', 'Not on the staff list · face masked');
+      out.dets.push('Person'); banner = 'WATCHING · CASE SEN-1044';
+    }
+  }
+  if (id === 'C-4' && f.teams.find(x => x.id === 'BRAVO').mode === 'idle') {
     // Yard patrol, matched against the consented staff list only.
     const w = Math.sin(t * 0.08) * 0.006;
     const gp = proj(c, -4.404 + w, -1.922, 0);
@@ -395,6 +414,33 @@ export function drawFeed(cv, id, t, f, ctx) {
   hud(g, c, t, { banner });
   finish(g, t);
   return out;
+}
+
+// The control building door, seen from just above it. A person has to stand
+// here to get in, so this is where the face check is strictest.
+function drawDoor(g, t, f) {
+  const bg = g.createLinearGradient(0, 0, 0, Hh); bg.addColorStop(0, '#26282b'); bg.addColorStop(1, '#131416');
+  g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
+  g.fillStyle = '#34373b'; g.fillRect(420, 40, 170, Hh); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 2; g.strokeRect(420, 40, 170, Hh);
+  g.fillStyle = '#4a4e53'; g.fillRect(436, 190, 10, 46);
+  g.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 0; k < 9; k++) g.fillRect(0, 60 + k * 36, 412, 1);
+  const here = f.person && f.person.inside && t >= AT_DOOR - 0.6 && t < GIVE_UP && !f.person.held;
+  let banner = null;
+  if (here) {
+    const photo = t >= PHOTO, cx = photo ? 150 : 230, sway = Math.sin(t * 4) * 5, r = 78;
+    g.fillStyle = '#4b4e52'; g.beginPath(); g.ellipse(cx + sway, 350, 135, 120, 0, 0, 7); g.fill();
+    drawFace(g, STRANGER, cx + sway, 175, r, { hide: true, turn: Math.sin(t * 2) * 0.12, dots: !photo && !plainShot, color: '#ff8d84' });
+    if (photo) {
+      const x = 330 + sway * 1.6, y = 185; g.fillStyle = '#4b4e52'; g.fillRect(x - 12, y + 80, 34, 120);
+      g.save(); g.translate(x, y); g.rotate(-0.04 + sway * 0.004); g.fillStyle = '#d9d9d9'; g.fillRect(-66, -90, 132, 180); g.fillStyle = '#5a5d61'; g.fillRect(-58, -82, 116, 164);
+      g.beginPath(); g.rect(-58, -82, 116, 164); g.clip(); drawFace(g, PEOPLE[2].shape, 0, -4, 46, { flat: true, dots: !plainShot, color: '#ffb547' }); g.restore();
+      box(g, x - 74, y - 98, 148, 200, 'A PHOTO · NOT A LIVE FACE', '#ffb547', 'Matches staff, but flat and no blink');
+      banner = 'DOOR STAYS LOCKED';
+    } else { box(g, cx - 100, 75, 200, 215, 'FACE CHECK · NO MATCH', '#ff5a4e', 'Not staff · face masked · no name'); banner = 'DOOR STAYS LOCKED'; }
+  }
+  bloom(g);
+  hud(g, { id: 'C-5', name: 'Control building door', mode: 'ir', az: 185, pitch: -8 }, t, { banner, left: here ? 'DOOR LOCKED' : 'DOOR LOCKED · NOBODY HERE' });
+  finish(g, t);
 }
 
 function drawDrone(g, id, t, f, ctx) {

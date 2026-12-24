@@ -197,7 +197,7 @@ export const reportPanel = {
   title: 'Report and export', sub: 'How fast each step happened, and the files to share',
   plain: 'Every number here is read from the event log: when something was first seen, when a person decided, and when the response happened. The full report prints to PDF, and the map exports to the formats other tools open.',
   html() {
-    const { drone: d, fire: f } = kpis();
+    const { drone: d, fire: f, person: q } = kpis();
     const row = (what, a, b, until) => `<tr><td>${what}</td><td class="mono">${a != null && b != null && b <= S.t + 1e-6 ? span(a, b) : until && a != null && a <= S.t ? '<span class="t3">running</span>' : '—'}</td></tr>`;
     return `<div class="sec">Drone case · SEN-1042</div>
     <table class="tb"><tr><th>Step</th><th>Took</th></tr>
@@ -205,6 +205,9 @@ export const reportPanel = {
     <div class="sec">Fire case · SEN-1043</div>
     <table class="tb"><tr><th>Step</th><th>Took</th></tr>
       ${row('Fire starts → seen from space', f.start, f.detect)}${row('Seen from space → confirmed by camera', f.detect, f.confirm)}${row('Evacuation suggested → approved', f.suggested, f.approved)}${row('Seen from space → contained', f.detect, f.done, true)}</table>
+    <div class="sec">Person case · SEN-1044</div>
+    <table class="tb"><tr><th>Step</th><th>Took</th></tr>
+      ${row('Strange behavior seen → over the fence', q.detect, q.climb)}${row('Over the fence → face check', q.climb, q.face)}${row('Over the fence → stopped by guards', q.climb, q.held)}${row('Stopped → Sheriff takes over', q.held, q.done, true)}</table>
     <p class="t3" style="margin-top:6px">Times are in the night's clock. Change a decision and they change.</p>
     <div class="sec">Files</div>
     <div class="dl"><a class="btn pri sm" href="report/" target="_blank" rel="noopener">Open the after-action report</a></div>

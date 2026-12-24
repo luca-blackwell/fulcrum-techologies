@@ -13,6 +13,7 @@ import { SATS, look, toLocal } from './sat.js';
 import { SATPASS } from './engine.js';
 import { restoreTech, trackName } from './panels2.js';
 import { drawZones, drawTrails, saveForReport } from './ops.js';
+import { INSIDE } from './intruder.js';
 import { CHAPTERS, chapterAt, textOf, readTime, val } from './story.js';
 import { createGuide } from '/guide/guide.js';
 import { whatWasClicked, nameFor, explainHtml, INTRO } from './guide.js';
@@ -267,13 +268,13 @@ function buildRoles() {
 
 // ---------------- rail + panels ----------------
 const RAIL = [
-  ['overview', 'Overview'], ['threats', 'Threat queue'], ['tracks', "What's moving"], ['cams', 'Cameras'], ['drones', 'Our drones'], ['teams', 'Crews and radio'], ['crew', 'Crew phone'], '-',
+  ['overview', 'Overview'], ['threats', 'Threat queue'], ['person', 'Person at the plant'], ['helpers', 'AI helpers'], ['tracks', "What's moving"], ['cams', 'Cameras'], ['drones', 'Our drones'], ['teams', 'Crews and radio'], ['crew', 'Crew phone'], '-',
   ['sats', 'Satellites'], ['fire', 'Fire forecast'], ['zones', 'Evacuation zones'], ['evac', 'Evacuation traffic'], ['alert', 'Public alert'], ['grid', 'Power'], ['devices', 'Equipment'], '-',
   ['rules', 'Rules'], ['entities', 'Connections'], ['cases', 'Cases and evidence'], ['report', 'Report and export'], ['access', 'Who did what'],
 ];
 export function renderRail() {
   const f = frame();
-  const hot = { overview: Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t)), cams: f.hostile || (S.t > 88 && S.t < 120), fire: S.t >= 80 && !(SIM.contained && S.t > SIM.contained), evac: SIM.approved('P7', S.t) && S.t < SIM.props.P7.dt + 170, tracks: f.tracks.some(t => t.domain === 'air') };
+  const hot = { person: !!f.person && S.t >= SIM.alarmAt && !(SIM.policeAt && S.t > SIM.policeAt), overview: Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t)), cams: f.hostile || (S.t > 88 && S.t < 120), fire: S.t >= 80 && !(SIM.contained && S.t > SIM.contained), evac: SIM.approved('P7', S.t) && S.t < SIM.props.P7.dt + 170, tracks: f.tracks.some(t => t.domain === 'air') };
   $('#rail').classList.add('glass');
   $('#rail').innerHTML = RAIL.map(r => r === '-' ? '<hr>' : `<button data-p="${r[0]}" class="${S.panel === r[0] ? 'on' : ''}" aria-label="${r[1]}">${ICONS[r[0]]}${hot[r[0]] ? '<span class="dot"></span>' : ''}<span class="tipr">${r[1]}</span></button>`).join('');
   $('#rail').onclick = e => { const b = e.target.closest('button'); if (b) setPanel(b.dataset.p); };
@@ -342,7 +343,7 @@ function renderProps() {
     const left = auto ? clamp((p.dt - S.t) / 4, 0, 1) : 0;
     const allowed = can('approve');
     return `<div class="prop" data-id="${p.id}">
-      <div class="k">${ICONS.ai}<span>System suggests · ${p.case === 'both' ? 'both cases' : p.case}</span><span class="sp"></span><span class="t3">${clock(p.at, false)}</span></div>
+      <div class="k">${ICONS.ai}<span>System suggests · ${p.case === 'both' ? 'every case' : p.case}</span><span class="sp"></span><span class="t3">${clock(p.at, false)}</span></div>
       <h4>${esc(p.title)}</h4><p>${esc(p.why)}</p>
       <div class="acts">${allowed ? `<button class="btn pri sm" data-ok="${p.id}">Approve</button><button class="btn sm" data-no="${p.id}">Decline</button>` : `<span class="lockn">Only the watch officer can approve. You're signed in as ${esc(ROLES.find(r => r.id === S.role).title.toLowerCase())}.</span>`}<span class="sp"></span>${auto ? `<span class="lockn">Maya approves in <b class="cdn">${Math.ceil(p.dt - S.t)}</b>s</span>` : ''}</div>
       ${auto ? `<div class="cd"><i data-w="${((1 - left) * 100).toFixed(1)}"></i></div>` : ''}
@@ -659,6 +660,12 @@ function mapUpdate(f) {
       M.dline('pilot-err', M.drape(M.circle(f.pilot.p, f.pilot.err, 40), 8, 0.05), 0xff5a4e, 0.7, true, f.pilot.p[0].toFixed(3) + f.pilot.err.toFixed(3));
     }
   }
+  // the person at the plant
+  if (L.tracks && f.person && SIM.alarmAt != null && S.t >= SIM.alarmAt) {
+    const no = S.t >= INSIDE;
+    M.mark('person', `<span class="g"></span><span class="l">${f.person.held ? 'Stopped by guards' : no ? 'Not staff' : 'Unknown person'}<small>${f.person.held ? 'waiting for the Sheriff' : no ? 'face matches nobody on the list' : 'walking by the fence'}</small></span>`, 'hostile walker' + (f.person.held ? '' : ' pulse'));
+    M.placeMark('person', f.person.p[0], f.person.p[1], 2);
+  }
   // friendlies
   for (const d of f.drones) {
     const up = d.mode !== 'docked';
@@ -727,6 +734,7 @@ $('#map').addEventListener('click', e => {
   else if (id.startsWith('dv-')) select({ type: 'dev', id: id.slice(3) });
   else if (id === 'veh') select({ type: 'vehicle' });
   else if (id === 'pilot') select({ type: 'pilot' });
+  else if (id === 'person') { if (S.panel !== 'person') setPanel('person'); }
   else if (id === 'fire') { setPanel('fire'); }
   else if (id.startsWith('pl-')) select({ type: 'place', id: id.slice(3) });
 });
@@ -769,7 +777,7 @@ function loop(now) {
 let railSig = '';
 function renderRailDots() {
   const f = frame();
-  const sig = [S.panel, f.hostile ? 1 : 0, S.t >= 80 && !(SIM.contained && S.t > SIM.contained), Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t))].join();
+  const sig = [S.panel, f.hostile ? 1 : 0, f.person && S.t >= SIM.alarmAt ? 1 : 0, SIM.policeAt && S.t > SIM.policeAt ? 1 : 0, S.t >= 80 && !(SIM.contained && S.t > SIM.contained), Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t))].join();
   if (sig !== railSig) { railSig = sig; renderRail(); }
 }
 
