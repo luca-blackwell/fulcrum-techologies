@@ -2,62 +2,125 @@
   "steps": {
     "what": {
       "lines": [
-        "Hi, I'll show you around. This is Sentinel, a control room for emergencies.",
-        "It watches a made-up county: a power plant, a port, and the hills behind.",
-        "Radar, cameras, radio and satellites all report here, on one map."
+        "Hi, I'll show you around. This is Sentinel, an AI that runs emergencies.",
+        "Tonight it gets three drones, a wildfire and an intruder, all at once.",
+        "I'll show you how it does each one: the sensor, the physics and the code."
       ],
-      "hood": "The county is real elevation data under a custom shader. The whole night is computed in your browser from a list of decisions, so any change to that list replays it from the start.",
-      "files": "terrain.js · map.js · engine.js"
+      "hood": "The hills are real elevation data. The whole night is worked out in your browser when the page opens: sensors, tracking, fire, traffic and every decision. The code on the right is printed from the functions that just ran.",
+      "files": "terrain.js · engine.js · how.js"
     },
-    "problem": {
+    "find": {
       "lines": [
-        "It's two in the morning. Three drones are coming in, low over the sea.",
-        "They cross paths on purpose, so a tracker would mix them up.",
-        "Nobody can watch every screen at once. That's how things get missed."
+        "Radar sends a radio wave whose pitch keeps rising, and waits for the echo.",
+        "The echo is late, so its pitch is lower. That gap gives the distance.",
+        "This code finds the gaps. Three peaks, so three drones are coming in.",
+        "Microphones check. Rotors hum at one note, and at exact multiples of it."
       ],
-      "hood": "Radar, radio and camera readings are noisy. Each track is a Kalman filter, and the Hungarian algorithm decides which reading belongs to which drone, even when their paths cross.",
+      "hood": "The radar signal is made for the drones' true distances, with noise, and read back with an 8,192 point Fourier transform. A peak counts when it is five times higher than the noise around it. The map uses simulated position reports from the same radar.",
+      "files": "physics.js · helpers.js"
+    },
+    "track": {
+      "lines": [
+        "The drones cross paths on purpose. So which dot is which drone?",
+        "The AI predicts where each one should be, and matches the closest dots.",
+        "The circles show how unsure it still is. Every new dot makes them smaller."
+      ],
+      "hood": "A Kalman filter for each drone, with position and speed. The matching is the Hungarian algorithm on Mahalanobis distance, so the whole picture is solved at once and not drone by drone.",
       "files": "fusion.js"
     },
-    "does": {
+    "pilot": {
       "lines": [
-        "Sentinel guesses where each drone will be next, so it never mixes them up.",
-        "It hears the remote control's radio, and finds the pilot in this car.",
-        "It doesn't need to know a face. It only needs radio and math."
+        "Now, who's flying them? The remote control is a radio, so it can be heard.",
+        "Three antennas hear it, billionths of a second apart.",
+        "Each time gap draws a curve. Where the curves cross, there's the pilot.",
+        "So the AI sends our drone to follow, and the Sheriff to stop the car."
       ],
-      "hood": "Three receivers hear the same signal at slightly different times. Each time difference draws a curve on the map, and the pilot is where the curves cross.",
+      "hood": "Time difference of arrival, solved with Gauss-Newton least squares. The clocks are off by 18 nanoseconds, which is about 5 meters of radio travel, and the error shrinks with every burst.",
       "files": "tdoa.js"
+    },
+    "heat": {
+      "lines": [
+        "Later, a satellite passes. It sees infrared, the light that heat gives off.",
+        "At this wave, a flame shines eight thousand times brighter than the ground.",
+        "So even a small fire lights up a pixel as wide as four football fields.",
+        "A camera on the ridge checks. Is it smoke, or only fog?",
+        "Fog fades the whole picture. Smoke is one patch that grows, so it's a fire."
+      ],
+      "hood": "The satellite's position comes from Kepler's laws and the bulge of the Earth. The glow is Planck's law. The smoke check reads the pixels of the drawn camera picture. A real system adds a trained network on top.",
+      "files": "sat.js · physics.js · helpers.js"
+    },
+    "spread": {
+      "lines": [
+        "Where will it go? There's an equation for that, and US fire agencies use it.",
+        "Heat the fire gives, divided by the heat the next bush needs to burn.",
+        "Tonight's wind makes it forty times faster than a fire in still air.",
+        "But the wind can change. So it runs the fire a hundred different ways.",
+        "It counts how often each place burns. Now it knows the odds, not a guess."
+      ],
+      "hood": "Rothermel's equation with the standard values for chaparral, an ellipse for the wind, and minimum travel time over 65,536 cells of real terrain. The 100 fires run on a background thread. Flying embers and changing wind are left out.",
+      "files": "fire.js · ensemble-worker.js"
     },
     "decide": {
       "lines": [
-        "Now it suggests sending our own drone to follow. You decide. Press approve."
+        "Now it has to choose. The fire engine's road is about to burn.",
+        "One minute ahead of the fire is too close. The longer road gives twenty five.",
+        "This town has two roads out, and nine hundred cars.",
+        "It drives every car through each plan, against all hundred fires.",
+        "Leaving now by both roads leaves the fewest behind. So it gives the order.",
+        "The fire will cut the hospital's power line. So it tests the whole grid first.",
+        "Then it closes one switch, and the hospital never goes dark."
       ],
-      "hood": "Nothing moves until a person with the right role approves. Your click goes into the decision list with your role and the time, and the night is computed again from there.",
-      "files": "engine.js, run()"
+      "hood": "Each plan is scored by the people still in town when the fire arrives, averaged over the 100 fires. The 10 minute safety rule is ordinary code that anyone can read, not something a network learned. The grid is a DC power flow on three stations.",
+      "files": "physics.js · evac.js · net.js"
     },
-    "result": {
+    "radio": {
       "lines": [
-        "Our drone follows them, and the Sheriff stops the car.",
-        "Later, a satellite spots a fire before anyone calls it in.",
-        "Sentinel plays the fire forward a hundred times, to see where it will go.",
-        "And it plans the way out for every car, so everyone leaves in time.",
-        "But while everyone watches the fire, somebody walks along the plant's fence.",
-        "They stop, turn back, and stop again. Sentinel notices before they climb.",
-        "Now it checks their face. It finds the eyes, the nose and the mouth.",
-        "It turns them into numbers, and compares those with staff who agreed to it.",
-        "Nobody matches. It can't say who this is, only that they aren't staff.",
-        "At the door, they hold up a photo of someone on staff. It never blinks.",
-        "So the door stays locked, security stops them, and nobody gets hurt.",
-        "The police report writes itself, and every line points to its proof."
+        "Then the radio tower burns. A radio wave needs an oval of free air.",
+        "So the AI checks that oval over every hill, and sends messages around them."
       ],
-      "hood": "Satellites follow real orbital mechanics, and the fire forecast runs 100 times on a background thread. The face check is open-set identification: 128 number embeddings compared by cosine similarity, plus a liveness test for photos and masks. An unknown person is never named.",
-      "files": "sat.js · ensemble-worker.js · intruder.js · faces.js"
+      "hood": "First Fresnel zone and knife-edge diffraction at 915 MHz, over the real terrain. A link needs 10 dB to spare. If no path works, the message goes by satellite.",
+      "files": "net.js"
     },
-    "yours": {
+    "notice": {
       "lines": [
-        "Now it's your turn. Try the ten AI helpers, even with your own camera.",
-        "Or change a decision, and see how the whole night changes."
+        "Meanwhile, somebody is walking along the power plant's fence.",
+        "It doesn't need a face. It measures the walk: close, still, turning back.",
+        "It picks the camera with the best view, and checks the picture isn't a replay.",
+        "Sixty points is the alarm. That's before they climb."
       ],
-      "hood": "The build page runs the same modules on your input: start a fire anywhere, move the receivers, or switch off a rule and compare the two nights.",
+      "hood": "The score uses positions only. No face, no clothing, nothing about who the person is. Every point it adds can be read and checked.",
+      "files": "intruder.js · helpers.js"
+    },
+    "face": {
+      "lines": [
+        "They climb over. Now it finds the eyes, the nose, the mouth and the jaw.",
+        "Those points become a hundred and twenty eight numbers.",
+        "Two photos of one person give almost the same numbers.",
+        "So it measures the angle to everyone on staff. Nobody is close enough.",
+        "It can't say who this is. It only knows they aren't staff.",
+        "At the door, they hold up a photo of someone on staff.",
+        "But when a real head turns, the nose moves against the eyes. Paper is flat.",
+        "So the door stays locked, the guards stop them, and nobody gets hurt."
+      ],
+      "hood": "The faces are drawn, not real people. Our mix is a fixed random projection of 34 points. A real system uses a deep network with 512 numbers, trained on millions of photos. The comparison is the same.",
+      "files": "faces.js"
+    },
+    "proof": {
+      "lines": [
+        "Every step is locked with a fingerprint made from the one before it.",
+        "Change one word, and every fingerprint after it breaks.",
+        "Then it finds the weakest way in, so next time there's a camera there."
+      ],
+      "hood": "SHA-256 fingerprints, computed by your browser on tonight's real log. The weakest way in is a shortest path over a 20 meter grid, where the cost is how likely a camera is to notice you.",
+      "files": "physics.js · helpers.js"
+    },
+    "end": {
+      "lines": [
+        "One night, three emergencies, and nobody got hurt.",
+        "Everything you saw was calculated in your browser, just now.",
+        "If you want every formula, open How it works."
+      ],
+      "hood": "The county, the people and the sensor readings are made up. The terrain, the physics and the math are real. The page How it works says for each part what a real system adds.",
       "files": "how-its-built/"
     }
   }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How Sentinel is built · Fulcrum Technologies</title>
-<meta name="description" content="How Sentinel works: sensor fusion with Kalman filters, finding a drone pilot by radio timing, satellite orbits, a fire model on real terrain, evacuation traffic and a night that re-simulates from every decision. With live labs.">
+<title>How Sentinel works · Fulcrum Technologies</title>
+<meta name="description" content="How Sentinel finds a drone, a fire and an intruder: the sensor, the physics, the equations and the code behind each step, running live on the page.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -13,10 +13,11 @@
 <link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/build.css">
+<link rel="stylesheet" href="how.css">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fulcrum Technologies">
-<meta property="og:title" content="How Sentinel is built · Fulcrum">
-<meta property="og:description" content="Not a video. Tracking, pilot finding, orbits, fire, traffic and re-simulation, all computed live in your browser. Try each one.">
+<meta property="og:title" content="How Sentinel works · Fulcrum">
+<meta property="og:description" content="The sensor, the physics, the equations and the code behind each step, running live on the page.">
 <meta property="og:url" content="https://www.fulcrum.contact/sentinel/how-its-built/">
 <meta property="og:image" content="https://www.fulcrum.contact/img/og-sentinel.jpg">
 <meta property="og:image:width" content="1200">
@@ -28,382 +29,43 @@
 <nav class="bnav">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Sentinel</span></a>
-    <div class="toc" id="toc">
-      <a href="#engine">Engine</a><a href="#tracking">Tracking</a><a href="#pilot">Pilot</a><a href="#sats">Satellites</a><a href="#fire">Fire</a><a href="#sight">Sight</a><a href="#evac">Evacuation</a><a href="#grid">Grid & radio</a><a href="#ops">Operator tools</a><a href="#faces">Faces</a><a href="#render">Graphics</a><a href="#trust">Trust</a>
-    </div>
+    <div class="toc" id="toc"><a href="#drones">Drones</a><a href="#fire">Fire</a><a href="#choices">Choices</a><a href="#person">Intruder</a><a href="#proof">Proof</a><a href="#honest">What's real</a></div>
     <span class="sp"></span>
-    <a class="pillb" href="/sentinel/">Open Sentinel</a>
+    <a class="pillb" href="/sentinel/">Watch the night</a>
   </div>
 </nav>
 
 <main>
 <header class="hero wrap">
-  <span class="kick">How it's built</span>
-  <h1>Not a video. A system.</h1>
-  <p class="lead">Every dot, line and number in Sentinel is computed live in your browser. Below is each part, in plain words and in engineering detail, with a lab that runs the real code. Change the inputs and watch it react.</p>
-  <div class="stats">
-    <div><b>~100 ms</b><span>to re-simulate the whole night</span></div>
-    <div><b>65,536</b><span>terrain cells in each fire forecast</span></div>
-    <div><b>100</b><span>forecasts on a background thread</span></div>
-    <div><b>916</b><span>cars simulated one by one</span></div>
-    <div><b>100 KB</b><span>of code, gzipped. No framework</span></div>
-    <div><b>0</b><span>third-party scripts or trackers</span></div>
-  </div>
-  <div class="mode" role="group" aria-label="Detail level"><button class="on" data-mode="both">Plain words + engineering</button><button data-mode="plain">Plain words only</button></div>
-
-  <div class="arch" role="img" aria-label="Architecture: the scripted world produces sensor readings; fusion and models turn them into a picture and suggestions; a person approves; approvals go into an action log; the engine re-runs the night from the log.">
-    <svg viewBox="0 0 1100 330" fill="none" font-family="Inter,system-ui,sans-serif">
-      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l10 5-10 5z" fill="#6b7080"/></marker>
-      <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171a22"/><stop offset="1" stop-color="#0e1016"/></linearGradient></defs>
-      <g font-size="14" font-weight="600" fill="#f2f3f5">
-        <rect x="20" y="40" width="190" height="96" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="40" y="70">The world</text><text x="40" y="92" font-size="11.5" font-weight="400" fill="#8b90a0">Where drones really fly,</text><text x="40" y="108" font-size="11.5" font-weight="400" fill="#8b90a0">where the fire starts.</text><text x="40" y="124" font-size="11.5" font-weight="400" fill="#8b90a0">Real terrain.</text>
-        <rect x="260" y="40" width="190" height="96" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="280" y="70">Sensors</text><text x="280" y="92" font-size="11.5" font-weight="400" fill="#8b90a0">Radar, radio timing,</text><text x="280" y="108" font-size="11.5" font-weight="400" fill="#8b90a0">cameras, satellites.</text><text x="280" y="124" font-size="11.5" font-weight="400" fill="#8b90a0">Noisy, partial, late.</text>
-        <rect x="500" y="20" width="250" height="136" rx="18" fill="#0f1424" stroke="#4a4aaa"/><text x="522" y="50">Fusion and models</text>
-        <g font-size="11.5" font-weight="400" fill="#c9d1ff" font-family="JetBrains Mono,monospace"><text x="522" y="74">Kalman + Hungarian</text><text x="522" y="92">TDOA · Gauss-Newton</text><text x="522" y="110">Kepler + J2 orbits</text><text x="522" y="128">Fire Dijkstra · ensemble</text><text x="522" y="146">Traffic · grid · LOS</text></g>
-        <rect x="800" y="40" width="130" height="96" rx="16" fill="url(#gl)" stroke="#2a2e3a"/><text x="820" y="70">Suggestions</text><text x="820" y="92" font-size="11.5" font-weight="400" fill="#8b90a0">With reasons</text><text x="820" y="108" font-size="11.5" font-weight="400" fill="#8b90a0">and evidence</text>
-        <rect x="960" y="40" width="120" height="96" rx="16" fill="#10201a" stroke="#2f7a55"/><text x="980" y="70">A person</text><text x="980" y="92" font-size="11.5" font-weight="400" fill="#8be0b4">Approves or</text><text x="980" y="108" font-size="11.5" font-weight="400" fill="#8be0b4">declines</text>
-        <rect x="500" y="216" width="250" height="84" rx="18" fill="url(#gl)" stroke="#2a2e3a"/><text x="522" y="246">Action log</text><text x="522" y="268" font-size="11.5" font-weight="400" fill="#8b90a0">Every decision, in order.</text><text x="522" y="284" font-size="11.5" font-weight="400" fill="#8b90a0">The single source of truth.</text>
-        <rect x="140" y="216" width="270" height="84" rx="18" fill="url(#gl)" stroke="#2a2e3a"/><text x="162" y="246">Engine re-runs the night</text><text x="162" y="268" font-size="11.5" font-weight="400" fill="#8b90a0">Deterministic, 960 steps,</text><text x="162" y="284" font-size="11.5" font-weight="400" fill="#8b90a0">about 100 ms. Then drawn in 3D.</text>
-      </g>
-      <g stroke="#6b7080" stroke-width="1.5" marker-end="url(#ar)">
-        <path d="M210 88H256"/><path d="M450 88H496"/><path d="M750 88H796"/><path d="M930 88H956"/>
-        <path d="M1020 136V258H754"/><path d="M500 258H414"/><path d="M275 216V140"/>
-      </g>
-    </svg>
-  </div>
+  <h1>How Sentinel works</h1>
+  <p class="lead">Saying "our system detects a fire" is easy. Here is how: the sensor, the physics, the equations and the code. Every picture below is being computed on this page right now, by the code next to it.</p>
 </header>
+<div id="parts"></div>
 
-<div class="wrap">
-
-<!-- 1 ENGINE -->
-<section class="part" id="engine">
-  <span class="num">01 · The engine</span>
-  <h2>Change a decision and the whole night changes.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>The system only suggests. A person approves or declines each suggestion. When you decline one, Sentinel doesn't play a different video. It recomputes the whole night from that decision, and everything downstream changes.</p>
-      <p class="why">Try it below: untick a decision and see who gets hurt.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Event-sourced, deterministic re-simulation.</b> State is a pure function of <code>(world, actionLog)</code>. <code>run(actions)</code> steps 240 s of playback at <code>DT = 0.25</code> (960 frames; 1 s = 15 s of scenario time) and emits frames, events, messages and evidence. Nothing is mutated outside the run, so the timeline is scrubbable in O(1) per frame with linear interpolation between steps.</p>
-      <p>Every decision is an action <code>{type:'decide', id, ok, t}</code>. Proposals carry their own trigger conditions; an approval only takes effect at <code>max(offer, decision)</code>, so declining at minute 30 and re-approving at minute 40 behaves causally. Noise is a seeded hash of <code>(t, sensor, salt)</code>, never <code>Math.random</code>, so a run is reproducible bit for bit.</p>
-<pre class="code"><span class="c">// engine.js, simplified</span>
-<span class="k">export function</span> run(actions = []) {
-  <span class="k">for</span> (<span class="k">let</span> i = <span class="n">0</span>; i &lt;= END / DT; i++) {
-    <span class="k">const</span> t = i * DT;
-    reports = sense(world(t));          <span class="c">// what sensors would see</span>
-    fusion.step(t, reports, DT);        <span class="c">// what we believe</span>
-    offerProposals(t);                  <span class="c">// what we suggest</span>
-    applyApproved(actions, t);          <span class="c">// what a person decided</span>
-    frames.push(snapshot(t));
-  }
-}</pre>
-      <span class="src">public/sentinel/js/engine.js</span></div>
-  </div>
-  <div class="lab" id="lab-resim">
-    <div class="lh"><span class="t"><i></i>Live lab: decide differently</span><span class="hint">Untick a decision to decline it.</span><span class="sp"></span><button class="lbtn" id="r-all">Approve all</button></div>
-    <div class="lb">
-      <div class="side tog" style="border-left:0">
-        <label><input type="checkbox" data-p="P1" checked><span>Our drone follows the intruder<small>D-2 films it from a safe distance</small></span></label>
-        <label><input type="checkbox" data-p="P3" checked><span>Share the plate with the Sheriff<small>Plate, photos and live position</small></span></label>
-        <label><input type="checkbox" data-p="P5" checked><span>Close power switch TS-4<small>Feed the hospital from the north</small></span></label>
-        <label><input type="checkbox" data-p="P6" checked><span>Reroute Engine 41<small>Skyline Road instead of Pine Hollow Road</small></span></label>
-        <label><input type="checkbox" data-p="P7" checked><span>Evacuate Pine Hollow<small>1,860 people, both roads out</small></span></label>
-      </div>
-      <div class="side"><div class="out" id="r-out"></div><canvas aria-label="Events of the night"></canvas><div class="legend"><span><i style="background:#ff6b6b"></i>serious</span><span><i style="background:#ffb547"></i>warning</span><span><i style="background:#5fd39a"></i>resolved</span><span><i style="background:#b392ff"></i>suggestion</span></div></div>
-    </div>
-  </div>
-</section>
-
-<!-- 2 TRACKING -->
-<section class="part" id="tracking">
-  <span class="num">02 · Tracking</span>
-  <h2>Three drones cross paths. Their names never swap.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>Radar only sees blips, with no names. When drones fly past each other, a simple system mixes them up. Sentinel predicts where each drone should be next and matches all blips at once, so it always knows which is which.</p>
-      <p class="why">That matters because the real intruder hid between two decoys.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Kalman filter per track</b>, constant-velocity model, state <code>[x, y, vx, vy]</code> with a full 4×4 covariance and white-noise acceleration process noise.</p>
-<div class="math">predict   x = F x            P = F P Fᵀ + Q
-innovate  y = z − H x        S = H P Hᵀ + R
-update    K = P Hᵀ S⁻¹       x += K y    P = (I − K H) P</div>
-      <p><b>Global assignment, not nearest neighbor.</b> Each scan builds a cost matrix of Mahalanobis² + ln|S| for every report-track pair, gated at χ²(2) = 13.8 (99.9 %), plus one "new track" column per report. The Hungarian algorithm (Kuhn-Munkres with potentials, O(n³)) finds the cheapest overall assignment. Tracks need 3 hits to be confirmed, so clutter dies as tentative tracks. Radio detections carry no position, so they confirm a track but can't keep a lost one alive.</p>
-      <span class="src">public/sentinel/js/fusion.js</span></div>
-  </div>
-  <div class="lab" id="lab-track">
-    <div class="lh"><span class="t"><i></i>Live lab: crossing drones</span><span class="hint">Random paths every run. Same code as the demo.</span><span class="sp"></span><button class="lbtn pri" id="t-new">New random flight</button></div>
-    <div class="lb">
-      <div class="stage"><canvas aria-label="Radar view with tracked drones"></canvas><div class="ov">white dots: radar blips · rings: 95 % uncertainty · gray: clutter</div></div>
-      <div class="side">
-        <div class="ctl"><label>Drones <b id="t-nv">4</b></label><input type="range" id="t-n" min="2" max="6" value="4"></div>
-        <div class="ctl"><label>Radar noise <b id="t-noisev">40 m</b></label><input type="range" id="t-noise" min="10" max="90" value="40"></div>
-        <div class="ctl"><label>False blips <b id="t-clutv">1 per scan</b></label><input type="range" id="t-clut" min="0" max="8" value="1"></div>
-        <div class="tog"><label><input type="checkbox" id="t-truth" checked>Show the real paths</label><label><input type="checkbox" id="t-loop" checked>New flight when one ends</label></div>
-        <div class="out" id="t-out"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 3 PILOT -->
-<section class="part" id="pilot">
-  <span class="num">03 · Finding the pilot</span>
-  <h2>The pilot is found by timing radio to the nanosecond.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>A drone's remote control sends radio. Three receivers note the exact moment they hear it. The closer one hears it a tiny bit earlier. Those tiny gaps point to where the remote is.</p>
-      <p class="why">Click anywhere on the map to hide a remote control. Watch the system find it.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>TDOA multilateration.</b> Each time difference Δtᵢ₀ fixes the range difference <code>dᵢ = c·Δtᵢ₀</code>, which puts the emitter on one branch of a hyperbola with receivers i and 0 as foci. Solved with Gauss-Newton least squares on the residual:</p>
-<div class="math">fᵢ(x) = ‖x − rᵢ‖ − ‖x − r₀‖ − dᵢ
-Jᵢ    = (x − rᵢ)/‖x − rᵢ‖ − (x − r₀)/‖x − r₀‖
-x    ← x − (JᵀJ)⁻¹ Jᵀ f          Σ = (JᵀJ)⁻¹ · 2σ²c²</div>
-      <p>The 95 % ellipse comes from Σ. Geometry matters: outside the receiver triangle the hyperbolas meet at shallow angles and the ellipse stretches, which you can see in the lab. Clock noise is GPS-disciplined, 18 ns at 1σ by default, about 5 m of range.</p>
-      <span class="src">public/sentinel/js/tdoa.js</span></div>
-  </div>
-  <div class="lab" id="lab-tdoa">
-    <div class="lh"><span class="t"><i></i>Live lab: hide a remote control</span><span class="hint">Click the map. New radio bursts every half second.</span><span class="sp"></span><button class="lbtn" id="d-rand">Random spot</button></div>
-    <div class="lb">
-      <div class="stage"><canvas aria-label="Map with radio receivers and timing curves"></canvas><div class="ov">× real remote · pink curves: one per timing gap · pink ring: 95 % area</div></div>
-      <div class="side">
-        <div class="ctl"><label>Clock error per receiver <b id="d-nsv">18 ns</b></label><input type="range" id="d-ns" min="2" max="150" value="18"></div>
-        <div class="out" id="d-out"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 4 SATS -->
-<section class="part" id="sats">
-  <span class="num">04 · Satellites</span>
-  <h2>The fire is seen when a satellite is really overhead.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>Satellites don't hover. Each one circles the Earth about every 100 minutes, and only sees the county for a few minutes. Sentinel computes their real orbits, so it knows exactly when the next one will look.</p>
-      <p class="why">Move the slider to start the fire at a different time. Detection changes with the orbits.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Two-body Kepler propagation with J2 secular perturbations</b>: the Earth's equatorial bulge precesses the ascending node and the argument of perigee. That is what makes sun-synchronous orbits possible.</p>
-<div class="math">n  = √(μ / a³)
-Ω̇  = −(3/2) J₂ (R/a)² n cos i
-ω̇  =  (3/4) J₂ (R/a)² n (5cos²i − 1)</div>
-      <p>Positions go ECI → ECEF through Greenwich sidereal time, then to local East-North-Up for azimuth and elevation. A heat sensor only fires above its swath elevation (80° for Therma-2), and its 375 m pixel is why a camera and a drone confirm before anyone acts.</p>
-      <span class="src">public/sentinel/js/sat.js</span></div>
-  </div>
-  <div class="lab" id="lab-sat">
-    <div class="lh"><span class="t"><i></i>Live lab: when would we see it?</span><span class="sp"></span></div>
-    <div class="lb">
-      <div class="stage"><canvas aria-label="Sky plot of satellite passes"></canvas><div class="ov">sky plot: center is straight up · orange disc: where the heat sensor can see the fire</div></div>
-      <div class="side">
-        <div class="ctl"><label>Fire starts at <b id="s-tv">02:10</b></label><input type="range" id="s-t" min="0" max="900" value="72" step="2"></div>
-        <div class="out" id="s-out"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 5 FIRE -->
-<section class="part" id="fire">
-  <span class="num">05 · Fire</span>
-  <h2>Start a fire anywhere. The forecast follows the real hills.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>Fire runs faster uphill, with the wind and through dry brush. Sentinel works out when the fire would reach every patch of ground, then which towns and roads are at risk, and which way the fire engine should drive.</p>
-      <p class="why">Click the hills to start a fire, change the wind, then run it 100 times to see the odds.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Arrival-time map by Dijkstra</b> instead of stepping a cellular automaton: one pass over a 256² grid (91 m cells, 16-neighbor stencil) gives the arrival minute of every cell, so every isochrone, ETA and "what if" is a lookup.</p>
-<div class="math">rate = r₀ · fuel · e^(2.4·slope) · e^(0.075·U·cos θ)
-t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
-      <p><b>Routing is fire-aware</b>: road edges are dropped when the fire's arrival there is less than 15 minutes after the truck's ETA, computed along the search. <b>The ensemble</b> perturbs wind direction (σ 14°), speed (σ 4.5 mph) and fuel moisture (σ 22 %) over 100 seeded members on a module Web Worker; the result is a per-cell probability, not a single line.</p>
-      <span class="src">public/sentinel/js/fire.js · net.js · ensemble.js</span></div>
-  </div>
-  <div class="lab" id="lab-fire">
-    <div class="lh"><span class="t"><i></i>Live lab: your own fire</span><span class="hint">Click the hills to start it.</span><span class="sp"></span><button class="lbtn" id="f-reset">Tonight's fire</button><button class="lbtn" id="f-rand">Random scenario</button><button class="lbtn pri" id="f-ens">Run 100 forecasts</button></div>
-    <div class="lb">
-      <div class="stage"><canvas aria-label="Map with fire spread forecast"></canvas><div class="ov" id="f-note"></div></div>
-      <div class="side">
-        <div class="ctl"><label>Wind from <b id="f-dirv">ESE</b></label><input type="range" id="f-dir" min="0" max="359" value="112"></div>
-        <div class="ctl"><label>Wind speed <b id="f-spdv">18 mph</b></label><input type="range" id="f-spd" min="0" max="40" value="18"></div>
-        <div class="legend" id="f-leg"></div>
-        <div class="out" id="f-out"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 6 LINE OF SIGHT -->
-<section class="part" id="sight">
-  <span class="num">06 · Line of sight</span>
-  <h2>Cameras and radios only work where the hills allow.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>A camera can't see behind a hill. Sentinel checks, over the real terrain, what each camera can actually see and where the blind spots are. Radio relays use the same check to pass messages hill to hill.</p>
-      <p class="why">Click to put a camera anywhere. Raise the mast and watch the blind spots shrink.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Viewshed by ray marching</b> over a bilinear 512² elevation model, with Earth curvature and standard 4/3 refraction (drop ≈ d₁d₂ / 17 m with km inputs). About 18,000 rays of 60 samples each, under 100 ms on a laptop.</p>
-      <p>The demo's coverage layer runs the same test for every camera on a coarser grid, chunked across frames. The radio mesh weights links by distance and requires line of sight, then finds each crew's best path cell → relays → satellite with Dijkstra, cached per link.</p>
-      <span class="src">public/sentinel/js/terrain.js · analysis.js · net.js</span></div>
-  </div>
-  <div class="lab" id="lab-los">
-    <div class="lh"><span class="t"><i></i>Live lab: place a camera</span><span class="hint">Click anywhere on the map.</span><span class="sp"></span></div>
-    <div class="lb">
-      <div class="stage"><canvas aria-label="Map with camera view shed"></canvas><div class="ov">blue: visible · red hatching: hidden</div></div>
-      <div class="side">
-        <div class="ctl"><label>Mast height <b id="l-hv">12 m</b></label><input type="range" id="l-h" min="2" max="80" value="12"></div>
-        <div class="out" id="l-out"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 7 EVAC -->
-<section class="part" id="evac">
-  <span class="num">07 · Evacuation</span>
-  <h2>Every car is simulated before anyone is told to leave.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>Each household leaves when it's ready. Each road can only pass so many cars a minute, so queues form. Sentinel plays it out car by car, so it knows that using both roads saves ten minutes.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Point-queue traffic model with spillback.</b> 916 cars (712 homes × 1.27). Each household gets a departure delay from a lognormal curve (median 11 minutes). Every road link has a free-flow speed, a discharge capacity (500 cars/h on streets, 1,200 on Pine Hollow Road, 800 on Skyline) and a storage limit. When a queue fills a link, upstream links can't discharge into it, so jams back up into the side streets.</p>
-      <p>Each car follows the fastest path to its shelter on a directed road graph. A run takes tens of milliseconds and is cached per plan; positions are sampled every 7.5 s and the demo draws them as one <code>THREE.Points</code> buffer.</p>
-      <span class="src">public/sentinel/js/evac.js</span></div>
-  </div>
-  <div class="lab" id="lab-evac">
-    <div class="lh"><span class="t"><i></i>Live lab: Pine Hollow leaves</span><span class="sp"></span><button class="lbtn pri" data-plan="split">Both roads</button><button class="lbtn" data-plan="west">One road</button></div>
-    <div class="lb">
-      <div class="stage"><canvas aria-label="Map with evacuating cars"></canvas><div class="ov">yellow: cars · played 6× faster than real time</div></div>
-      <div class="side"><div class="out" id="e-out"></div></div>
-    </div>
-    <div style="padding:10px 16px 14px;border-top:1px solid var(--line)"><canvas id="e-chart" aria-label="Cars safe over time"></canvas><div class="legend"><span>Cars out of danger over time:</span><span><i style="background:#ffd166"></i>both roads</span><span><i style="background:#ff6b6b"></i>one road</span></div></div>
-  </div>
-</section>
-
-<!-- 8 GRID & RADIO -->
-<section class="part" id="grid">
-  <span class="num">08 · Power grid and radio</span>
-  <h2>Small models, linked together.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>The fire, the power lines, the roads and the radios all affect each other. When the fire threatens a power line, Sentinel knows which homes and which hospital depend on it, and finds a switch that keeps them on. When a cell tower dies, crews switch to hilltop radios on their own.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Grid twin</b>: lines, feeders, substations and a tie switch, with the loads each one serves. Which customers are fed is derived from line state at every moment, so cutting Line 1 with or without TS-4 closed gives a different count of homes in the dark and a different source for the hospital.</p>
-      <p><b>Comms</b>: each crew tries cell first (in range of a live tower), then a Dijkstra search over hilltop relays and other crews as repeaters, where a link exists only with line of sight and costs <code>1 + 2(1 − q)</code> with <code>q = 1 − (d/range)²</code>, and satellite last. Recomputed every 2 s of playback. Losing <code>TWR-3</code> at 02:19 is an input, not a script: every affected path changes because the graph changed.</p>
-      <p><b>The coupling is the point</b>: fire arrival feeds routing, the grid and evacuation; routing decides when an engine arrives; arrival decides containment; containment closes the case.</p>
-      <span class="src">public/sentinel/js/engine.js · net.js · world.js</span></div>
-  </div>
-</section>
-
-<!-- 9 OPERATOR TOOLS -->
-<section class="part" id="ops">
-  <span class="num">09 · Operator tools</span>
-  <h2>The parts real control rooms are judged on.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>We compared Sentinel with the leading products for drone defense, 911 centers and wildfire evacuation, then built what they have that matters most: a ranked threat list with reasons, the rules behind every suggestion, evacuation zones, the alert residents get on their phones, each crew's own screen, response times, a printable report, and files other tools can open.</p>
-      <p class="why">Try it below: switch off one rule and see what the night loses.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Rules as data.</b> Each proposal belongs to one rule with a plain-language <i>when</i> and <i>then</i>. Switching a rule is an action <code>{type:'rule', id, on}</code> in the same log as approvals, so the deterministic engine replays the night without it. The report and the lab below are the same pure function of the log.</p>
-      <p><b>Threat score</b>: a capped sum of readable terms (inside fence +35, no-fly zone +18, distance up to +15, closing speed up to +12, confidence up to +15, a radio signature seen before +10, decoy pattern −12). Explainable on purpose: an operator can check every point.</p>
-      <p><b>Zones</b>: earliest arrival of the fire forecast inside each zone, minus burn time so far, mapped to Ready / Warning / Order at 4 h / 2 h / 1 h. <b>Alert</b>: WEA text under 360 characters in English and Spanish, and a CAP 1.2 message as FEMA's IPAWS takes it. <b>Exports</b>: GeoJSON (RFC 7946), KML, and Cursor on Target XML for TAK. The fire edge is traced as one ring with Moore-neighbor boundary tracing.</p>
-      <span class="src">public/sentinel/js/ops.js · opsdata.js · report.js · resident.js</span></div>
-  </div>
-  <div class="lab" id="lab-rules">
-    <div class="lh"><span class="t"><i></i>Live lab: what each rule is worth</span><span class="hint">Each row replays the whole night with that one rule off.</span></div>
-    <div class="lb"><div class="side" style="border-left:0;grid-column:1/-1"><div class="out" id="rl-out"><div class="row"><span>Replaying…</span><span></span></div></div></div></div>
-  </div>
-</section>
-
-<!-- 10 FACES -->
-<section class="part" id="faces">
-  <span class="num">10 · Faces, sound and smoke</span>
-  <h2>It notices a person by how they walk, then checks the face.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>Someone walks up and down by the plant's fence. The system scores how they move, before they climb and without looking at their face. Once they're inside, it compares the face with staff who agreed to it. If nobody matches, it only knows this isn't staff. It never learns who the person is.</p>
-      <p>Then they hold up a photo of someone on staff. A photo doesn't blink, and it stays flat when it turns, so the door stays locked.</p>
-      <p class="why">Try it below: move the match line and see who gets in by mistake.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <p><b>Open-set identification, 1:N.</b> 34 facial landmarks are normalized and projected to a 128-number embedding, then compared by cosine similarity with each enrolled template. Below the threshold the answer is "nobody", not the closest name. The faces in the story are drawn and their projection is fixed, not trained. The check on your own camera is a trained one: a tiny face detector, 68 landmarks and a ResNet-34 style embedding from face-api (MIT), about 7 MB, run on your graphics card.</p>
-      <p><b>Presentation attack detection</b>: blinks from the eye aspect ratio, plus nose parallax between two head angles. It stops a flat photo. A good mask or a video on a screen can still beat it, so a real door adds a depth or infrared camera.</p>
-      <p><b>Behavior</b>: loitering time, dwell and reversals inside a 120 m band along the fence, as a capped sum an operator can read.</p>
-      <p><b>Sound</b>: an 8,192-point FFT and a harmonic comb search for rotor tones. <b>Smoke</b>: block differences after a fitted fog model, then connected regions. <b>Frozen camera</b>: correlation of sensor grain between frames. <b>Weakest way in</b>: Dijkstra over a 20 m grid, weighted by how likely each camera is to see you.</p>
-      <span class="src">public/sentinel/js/faces.js · owncam.js · intruder.js · helpers.js</span></div>
-  </div>
-  <div class="lab" id="lab-faces">
-    <div class="lh"><span class="t"><i></i>Live lab: where to draw the match line</span><span class="hint">600 made-up staff and 600 made-up strangers, all checked in your browser.</span></div>
-    <div class="lb"><div class="side" style="border-left:0;grid-column:1/-1">
-      <div class="ctl"><label>Match line <b id="fa-v">0.70</b></label><input type="range" id="fa-n" min="0" max="0.98" step="0.01" value="0.7" aria-label="Match line"></div>
-      <div class="out" id="fa-out"></div></div></div>
-  </div>
-</section>
-
-<!-- 11 RENDER -->
-<section class="part" id="render">
-  <span class="num">11 · Graphics</span>
-  <h2>World-class looks that still run on an old laptop.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>The map is 23 km of real coastline in 3D. It's drawn by the graphics card in one go, and it lowers its own quality if your computer is struggling, so it stays smooth.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <ul>
-        <li><b>One terrain mesh, one shader.</b> Moonlight and sea fill, rim light, ambient occlusion, rock on steep faces, contour lines, town lights, distance haze and valley mist, plus the fire, odds, coverage and evacuation layers, all in a single fragment shader. No extra draw call per layer.</li>
-        <li><b>Ambient occlusion from a summed-area table</b> of the elevation grid: each vertex compares its height with the mean around it at two scales, so valleys darken and ridges catch light. Computed once in a few milliseconds, stored as a vertex attribute.</li>
-        <li><b>Ocean</b>: two octaves of animated value noise bend the water normal for Fresnel sky reflection and a moon glint; the shoreline gets a moving foam band from the depth.</li>
-        <li><b>Cheap glow</b>: aviation beacons, fire heat and 360 embers are additive point sprites sized in meters, sampled from the live fire front in the arrival map. Camera feeds get bloom by downscaling to a quarter and adding it back, before the HUD is drawn.</li>
-        <li><b>Adaptive quality.</b> A first tier comes from the device and the GPU name (software renderers and old integrated chips start low). Then the frame time is measured every 2 s: above 26 ms the resolution steps down, after 6 s under 18 ms it steps back up. When nothing is moving, the map redraws at about 20 fps instead of 60.</li>
-        <li>three.js 0.180, vendored and served from this site. Everything else is about 6,000 lines of plain JavaScript modules with no build step.</li>
-      </ul>
-      <span class="src">public/sentinel/js/map.js · feeds.js · main.js</span></div>
-  </div>
-</section>
-
-<!-- 10 TRUST -->
-<section class="part" id="trust">
-  <span class="num">12 · Trust</span>
-  <h2>Powerful, so it has to be accountable.</h2>
-  <div class="cols">
-    <div class="plain"><span class="tag">In plain words</span>
-      <p>The system never acts on its own. Faces are blurred unless the person is staff who agreed to it. Every action is recorded, and the evidence is sealed so no one can change it later.</p></div>
-    <div class="eng"><span class="tag">For engineers</span>
-      <ul>
-        <li><b>Human in the loop by construction</b>: the engine only executes actions that are in the log, and only a role with <code>approve</code> can add them. The analyst can propose, never commit.</li>
-        <li><b>Privacy</b>: face matching is limited to a consented staff list; everyone else is masked, and unmasking needs a reason and is audited. Cross-night links use place, time, plates and RF signatures, never faces.</li>
-        <li><b>Evidence chain</b>: each item is SHA-256 hashed with the previous hash (Web Crypto), so reordering or editing any clip, track or approval breaks every hash after it.</li>
-        <li><b>Roles</b>: watch officer, analyst, plant security, auditor. Each sees and can do a different set of things; the auditor can't watch live video.</li>
-        <li><b>Strict CSP</b>: <code>script-src 'self'</code>, no inline scripts, nothing loaded from other sites, fonts served locally; <code>worker-src 'self'</code> only under <code>/sentinel/</code>.</li>
-      </ul></div>
-  </div>
-</section>
-
-<section class="part" id="honest">
-  <span class="num">Honest notes</span>
-  <h2>What's real and what's made up.</h2>
-  <div class="honest">
-    <div><h3>Real, computed live</h3><ul>
-      <li>The terrain: real elevation data of a stretch of coast</li>
-      <li>Tracking, pilot finding, orbits, fire, odds, traffic, grid, radio and line of sight</li>
-      <li>Re-simulation from your decisions</li>
-      <li>Roles, audit log and the evidence hash chain</li>
-      <li>The face check on your own camera, if you turn it on. Nothing is sent or saved</li>
+<section class="group wrap" id="honest">
+  <h2>What's real and what's made up</h2>
+  <div class="two">
+    <div class="note"><h3>Real</h3><ul>
+      <li>The hills, from public elevation data</li>
+      <li>Every line of code on this page. It is the code that draws the pictures</li>
+      <li>The tracking, the timing, the orbits, the fire model, all 100 forecasts, the cars, the power flow, the radio links and the fingerprints</li>
+      <li>The decisions: the AI takes the option with the best computed result</li>
     </ul></div>
-    <div><h3>Made up, on purpose</h3><ul>
-      <li>The county, every name, plate, face and feed</li>
-      <li>Where the intruder flies, where the person walks and where the fire starts (the "world"). Everything the system knows about them is derived from simulated sensors</li>
-      <li>Sensor readings are simulated from that world, with realistic noise</li>
-      <li>Model parameters are plausible, not calibrated for real operations</li>
+    <div class="note"><h3>Made up</h3><ul>
+      <li>The county, the people, the drones and the fire</li>
+      <li>The sensor readings: the radar echo, the sound, the camera pictures and the faces are drawn or generated, then read by the real code</li>
+      <li>One kind of brush and one steady wind. Embers and fire in the treetops are left out</li>
+      <li>The faces are compared with simple math, not with a trained network</li>
     </ul></div>
   </div>
 </section>
-
-<div class="end">
-  <p>Built by one person, end to end.</p>
-  <a class="pillb" href="/sentinel/">Open Sentinel</a>
-  <a class="pillb ghost" href="/corva/how-its-built/">How Corva is built</a>
-  <a class="pillb ghost" href="/?from=sentinel#contact">Talk to Luca</a>
-  <a class="pillb ghost" href="/#work">See the other demos</a>
-</div>
-</div>
 </main>
-<script src="/js/build.js" defer></script>
-<script type="module" src="lab.js"></script>
+
+<footer class="bfoot wrap">
+  <h2>Want something like this for your company?</h2>
+  <div class="row"><a class="pillb" href="/?from=sentinel#contact">Talk to Luca</a><a class="pillb ghost" href="/sentinel/">Watch the night</a></div>
+</footer>
+<script type="module" src="page.js"></script>
+<script src="/js/build.js"></script>
 </body>
 </html>

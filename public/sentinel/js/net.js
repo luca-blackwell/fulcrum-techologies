@@ -1,15 +1,18 @@
 // Road routing and radio networking.
 //  - Roads: a graph built from the road polylines. Routes are found with
 //    Dijkstra, and a road segment counts as closed when the fire model says
-//    fire gets there less than 15 minutes after the crew would.
+//    fire gets there less than SAFE_MIN minutes after the crew would.
 //  - Radio: each team talks over cell when a working tower is in range,
-//    otherwise hops across the mesh relays (links need clear line of sight on
-//    the real terrain), and only falls back to satellite when no path exists.
+//    otherwise hops across the mesh relays (the signal left after distance and
+//    hills decides which links work), and only falls back to satellite when no path exists.
 
 import { ROADS, DEVICES } from './world.js';
-import { los } from './terrain.js';
+import { hAt } from './terrain.js';
 import { dist, Heap, distToSeg } from './util.js';
 import { arrivalAlong, NONE } from './fire.js';
+
+// A crew must be this many minutes ahead of the fire on every road it uses.
+export const SAFE_MIN = 10;
 
 // ---------- roads ----------
 const key = p => p[0].toFixed(3) + ',' + p[1].toFixed(3);
@@ -68,7 +71,7 @@ export function route(from, to, opts = {}) {
         const f = opts.fire;
         const etaMin = f.nowMin + (d / f.speed) * f.minPerSec;
         const a = arrivalAlong(f.arr, [n.p, m.p], 0.2).min;
-        if (a !== NONE && a - etaMin < 15) { closed.push([n.p, m.p]); continue; }
+        if (a !== NONE && a - etaMin < SAFE_MIN) { closed.push([n.p, m.p]); continue; }
       }
       if (nd < (D.get(m) ?? Infinity)) { D.set(m, nd); prev.set(m, n); heap.push(nd, m); }
     }
@@ -95,18 +98,37 @@ function roadsOn(pts) {
 
 // ---------- radio ----------
 const RELAYS = DEVICES.filter(d => d.kind === 'relay');
-const losCache = new Map();
-function hasLos(a, aAgl, b, bAgl) {
-  const k = key(a) + '|' + key(b);
-  if (!losCache.has(k)) losCache.set(k, los(a[0], a[1], aAgl, b[0], b[1], bAgl, 0.08));
-  return losCache.get(k);
+// The oval of air a radio wave needs around its line (the first Fresnel zone),
+// and how much of it the hills leave free. The ground is sampled 40 times.
+export const MHZ = 915;
+export function clearance(a, aUp, b, bUp, steps = 40) {
+  const km = dist(a, b), h0 = hAt(...a) + aUp, h1 = hAt(...b) + bUp, line = [];
+  let worst = Infinity;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps, d1 = km * u, d2 = km - d1;
+    const ground = hAt(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u) + d1 * d2 / 17;  // 17: the curve of the Earth
+    const ray = h0 + (h1 - h0) * u, oval = 17.3 * Math.sqrt(d1 * d2 / (MHZ / 1000 * km));   // meters
+    if (oval > 1) worst = Math.min(worst, (ray - ground) / oval);
+    line.push({ u, ground, ray, oval });
+  }
+  return { km, line, worst };
 }
-// Quality 0..1 from distance and line of sight.
+// What is left of the signal, in dB above the weakest the radio can still hear.
+export function signalLeft(km, worst) {
+  const sent = 30 + 6 + 6, weakest = -105;            // 1 watt, two small antennas
+  const air = 32.4 + 20 * Math.log10(MHZ) + 20 * Math.log10(Math.max(km, 0.05));
+  const v = -worst * Math.SQRT2;                      // how far the hill reaches into the oval
+  const hill = v > -0.78 ? 6.9 + 20 * Math.log10(Math.sqrt((v - 0.1) ** 2 + 1) + v - 0.1) : 0;
+  return sent - air - hill - weakest;
+}
+const linkCache = new Map();
+// Quality 0..1. A link needs 10 dB to spare, because signals fade.
 function linkQ(a, aAgl, b, bAgl, range) {
-  const d = dist(a, b);
-  if (d > range) return 0;
-  if (!hasLos(a, aAgl, b, bAgl)) return 0;
-  return Math.max(0.15, 1 - (d / range) ** 2);
+  if (dist(a, b) > range) return 0;
+  const k = key(a) + '|' + key(b);
+  if (!linkCache.has(k)) { const c = clearance(a, aAgl, b, bAgl); linkCache.set(k, signalLeft(c.km, c.worst)); }
+  const spare = linkCache.get(k) - 10;
+  return spare > 0 ? Math.min(1, 0.15 + spare / 40) : 0;
 }
 export function towersUp(t, down) { return DEVICES.filter(d => d.kind === 'tower' && !(down[d.id] != null && t >= down[d.id])); }
 
@@ -139,7 +161,7 @@ export function commsPath(p, t, down, extraNodes = []) {
   if (D[base] < Infinity) {
     const hops = [];
     for (let i = base; i >= 0; i = prev[i]) hops.unshift(nodes[i]);
-    return { via: 'mesh', hops: hops.map(n => n.p), ids: hops.map(n => n.id), label: `Mesh · ${hops.length - 1} hop${hops.length > 2 ? 's' : ''}`, ms: 300 + 220 * (hops.length - 1) };
+    return { via: 'mesh', hops: hops.map(n => n.p), ids: hops.map(n => n.id), up: hops.map(n => n.agl), label: `Mesh · ${hops.length - 1} hop${hops.length > 2 ? 's' : ''}`, ms: 300 + 220 * (hops.length - 1) };
   }
   // 3. Satellite
   return { via: 'sat', hops: [p], label: 'Satellite', ms: 9000 };

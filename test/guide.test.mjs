@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 
 const STEPS = ['what', 'problem', 'does', 'decide', 'result', 'yours'];
+// Sentinel is a longer story in chapters of its own (cfg.steps in main.js).
+const OWN = { sentinel: ['what', 'find', 'track', 'pilot', 'heat', 'spread', 'decide', 'radio', 'notice', 'face', 'proof', 'end'] };
 const root = new URL('../public/', import.meta.url);
 const demos = readdirSync(root).filter((d) => existsSync(new URL(`${d}/guide/script.json`, root)));
 
@@ -14,14 +16,16 @@ test('at least one demo has a guide', () => assert.ok(demos.length));
 for (const demo of demos) {
   const dir = new URL(`${demo}/guide/`, root);
   const { steps } = JSON.parse(readFileSync(new URL('script.json', dir)));
-  const lines = STEPS.flatMap((s) => (steps[s]?.lines || []).map((text, i) => [`${s}-${i + 1}`, text]));
+  const order = OWN[demo] || STEPS;
+  const lines = order.flatMap((s) => (steps[s]?.lines || []).map((text, i) => [`${s}-${i + 1}`, text]));
 
-  test(`${demo}: six steps, short lines, a note for engineers`, () => {
-    assert.deepEqual(Object.keys(steps), STEPS);
-    for (const s of STEPS) assert.ok(steps[s].lines.length && steps[s].hood, s);
+  test(`${demo}: its steps, short lines, a note for engineers`, () => {
+    assert.deepEqual(Object.keys(steps), order);
+    for (const s of order) assert.ok(steps[s].lines.length && steps[s].hood, s);
     for (const [k, t] of lines) assert.ok(t.length <= 78, `${k} is ${t.length} characters`);
     const words = lines.reduce((n, [, t]) => n + t.split(' ').length, 0);
-    assert.ok(words <= 420, `${words} words is more than about three minutes`);
+    const most = OWN[demo] ? 680 : 420;
+    assert.ok(words <= most, `${words} words is more than ${most}`);
   });
 
   for (const voice of readdirSync(dir).filter((f) => statSync(new URL(f, dir)).isDirectory())) {

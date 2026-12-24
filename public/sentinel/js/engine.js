@@ -1,20 +1,18 @@
-// Scenario engine. Ground truth (what really happens) is scripted; everything
-// the system knows is derived from it through sensors, fusion and models, and
-// everything our side does comes from approved actions. Changing an action
-// re-runs the whole night in a few milliseconds, so the timeline can be
-// scrubbed and every decision has real consequences downstream.
+// Scenario engine. What really happens is scripted. Everything the system knows
+// comes from that through sensors, fusion and models, and every move our side
+// makes is a decision of the AI, taken from those numbers and nothing else.
+// The whole night is worked out in a few milliseconds when the page opens.
 
 import { Fusion } from './fusion.js';
 import { firstHeatPass } from './sat.js';
-import { evacRun } from './evac.js';
 import { arrivals, solve as tdoaSolve, hyperbola } from './tdoa.js';
 import { DEVICES, DRONES, TEAMS, FENCE, place, SUSPECT_PLATE, GRID } from './world.js';
 import { hAt, los, isWater } from './terrain.js';
-import { route, commsPath, snap } from './net.js';
+import { route, commsPath, snap, SAFE_MIN } from './net.js';
 import { arrivalMap, arrivalAt, arrivalAlong, arrivalNear, perimeter, IGNITE_T, IGNITION, WIND, NONE } from './fire.js';
 import { personAt, behavior, ALARM, CLIMB, INSIDE, PHOTO } from './intruder.js';
 import { CHECKS } from './faces.js';
-import { dist, hash, noise, bearing, polyLength, alongPoly, SCALE, minutes, compass, fmtMin } from './util.js';
+import { dist, hash, noise, polyLength, alongPoly, SCALE, minutes, compass } from './util.js';
 
 export const END = 240, DT = 0.25;
 const VEH = [-3.73, -2.3];
@@ -68,38 +66,18 @@ export function inside(p, poly = FENCE) {
   return c;
 }
 
-// ---------- proposals (the AI suggests, a human approves) ----------
-export const PROPOSALS = {
-  P1: { case: 'SEN-1042', title: 'Launch drone D-2 to follow the intruding drone', why: 'Radar, RF and camera agree it is a quadcopter inside the fence. Our own drone can follow it and see where it lands without going near it.', icon: 'drone' },
-  P2: { case: 'SEN-1042', title: 'Send guard team Bravo to hold Gate 2', why: 'The controller signal comes from the road 700 m south of Gate 2. Guards secure the gate and observe from inside the fence.', icon: 'team' },
-  P3: { case: 'SEN-1042', title: `Share plate ${SUSPECT_PLATE} and live position with the Sheriff`, why: 'The pilot location matches an SUV that parked just before the drone appeared, and it is not on the visitor list. The same controller was heard near the port 3 nights ago.', icon: 'share' },
-  P4: { case: 'SEN-1043', title: 'Launch drone D-3 to map the fire edge', why: 'The satellite pixel is 375 m wide. A drone gives the real fire edge so the spread model starts from the truth.', icon: 'drone' },
-  P5: { case: 'SEN-1043', title: 'Close tie switch TS-4 so Valley East keeps power', why: 'If the utility cuts Line 1 ahead of the fire, Ridge Substation goes dark with 4,380 customers and Calder Valley Hospital. Closing TS-4 feeds it from the north.', icon: 'grid' },
-  P6: { case: 'SEN-1043', title: 'Reroute Engine 41 by Skyline Road', why: 'Pine Hollow Road will be cut by the fire minutes after Engine 41 would pass. Skyline stays clear for more than an hour.', icon: 'route' },
-  P7: { case: 'SEN-1043', title: 'Evacuation order for Pine Hollow · 1,860 residents, both roads out', why: `The forecast, run 100 times, has the fire at the first homes in 28 to 77 minutes. Simulating every car, using both roads out clears everyone in ${Math.round(evacRun('split').clearMin)} minutes; one road would take ${Math.round(evacRun('west').clearMin)}.`, icon: 'evac' },
-  P9: { case: 'SEN-1044', title: 'Send guard team Bravo to the control building', why: 'Someone climbed the south fence and their face matches nobody on the staff list. The system does not know who they are, only that they are not staff. Bravo is the closest team.', icon: 'team' },
-  P10: { case: 'SEN-1044', title: 'Send the report to the Sheriff and ask for a deputy', why: 'The report is written from the log, and every line links to its proof. It gives no name, because the system has none. Finding out who this is is a job for the Sheriff.', icon: 'share' },
-  P8: { case: 'both', title: 'Close every case and seal the evidence packs', why: 'All the incidents are over. Sealing locks every clip, track, decision and approval with a hash chain, ready for the Sheriff and the insurer.', icon: 'seal' },
-};
-
-// Rules: each suggestion comes from one named rule. A rule switched off is
-// written to the action log, and the whole night is replayed without it.
-export const RULES = [
-  { id: 'R1', props: ['P1', 'P2'], when: 'A drone is inside the plant fence and at least 90% sure', then: 'Suggest following it with our drone, and sending guards to the nearest gate' },
-  { id: 'R2', props: ['P3'], when: 'The pilot is found next to a vehicle seen by a plate camera', then: 'Suggest sharing the plate and live position with the Sheriff' },
-  { id: 'R3', props: ['P4'], when: 'A camera confirms a fire', then: 'Suggest a mapping drone to find the real fire edge' },
-  { id: 'R4', props: ['P5'], when: 'The forecast puts fire under a power line that feeds the hospital', then: 'Suggest the grid switch that feeds it from a second side' },
-  { id: 'R5', props: ['P6'], when: "A crew's route crosses where the fire will be within 15 minutes of them", then: 'Suggest the safest other route' },
-  { id: 'R6', props: ['P7'], when: 'The forecast reaches homes', then: 'Suggest an evacuation order, with the plan that clears people fastest' },
-  { id: 'R8', props: ['P9'], when: 'Someone is inside the fence and their face matches nobody on the staff list', then: 'Suggest sending the closest guard team' },
-  { id: 'R9', props: ['P10'], when: 'Guards have stopped someone, or an intruder has left', then: 'Suggest sending the police report to the Sheriff' },
-  { id: 'R7', props: ['P8'], when: 'Every case is resolved', then: 'Suggest closing the cases and sealing the evidence' },
-];
-export const ruleOf = pid => RULES.find(r => r.props.includes(pid));
-export const rulesOff = actions => {
-  const off = new Set();
-  for (const a of actions) if (a.type === 'rule') { if (a.on) off.delete(a.id); else off.add(a.id); }
-  return off;
+// ---------- what the AI decides ----------
+export const DECISIONS = {
+  P1: { case: 'SEN-1042', title: 'Send our drone D-2 to follow the intruder' },
+  P2: { case: 'SEN-1042', title: 'Send guards to hold Gate 2' },
+  P3: { case: 'SEN-1042', title: 'Send the car and its plate to the Sheriff' },
+  P4: { case: 'SEN-1043', title: 'Send drone D-3 to map the edge of the fire' },
+  P5: { case: 'SEN-1043', title: 'Close switch TS-4, so the hospital keeps its power' },
+  P6: { case: 'SEN-1043', title: 'Turn Engine 41 around, by Skyline Road' },
+  P7: { case: 'SEN-1043', title: 'Evacuate Pine Hollow by both roads, now' },
+  P9: { case: 'SEN-1044', title: 'Lock the door and send the guards' },
+  P10: { case: 'SEN-1044', title: 'Send the report to the Sheriff' },
+  P8: { case: 'both', title: 'Close every case and seal the evidence' },
 };
 
 // ---------- the run ----------
@@ -107,7 +85,7 @@ export let SIM = null;
 let ARR = null;
 export function fireArr() { if (!ARR) ARR = arrivalMap(); return ARR; }
 
-export function run(actions = [], opts = {}) {
+export function run() {
   const t0 = performance.now();
   const { arr } = fireArr();
   const fusion = new Fusion();
@@ -115,25 +93,14 @@ export function run(actions = [], opts = {}) {
   const ev = (t, sev, kind, text, ref = {}) => events.push({ t, sev, kind, text, ...ref });
   const evid = (t, kase, kind, title, src) => evidence.push({ t, case: kase, kind, title, src });
 
-  // Proposal state
+  // It acts 15 seconds after it is sure. `wait` is for a check that needs more pictures.
   const props = {};
-  const storyAt = t => {
-    let on = opts.story !== false;
-    for (const a of actions) if (a.type === 'mode' && a.t <= t) on = a.story;
-    return on;
-  };
-  const off = rulesOff(actions), skipped = {};
-  const offer = (id, t) => {
+  const offer = (id, t, wait = 1) => {
     if (props[id]) return;
-    const rule = ruleOf(id);
-    if (rule && off.has(rule.id)) { if (!skipped[id]) { skipped[id] = t; ev(t, 'info', 'rule', `Rule ${rule.id} is off, so nothing was suggested: ${rule.then.charAt(0).toLowerCase() + rule.then.slice(1)}.`, { case: PROPOSALS[id].case === 'both' ? undefined : PROPOSALS[id].case }); } return; }
-    props[id] = { id, ...PROPOSALS[id], at: t, status: 'pending' };
-    const user = actions.find(a => a.type === 'decide' && a.id === id);
-    if (user) Object.assign(props[id], { status: user.ok ? 'approved' : 'declined', by: user.by, dt: Math.max(t, user.t) });
-    else if (storyAt(t + 4)) Object.assign(props[id], { status: 'approved', by: 'Maya Ortega', dt: t + 4, auto: true });
-    ev(t, 'ai', 'proposal', `Suggested: ${PROPOSALS[id].title}`, { prop: id, case: PROPOSALS[id].case });
+    props[id] = { id, ...DECISIONS[id], at: t, dt: t + wait };
+    ev(t + wait, 'ai', 'decision', DECISIONS[id].title, { prop: id, case: DECISIONS[id].case });
   };
-  const approved = (id, t) => props[id] && props[id].status === 'approved' && props[id].dt <= t;
+  const approved = (id, t) => props[id] && props[id].dt <= t;
 
   // Friendly state
   const drones = DRONES.map(d => ({ ...d, p: d.dock.slice(), alt: 0, bat: 100, mode: 'docked', hdg: 0, task: 'On dock' }));
@@ -189,10 +156,7 @@ export function run(actions = [], opts = {}) {
     d.bat = Math.max(0, d.bat - (d.id === 'D-1' ? 0.045 : 0.03));
     return L <= step;
   };
-  const orbit = (d, c, r, t) => {
-    const w = t * 1.3 + hash(d.id) * 6;
-    flyTo(d, [c[0] + Math.cos(w) * r, c[1] + Math.sin(w) * r]);
-  };
+
 
   for (let i = 0; i <= END / DT; i++) {
     const t = +(i * DT).toFixed(2);
@@ -326,7 +290,7 @@ export function run(actions = [], opts = {}) {
       if (t >= CLIMB) once('climb', () => { ev(t, 'crit', 'climb', 'The person climbed the south fence. Everyone else is busy with the fire.', { case: 'SEN-1044', cam: 'C-4', at: pp }); evid(t, 'SEN-1044', 'clip', 'Thermal clip · C-4 · climbing the south fence', 'C-4'); });
       if (t >= INSIDE) {
         once('face', () => { ev(t, 'crit', 'face', `Face check: no match. The closest of the ${CHECKS.yard.scores.length} staff scores ${CHECKS.yard.best.score.toFixed(2)}, and a match needs ${CHECKS.yard.need.toFixed(2)}. The system knows this is not staff. It does not know who it is.`, { case: 'SEN-1044', cam: 'C-4' }); evid(t, 'SEN-1044', 'face', `Face check · no match (best ${CHECKS.yard.best.score.toFixed(2)}, needs ${CHECKS.yard.need.toFixed(2)})`, 'C-4'); });
-        offer('P9', t);
+        offer('P9', t, 4);   // three more pictures have to agree
       }
       if (t >= PHOTO) once('photo', () => { ev(t, 'crit', 'photo', `At the control building door they held up a photo of ${CHECKS.photo.best.name}. The face matches, but it is flat and never blinks, so the door stayed locked.`, { case: 'SEN-1044', cam: 'C-5' }); evid(t, 'SEN-1044', 'face', 'Photo held up to the door camera · refused', 'C-5'); });
     }
@@ -337,15 +301,6 @@ export function run(actions = [], opts = {}) {
 
     // ----- our drones -----
     for (const d of drones) {
-      const userCmd = actions.filter(a => a.drone === d.id && a.t <= t).pop();
-      if (d.id === 'D-2' && approved('P1', t) && d.mode === 'docked' && !d.done) { d.mode = 'escort'; once('d2-up', () => ev(t, 'info', 'drone', 'Our drone D-2 took off to follow the intruder from a safe distance.', { case: 'SEN-1042', drone: 'D-2' })); }
-      if (d.id === 'D-3' && approved('P4', t) && d.mode === 'docked' && !d.done) { d.mode = 'map'; once('d3-up', () => ev(t, 'info', 'drone', 'D-3 launched from Station 41 to map the fire edge.', { case: 'SEN-1043', drone: 'D-3' })); }
-      if (userCmd && userCmd.t > (d.cmdT ?? -1)) {
-        d.cmdT = userCmd.t;
-        if (userCmd.type === 'drone.route') { d.mode = 'route'; d.route = userCmd.pts; d.wp = 0; }
-        if (userCmd.type === 'drone.goto') { d.mode = 'goto'; d.goal = userCmd.p; }
-        if (userCmd.type === 'drone.recall') d.mode = 'return';
-      }
       if (d.mode !== 'docked' && d.bat < 22 && d.mode !== 'return') { d.mode = 'return'; ev(t, 'info', 'drone', `${d.id} battery at ${Math.round(d.bat)}%, returning to dock.`, { drone: d.id }); }
       if (d.mode === 'escort') {
         const tgt = air ? air.p : (vehVisible && (landedAt || t > 46) ? vp : null);
@@ -369,16 +324,7 @@ export function run(actions = [], opts = {}) {
           }
         } else flyTo(d, IGNITION, 150);
         if (contained && t > contained + 15) { d.mode = 'return'; d.done = true; }
-      } else if (d.mode === 'route') {
-        const wp = d.route[d.wp];
-        if (!wp) d.mode = 'hover';
-        else if (flyTo(d, wp, 120)) d.wp++;
-        d.task = `Flying drawn route · waypoint ${Math.min(d.wp + 1, d.route.length)} of ${d.route.length}`;
-      } else if (d.mode === 'goto') {
-        if (dist(d.p, d.goal) > 0.2) { flyTo(d, d.goal, 120); d.task = 'Flying to the selected point'; }
-        else { orbit(d, d.goal, 0.15, t); d.task = 'Circling the selected point'; }
-      } else if (d.mode === 'hover') { orbit(d, d.p, 0.02, t); d.task = 'Holding at last waypoint'; }
-      else if (d.mode === 'return') {
+      } else if (d.mode === 'return') {
         d.task = 'Returning to dock';
         if (flyTo(d, d.dock, 60) && d.alt < 15) { d.mode = 'docked'; d.alt = 0; d.task = 'On dock, charging'; }
       } else if (d.mode === 'docked') { d.bat = Math.min(100, d.bat + 0.05); d.alt = Math.max(0, d.alt - 10); }
@@ -439,16 +385,16 @@ export function run(actions = [], opts = {}) {
     const e41 = TM('E41'), e17 = TM('E17');
     if (t >= 92 && e41.mode === 'idle') { setRoute(e41, PINE, t); e41.mode = 'moving'; e41.task = 'County dispatch: to Pine Hollow'; ev(t, 'info', 'team', 'County dispatch sent Engine 41 to Pine Hollow by Pine Hollow Road.', { case: 'SEN-1043', team: 'E41' }); }
     if (t >= 100 && e17.mode === 'idle') { setRoute(e17, SSR, t); e17.mode = 'moving'; e17.task = 'County dispatch: to Ridge Substation'; ev(t, 'info', 'team', 'Engine 17 sent to protect Ridge Substation.', { case: 'SEN-1043', team: 'E17' }); }
-    if (t >= 100) offer('P5', 100);
+    if (t >= 96) offer('P5', 96);
     if (approved('P5', t) && !gridSwitched) { gridSwitched = t; ev(t, 'ok', 'grid', 'Switch TS-4 closed. The hospital\'s substation now gets power from two directions, so losing one line won\'t black it out.', { case: 'SEN-1043', grid: 'ts4' }); evid(t, 'SEN-1043', 'grid', 'Switching order · TS-4 closed', 'Grid'); }
-    if (t >= 104 && e41.mode === 'moving' && !e41.rerouted) {
+    if (t >= 93 && e41.mode === 'moving' && !e41.rerouted) {
       // Is the route still safe? Check fire arrival against our own ETA on every remaining segment.
       const rest = [e41.p, ...e41.route.filter((_, k) => k > 0 && polyLength(e41.route.slice(0, k + 1)) > e41.s)];
       let eta = 0, risky = false;
       for (let k = 1; k < rest.length; k++) {
         eta += dist(rest[k - 1], rest[k]) / e41.speed;
         const a = arrivalAlong(arr, [rest[k - 1], rest[k]], 0.2).min;
-        if (a - (fm + minutes(eta)) < 15) { risky = true; break; }
+        if (a - (fm + minutes(eta)) < SAFE_MIN) { risky = true; break; }
       }
       if (risky) offer('P6', t);
     }
@@ -462,7 +408,7 @@ export function run(actions = [], opts = {}) {
     if (r41 === 'blocked') { e41Blocked = t; ev(t, 'crit', 'team', 'Engine 41 stopped on Pine Hollow Road: fire and smoke across the road ahead.', { case: 'SEN-1043', team: 'E41' }); msgs.push({ t, from: 'E41', text: 'Road ahead is burning. Holding position, need another way in.' }); }
     if (moveTeam(e17, t) === 'arrived') { e17Arrive = t; e17.task = 'Holding a line south of Ridge Substation'; ev(t, 'ok', 'team', 'Engine 17 at Ridge Substation.', { case: 'SEN-1043', team: 'E17' }); msgs.push({ t, from: 'E17', text: 'At Ridge Substation, laying hose on the south side.' }); }
     if (t >= TWR3_DOWN) once('twr3', () => ev(t, 'crit', 'device', 'The ridge cell tower (TWR-3) lost power. Crews near the fire switch to radio relays on the hills.', { device: 'TWR-3' }));
-    if (t >= 118 && fm >= 0) offer('P7', 118);
+    if (t >= 94) offer('P7', 94);
     if (approved('P7', t)) once('evac', () => { ev(t, 'crit', 'evac', 'Evacuation order sent to 1,860 Pine Hollow residents by phone alert, text and door-to-door: west by Pine Hollow Road, north by Skyline Road.', { case: 'SEN-1043' }); evid(t, 'SEN-1043', 'evac', 'Evacuation order · zone PH-1 · approved', 'Ops'); });
     if (t >= 160) once('l1', () => ev(t, 'warn', 'grid', gridSwitched && gridSwitched < 160 ? 'Utility cut Line 1 ahead of the fire. Ridge Substation stayed on through TS-4: hospital never lost power.' : 'Utility cut Line 1 ahead of the fire. Ridge Substation is dark: 6,240 customers and Calder Valley Hospital on backup power.', { case: 'SEN-1043', grid: 'L1' }));
     if (!contained && e41Arrive && e17Arrive && t >= Math.max(e41Arrive, e17Arrive) + 12 && t >= 170) {
@@ -471,7 +417,7 @@ export function run(actions = [], opts = {}) {
       msgs.push({ t, from: 'E41', text: 'Forward spread stopped at Skyline. Mopping up the flanks.' });
       evid(t, 'SEN-1043', 'map', 'Final fire perimeter · D-3 + model', 'D-3');
     }
-    const personDone = policeAt || personGone || (props.P10 && props.P10.status === 'declined' && t > props.P10.dt) || skipped.P10 != null;
+    const personDone = policeAt || personGone;
     if (contained && (vStopped || vGone) && personDone && t >= contained + 6) offer('P8', t);
     if (approved('P8', t)) once('close', () => ev(t, 'ok', 'close', 'Every case closed. All evidence sealed so it can\'t be changed.', { case: 'both' }));
 
@@ -491,7 +437,7 @@ export function run(actions = [], opts = {}) {
       tracks, tentative: fusion.tentatives(), raws: reports.filter(r => r.p).map(r => ({ k: r.kind, s: r.sensor, p: r.p, clutter: r.clutter })),
       tdoa, swarm: swarm.map(q => ({ id: q.id, p: q.p, alt: q.alt })),
       pilot: pilot && t - pilot.t < 3 ? pilot : null,
-      drones: drones.map(d => ({ id: d.id, p: d.p.slice(), alt: Math.round(d.alt), bat: d.bat, mode: d.mode, task: d.task, hdg: d.hdg, route: d.mode === 'route' ? d.route : null })),
+      drones: drones.map(d => ({ id: d.id, p: d.p.slice(), alt: Math.round(d.alt), bat: d.bat, mode: d.mode, task: d.task, hdg: d.hdg })),
       teams: teams.map(x => ({ id: x.id, p: x.p.slice(), mode: x.mode, task: x.task, route: x.route && x.mode === 'moving' ? x.route.slice() : null, s: x.s, comms: lastComms[x.id] })),
       stats: { raw: fusion.raw, assoc: fusion.assoc, rejected: fusion.rejected, solves: fusion.solves, ambiguous: fusion.ambiguous },
     });
@@ -517,7 +463,7 @@ export function run(actions = [], opts = {}) {
 
   events.sort((a, b) => a.t - b.t);
   msgs.sort((a, b) => a.t - b.t);
-  SIM = { alarmAt, heldAt, personGone, policeAt, frames, events, msgs, evidence, props, skipped, rulesOff: off, caseState, contained, landedAt, gridSwitched, vStopped, vGone, e41Blocked, linkedAt, arr, ms: performance.now() - t0, actions, fireMin, approved, storyAt };
+  SIM = { alarmAt, heldAt, personGone, policeAt, frames, events, msgs, evidence, props, caseState, contained, landedAt, gridSwitched, vStopped, vGone, e41Blocked, linkedAt, arr, ms: performance.now() - t0, fireMin, approved };
   return SIM;
 }
 
@@ -560,5 +506,3 @@ export const gridState = t => {
   return { lines, ts4, ssrFed, out, hospital: lines.F2 ? 'Grid power' : 'Backup generator' };
 };
 
-export const eventsUntil = t => SIM.events.filter(e => e.t <= t);
-export { WIND, IGNITION, IGNITE_T, NONE, fmtMin, compass, SUSPECT_PLATE, GRID, hAt };

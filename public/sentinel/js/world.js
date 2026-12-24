@@ -89,7 +89,7 @@ export const DRONES = [
 // Teams in the field.
 export const TEAMS = [
   { id: 'BRAVO', name: 'Guard team Bravo', who: 'K. Alvarez, T. Nguyen', home: [-4.3, -1.55], speed: 0.15, kind: 'guard' },
-  { id: 'E41', name: 'Engine 41', who: 'Capt. R. Dawson + 3', home: [5.4, 2.0], speed: 0.2, kind: 'fire' },
+  { id: 'E41', name: 'Engine 41', who: 'Capt. R. Dawson + 3', home: [5.4, 2.0], speed: 0.25, kind: 'fire' },
   { id: 'E17', name: 'Engine 17', who: 'Capt. L. Moreno + 3', home: [-4.3, 0.6], speed: 0.2, kind: 'fire' },
   { id: 'S12', name: 'Sheriff unit 12', who: 'Dep. A. Brooks', home: [2.7, 4.0], speed: 0.24, kind: 'police' },
 ];

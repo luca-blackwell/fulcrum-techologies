@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05070a">
-<title>Sentinel · Calder County operations · Built by Fulcrum</title>
-<meta name="description" content="A live demo of one operations center protecting a coastal county: sensor fusion, camera AI, drones, field teams, a fire model on real terrain and a system that suggests while a person decides. Everything synthetic.">
+<title>Sentinel · an AI that runs emergencies · Built by Fulcrum</title>
+<meta name="description" content="Watch one night run by AI: three drones, a wildfire and an intruder. At every step you see the sensor, the physics, the math and the code behind it. Everything runs in your browser, and all data is made up.">
 <link rel="canonical" href="https://www.fulcrum.contact/sentinel/">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fulcrum Technologies">
 <meta property="og:title" content="Sentinel · a live demo built by Fulcrum">
-<meta property="og:description" content="One operations center for a coastal county: sensor fusion, camera AI, drones, field teams and a fire model on real terrain.">
+<meta property="og:description" content="One night run by AI: drones, a wildfire and an intruder, with the physics, the math and the code behind every step.">
 <meta property="og:url" content="https://www.fulcrum.contact/sentinel/">
 <meta property="og:image" content="https://www.fulcrum.contact/img/og-sentinel.jpg">
 <meta property="og:image:width" content="1200">
@@ -31,49 +31,19 @@
 <body>
 <header class="top">
   <a class="fl" href="/" title="Back to Fulcrum"><img src="/img/fulcrum-icon.png" alt="" width="20" height="20"><span>Built by <b>Fulcrum</b></span></a>
-  <div class="brand"><b>Sentinel</b><span>Calder County operations</span></div>
-  <div class="clock"><span id="clk">01:52:00</span><small id="tplus">Live replay</small></div>
-  <div class="tr">
-    <label class="who" title="Each role sees and can do different things"><span>Signed in as</span><select id="role" aria-label="Role"></select></label>
-    <button class="ghost" id="tourb">Show me around</button>
-    <button class="ghost" id="hoodb" title="See how the system works as it runs">Under the hood</button>
-    <a class="ghost hib" id="hib" href="how-its-built/">How it's built</a>
+  <h1 class="brand"><b>Sentinel</b></h1>
+  <div class="clock" id="clk">01:52:00</div>
+  <nav class="tr">
+    <a class="ghost hib" href="how-its-built/">How it works</a>
     <a class="ghost fg-meet" href="/?from=sentinel#contact">Talk to Luca</a>
-  </div>
+  </nav>
 </header>
-
 <main id="app">
-  <div id="map" aria-label="Map of Calder County"></div>
-
-  <nav class="rail" id="rail" aria-label="Sections"></nav>
-  <aside class="panel" id="panel" aria-live="off"></aside>
-
-  <div class="layers" id="layers" aria-label="Map layers"></div>
-
-  <div class="props" id="props"></div>
-  <aside class="guide" id="guide" hidden aria-label="Notes">
-    <div class="gh"><div><b>Notes</b><span>What you're seeing, in plain words</span></div><button id="gmin" aria-label="Minimize notes" title="Minimize">–</button></div>
-    <div class="gb">
-      <section class="gsec gintro"><span class="gl">What this is</span><p id="gintro"></p></section>
-      <section class="gsec"><span class="gl">What's happening now</span><div class="chap" id="caption" aria-live="polite"></div></section>
-      <section class="gsec" id="gclicksec"><span class="gl">You clicked</span><div id="gclick"><p class="ghint">Click anything to learn what it is.</p></div><div class="insp" id="insp" hidden></div></section>
-    </div>
-  </aside>
-
-  <footer class="timeline">
-    <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 16 16" width="14" height="14"><path id="playi" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></button>
-    <button class="spd" id="spd" title="Playback speed">1×</button>
-    <button class="ghost sm guideb on" id="guideb" title="Show or hide the story in the notes">Story</button>
-    <div class="track" id="track"><canvas id="ticks"></canvas><div class="fill" id="fill"></div><div class="knob" id="knob"></div><div class="tip" id="tip" hidden></div></div>
-    <label class="auto" title="When on, the watch officer approves each suggestion after a few seconds. Turn off to decide yourself."><input type="checkbox" id="story" checked><span>Auto-approve</span></label>
-    <button class="ghost sm" id="reset" title="Start the night again">Restart</button>
-  </footer>
-
-
-  <div class="hood" id="hood" hidden></div>
+  <div id="map" role="img" aria-label="Map of a made-up coastal county during one night"></div>
+  <div id="did" aria-live="polite" hidden></div>
+  <section id="how" class="card" aria-label="How this step works"></section>
   <div class="loading" id="loading"><i></i><span>Loading terrain</span></div>
 </main>
-<div id="toasts" aria-live="polite"></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

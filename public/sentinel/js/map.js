@@ -568,7 +568,7 @@ export function mark(id, html, cls) {
     marks.set(id, m);
   }
   if (m.html !== html) { m.el.innerHTML = html; m.html = html; }
-  if (m.cls !== cls) { m.el.className = 'mk ' + cls; m.cls = cls; }
+  if (m.cls !== cls) { m.el.className = 'mk ' + cls + (m.el.classList.contains('quiet') ? ' quiet' : ''); m.cls = cls; }
   m.used = true;
   return m;
 }
@@ -576,6 +576,24 @@ export function placeMark(id, x, y, agl = 0) { const m = marks.get(id); if (m) m
 export function beginMarks() { for (const m of marks.values()) m.used = false; }
 export function endMarks() { for (const [id, m] of marks) if (!m.used) { m.el.remove(); marks.delete(id); } }
 const tmp = new THREE.Vector3();
+// A name is hidden while it would cover a more important one.
+const RANK = ['hostile', 'walker', 'pilot', 'fire', 'evac', 'ground', 'friend', 'big', 'place'];
+const rank = m => { const i = RANK.findIndex(c => m.cls.split(' ').includes(c)); return i < 0 ? RANK.length : i; };
+let turn = 0;
+function clearNames() {
+  if (turn++ % 12) return;
+  const taken = [];
+  const shown = [...marks.values()].filter(m => m.pos && m.at && !m.cls.includes('dev')).sort((a, b) => rank(a) - rank(b));
+  for (const m of shown) {
+    const l = m.el.querySelector('.l');
+    if (!l) continue;
+    if (m.measured !== m.html || turn % 120 === 1) { m.w = l.offsetWidth; m.h = l.offsetHeight; m.measured = m.html; }
+    const mid = m.cls.includes('place'), x = m.at[0] + (mid ? -m.w / 2 : 10), y = m.at[1] + (mid ? -m.h / 2 : -8);
+    const hit = taken.some(t => x < t[2] && x + m.w > t[0] && y < t[3] && y + m.h > t[1]);
+    m.el.classList.toggle('quiet', hit);
+    if (!hit) taken.push([x, y, x + m.w, y + m.h]);
+  }
+}
 function layoutMarks() {
   const w = wrap.clientWidth, h = wrap.clientHeight;
   for (const m of marks.values()) {
@@ -585,12 +603,14 @@ function layoutMarks() {
     tmp.project(camera);
     const vis = tmp.z < 1 && Math.abs(tmp.x) < 1.2 && Math.abs(tmp.y) < 1.2;
     m.el.style.display = vis ? '' : 'none';
+    m.at = vis ? [(tmp.x + 1) / 2 * w, (1 - tmp.y) / 2 * h] : null;
     if (vis) {
-      m.el.style.transform = `translate3d(${((tmp.x + 1) / 2 * w).toFixed(1)}px, ${((1 - tmp.y) / 2 * h).toFixed(1)}px, 0)`;
+      m.el.style.transform = `translate3d(${m.at[0].toFixed(1)}px, ${m.at[1].toFixed(1)}px, 0)`;
       m.el.style.zIndex = String(1000 - Math.round(d * 10));
       m.el.classList.toggle('far', d > 16);
     }
   }
+  clearNames();
 }
 
 export function onPick(cb) { pickCb = cb; }
