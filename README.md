@@ -32,7 +32,7 @@ Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro
 
 `public/corva/` is one made-up company, Corva Facilities, with its office, workshop, field app and client portal. `js/company.js` holds its services, parts and customers, `js/data.js` the seed and the change log, `js/guard.js` the rules every change must pass (the server imports the same file), and `js/seed-more.js` the calls, leads, posts and bills it starts with.
 
-- `js/ai/`: the assistants. `brain.js` answers calls and chats, `kb.js` is what it may quote, `evals.js` the practice conversations it must pass, `team.js` the limits (`propose()` runs an action or stops it for a person), `predict.js` the forecasts, `reader.js` the supplier bills. Pages start with `p-` and load when opened.
+- `js/ai/`: the assistants. `brain.js` answers calls and chats, `talks.js` holds the example conversations visitors watch (nobody types to an assistant in Corva, on purpose: there is no language model behind it), `kb.js` is what it may quote, `evals.js` the practice conversations it must pass, `team.js` the limits (`propose()` runs an action or stops it for a person), `predict.js` the forecasts, `reader.js` the supplier bills. Pages start with `p-` and load when opened.
 - `js/shop/`: Lineshaft inside Corva. `engine.js` simulates the workshop week and searches for plans, `w-shop.js` is the trained planner.
 - `js/sales/`: company search, emails, posts, promos and the sales video. The companies and data providers are made up and nothing is sent.
 - `js/ai/deal.js`: the negotiator (particle filter over hidden suppliers, then a search over ways to continue). `p-buy.js` is its page. `TUNE` was chosen on practice seeds 50000 and up; tests use other seeds.

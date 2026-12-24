@@ -172,19 +172,16 @@ export function openAlerts() {
 const AQ = { q: '', r: null };
 export function askPage() {
   X.header('Ask Corva', '<span class="muted">Plain questions about the business, answered from the live data</span>');
+  if (!AQ.r) { AQ.q = money() ? sm.EXAMPLES[0] : sm.EXAMPLES[1]; AQ.r = sm.ask(AQ.q); }
   const r = AQ.r;
   const blocked = r?.money && !money();
-  X.mb().innerHTML = `<div class="dash"><div class="card askc"><form id="af" class="askf">${ic('spark')}<input id="aq" placeholder="Ask about money, people, jobs or stock…" value="${esc(AQ.q)}" aria-label="Question" autocomplete="off"><button class="btn pri">Ask</button></form>
-    <div class="chips" style="flex-wrap:wrap">${sm.EXAMPLES.map((e) => `<button class="chip" data-ex="${esc(e)}">${esc(e)}</button>`).join('')}</div>
-    <p class="muted" style="font-size:11.5px;margin:0">Runs on this device. There is no AI model behind it: it reads the question, picks the matching calculation and shows each step. It follows the same role rules as the rest of the system.</p></div>
+  X.mb().innerHTML = `<div class="dash"><div class="card askc"><div class="chips">${sm.EXAMPLES.map((e) => `<button class="chip ${AQ.q === e ? 'on' : ''}" data-ex="${esc(e)}">${esc(e)}</button>`).join('')}</div>
+    <p class="muted" style="font-size:11.5px;margin:0">Each answer is worked out from the live data on this device, with every step shown. It follows the same role rules as the rest of the system.</p></div>
     ${r ? `<div class="card"><h3>${esc(blocked ? `${X.role().label} accounts can't see money` : r.title)}<span class="sp"></span><span class="muted" style="font-weight:400">${r.ms.toFixed(1)} ms</span></h3>
       <ol class="steps2">${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
       ${blocked ? `<div class="li muted">Switch to the owner or finance in the bottom left to see this answer.</div>` : r.kind === 'table' ? `<div class="tscroll"><table class="qt flat"><thead><tr>${r.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${r.rows.map((row) => `<tr>${row.map((v, i) => `<td class="${i ? 'num' : ''}">${esc(String(v))}</td>`).join('')}</tr>`).join('') || `<tr><td class="muted" colspan="${r.cols.length}">Nothing matches.</td></tr>`}</tbody></table></div>${r.go ? `<div style="padding:10px 14px"><button class="btn sm" id="ago">Open ${esc(r.go)}</button></div>` : ''}` : `<div class="li muted">${esc(r.hint || '')}</div>`}</div>` : ''}</div>`;
-  const f = X.mb().querySelector('#af'), q = X.mb().querySelector('#aq');
-  f.onsubmit = (e) => { e.preventDefault(); run(q.value); };
   X.mb().querySelectorAll('[data-ex]').forEach((b) => (b.onclick = () => run(b.dataset.ex)));
   const go = X.mb().querySelector('#ago'); if (go) go.onclick = () => X.route(r.go);
-  if (!r) q.focus();
 }
 function run(q) {
   AQ.q = q; AQ.r = sm.ask(q);

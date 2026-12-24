@@ -6,7 +6,7 @@
         "They look after buildings: air, water, power. They even make their own ducts.",
         "One system runs all of it, and a team of AI assistants works inside it."
       ],
-      "hood": "Three apps read one list of changes. There is no framework and no build step. The AI models are small networks trained for this demo. They run on your own device, so no message you type is sent to an AI company.",
+      "hood": "Three apps read one list of changes. There is no framework and no build step. The AI models are small networks trained for this demo. They run on your own device, so nothing is sent to an AI company.",
       "files": "data.js · ai/net.js · ai/team.js"
     },
     "problem": {
@@ -60,10 +60,10 @@
     },
     "yours": {
       "lines": [
-        "That's Corva. Now it's your turn. Call the receptionist, or stop a machine.",
+        "That's Corva. Now it's your turn. Answer the night call, or stop a machine.",
         "Click anything you like. You can't break it."
       ],
-      "hood": "You have your own private copy, saved in this browser. The build page lets you attack the validator, break the history, talk to the text model and search 100,000 jobs with the code this demo runs.",
+      "hood": "You have your own private copy, saved in this browser. The build page lets you attack the validator, break the history, test the text model and search 100,000 jobs with the code this demo runs.",
       "files": "how-its-built/"
     }
   }

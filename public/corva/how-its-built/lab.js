@@ -229,7 +229,7 @@ function readLab() {
     const t0 = performance.now(), r = read(box.value), ms = performance.now() - t0, n = new Set(features(box.value)).size;
     out.innerHTML = `${r.slice(0, 4).map((x) => `<div class="row"><span>${esc(intentName(x.k))}</span><span>${(x.p * 100).toFixed(1)}%</span></div>`).join('')}<p class="ms">${n} features, ${ms.toFixed(1)} ms</p>`;
   };
-  box.addEventListener('input', show); document.querySelectorAll('[data-rd]').forEach((b) => (b.onclick = () => { box.value = b.dataset.rd; show(); })); show();
+  document.querySelectorAll('[data-rd]').forEach((b) => (b.onclick = () => { box.value = b.dataset.rd; show(); })); show();
 }
 
 // ================================================================ 7. THE WORKSHOP

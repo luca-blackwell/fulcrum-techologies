@@ -12,6 +12,7 @@ let X; const V = { ask: '', res: null, got: {}, busy: null };
 export const bind = (c) => { X = c; ready(); };
 export const hold = () => !!V.busy;
 const STAGES = [['new', 'New'], ['contacted', 'Contacted'], ['replied', 'Replied'], ['meeting', 'Meeting'], ['won', 'Won']];
+const ASKS = ['Hotels with more than 50 people', 'Schools that failed a fire inspection', 'Restaurants in Round Rock', 'Anyone hiring a maintenance manager', 'Clinics with more than 100 people', 'Offices built before 1985'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const withScore = (l) => ({ ...l, score: scoreCompany({ kind: '', heat: 20, ...l }).score });
 
@@ -20,11 +21,9 @@ export function page() {
   X.header('Leads', '<span class="muted">Companies that may become customers</span>');
   X.mb().innerHTML = `<div class="dash"><div class="kpis"><div class="kpi"><span>Open leads</span><b>${live.length}</b><small>${live.filter((l) => l.stage === 'replied').length} answered, waiting for us</small></div><div class="kpi"><span>If all said yes</span><b>${fmtMoney(total)}</b><small>a year</small></div><div class="kpi"><span>Likely</span><b>${fmtMoney(exp)}</b><small>each one times its chance</small></div><div class="kpi"><span>Found by AI</span><b>${db.leads.filter((l) => l.found).length + 9} / ${db.leads.length}</b><small>the rest came by phone</small></div></div>
     <div class="card"><h3>${ic('target')}Find new companies<span class="sp"></span><span class="muted" style="font-weight:400">Made-up companies, simulated data providers</span></h3>
-      <form id="lf" class="askf"><input id="lf-in" value="${esc(V.ask)}" placeholder="Hotels with more than 50 people" autocomplete="off" aria-label="Describe who you are looking for"><button class="btn pri">Find</button></form>
-      <div class="chips" style="padding:0 14px 12px">${['Hotels with more than 50 people', 'Schools that failed a fire inspection', 'Restaurants in Round Rock', 'Anyone hiring a maintenance manager'].map((t) => `<button class="chip" data-ask="${esc(t)}">${esc(t)}</button>`).join('')}</div>${V.res ? found() : ''}</div>
+      <div class="chips asks">${ASKS.map((t) => `<button class="chip ${V.ask === t ? 'on' : ''}" data-ask="${esc(t)}">${esc(t)}</button>`).join('')}</div>${V.res ? found() : ''}</div>
     <div class="pipe">${STAGES.map(([k, n]) => { const ls = db.leads.filter((l) => l.stage === k).map(withScore).sort((a, b) => b.value * chance(b) - a.value * chance(a)); return `<div class="pcol" data-stage="${k}"><h4>${n}<span>${ls.length ? `${ls.length} · ${fmtMoney(ls.reduce((s, l) => s + l.value, 0))}` : ''}</span></h4>${ls.map((l) => `<button class="lead ${V.fresh === l.id ? 'fresh' : ''}" draggable="true" data-ld="${l.id}"><b>${esc(l.name)}</b><small>${esc(l.kind)} · ${esc(l.city)}</small><span class="lsig">${esc(l.signal)}</span><span class="lbot"><span>${fmtMoney(l.value)}</span><span class="lch" title="Chance to win">${Math.round(chance(l) * 100)}%</span></span></button>`).join('') || '<div class="muted pempty">Nobody here</div>'}</div>`; }).join('')}</div></div>`;
   const $ = (q) => X.mb().querySelector(q), all = (q) => X.mb().querySelectorAll(q);
-  $('#lf').onsubmit = (e) => { e.preventDefault(); ask($('#lf-in').value); };
   all('[data-ask]').forEach((b) => (b.onclick = () => ask(b.dataset.ask)));
   all('[data-ld]').forEach((b) => { b.onclick = () => openLead(b.dataset.ld); b.ondragstart = (e) => e.dataTransfer.setData('text/plain', b.dataset.ld); });
   all('.pcol').forEach((c) => { c.ondragover = (e) => { e.preventDefault(); c.classList.add('over'); }; c.ondragleave = () => c.classList.remove('over'); c.ondrop = (e) => { e.preventDefault(); move(e.dataTransfer.getData('text/plain'), c.dataset.stage); }; });
