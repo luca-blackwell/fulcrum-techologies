@@ -26,6 +26,8 @@ MOUTH_FPS = 20
 BLEND = {"bf_isabella": 0.6, "af_nicole": 0.4}  # Kokoro voices mixed into hers: soft and breathy
 VOICE = "+".join(f"{v}:{w}" for v, w in BLEND.items()) + f"@{SPEED}"  # part of each line's hash
 NAME = "sophie"     # the guide
+# Names the voice gets wrong, written the way they sound. The subtitles keep the real spelling.
+SOUNDS = {"Fresnel": "Frenell", "Mahalanobis": "Maha-la-nohbis", "ArcFace": "Arkface"}
 FORMAT = "2"       # change it to force every line to be recorded again
 
 
@@ -49,6 +51,12 @@ def model():
         onnx.save(m, timed)
     from kokoro_onnx import Kokoro
     return Kokoro(str(timed), str(CACHE / "voices-v1.0.bin"))
+
+
+def spoken(text):
+    for name, sound in SOUNDS.items():
+        text = text.replace(name, sound)
+    return text
 
 
 def digest(text):
@@ -106,10 +114,14 @@ def main():
     old = saved.get("lines", {})
     keep = {k: old[k] for k, t in lines.items() if old.get(k, {}).get("hash") == digest(t) and (out / f"{k}.mp3").exists()}
     todo = [k for k in lines if k not in keep]
+    save = lambda: index.write_text(json.dumps({"speed": SPEED, "lines": {key: keep[key] for key in lines if key in keep}}, separators=(",", ":")) + "\n")
     if todo:
         k = model()
+        for key in todo:  # a name spoken as two words can't be lined up: say so before recording anything
+            if len(k.tokenizer.phonemize(spoken(lines[key]), "en-gb").split()) > len(lines[key].split()):
+                raise SystemExit(f"Some word is spoken as two in: {lines[key]}\nReword the line, or add it to SOUNDS.")
         style = sum(k.voices[v] * w for v, w in BLEND.items()).astype(np.float32)
-        make = lambda text: k.create_timed(text, style, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
+        make = lambda text: k.create_timed(spoken(text), style, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
         for key in todo:
             audio, rate, timings = make(lines[key])
             loud = np.abs(audio) > 0.02
@@ -118,12 +130,13 @@ def main():
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-",
                             "-b:a", "56k", str(out / f"{key}.mp3")], input=audio.astype("<f4").tobytes(), check=True)
             keep[key] = {"hash": digest(lines[key]), "dur": round(len(audio) / rate, 2),
-                         "words": word_starts(lines[key], timings, k.tokenizer.phonemize), "mouth": envelope(audio, rate)}
-            print(" ", key, keep[key]["dur"], "s")
+                         "words": word_starts(spoken(lines[key]), timings, k.tokenizer.phonemize), "mouth": envelope(audio, rate)}
+            print(" ", key, keep[key]["dur"], "s", flush=True)
+            save()
     for f in out.glob("*.mp3"):
         if f.stem not in lines:
             f.unlink()
-    index.write_text(json.dumps({"speed": SPEED, "lines": {key: keep[key] for key in lines}}, separators=(",", ":")) + "\n")
+    save()
 
 
 if __name__ == "__main__":

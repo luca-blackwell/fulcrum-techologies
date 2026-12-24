@@ -16,6 +16,7 @@
 //     live: () => string,              // real data for "Under the hood"
 //     uncounted: true,                 // a second screen of the same visitor
 //     steps: [[id, title], ...],       // its own chapters instead of the six steps
+//     hood: false,                     // no "Under the hood" tab: she says it all herself
 //     watch: true,                     // a story to watch: no exploring, chapters can be clicked
 //   });
 //
@@ -157,7 +158,7 @@ export function createGuide(cfg) {
       <div class="fg-ctl">
         <button data-c="back">Back</button><button data-c="pause" class="fg-ico"></button><button data-c="sound" class="fg-ico"></button>
         <span class="fg-gap"></span>
-        <button data-c="hood" class="fg-tab" aria-expanded="false" aria-controls="fg-hood">${icon('code')}<span>Under the hood</span></button>
+        ${cfg.hood === false ? '' : `<button data-c="hood" class="fg-tab" aria-expanded="false" aria-controls="fg-hood">${icon('code')}<span>Under the hood</span></button>`}
         <button data-c="next" class="fg-next">Next</button>
       </div>
       <div class="fg-end" hidden>${cfg.watch ? '<button data-c="again" class="fg-next">Watch again</button>' : '<button data-c="try" class="fg-next">Try it yourself</button><button data-c="again">Watch again</button>'}
@@ -332,7 +333,7 @@ export function createGuide(cfg) {
       n.textContent = l?.act.wait && !l.act.wait.done() ? 'Do it for me' : 'Next';
       n.classList.toggle('glow', T.phase === 'read');
       box.classList.toggle('paused', T.paused);
-      $('[data-c=hood]').setAttribute('aria-expanded', T.hood);
+      $('[data-c=hood]')?.setAttribute('aria-expanded', T.hood);
       // With sound off, a screen reader reads the subtitles instead.
       sub.setAttribute('aria-live', T.sound ? 'off' : 'polite');
     }

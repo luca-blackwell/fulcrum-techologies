@@ -10,15 +10,27 @@ import { drawFeed } from './feeds.js';
 import { Fusion } from './fusion.js';
 import { solve } from './tdoa.js';
 import { behavior, personAt, WALKS, ALARM } from './intruder.js';
-import { rothermel, atFlame, stretch, speedToward, IGNITE_T, IGNITION, WIND, MOISTURE } from './fire.js';
-import { members, accumulate, runEnsemble } from './ensemble.js';
-import { TRIALS, WINNER, PROGRAMS, eta, PEOPLE as RESIDENTS } from './evac.js';
+import { rothermel, atFlame, stretch, speedToward, perimeter, IGNITE_T, IGNITION, WIND, MOISTURE } from './fire.js';
+import { members, accumulate, runEnsemble, pineArrival } from './ensemble.js';
+import { hAt, SIZE, G as CELLS } from './terrain.js';
+import { SITE } from './sat.js';
+import { TRIALS, WINNER, WAITS, PROGRAMS, eta, waiting, leaveNow, DRIVE, PEOPLE as RESIDENTS } from './evac.js';
 import * as Wind from './windread.js';
 import * as Flicker from './flicker.js';
 import * as Sky from './sky.js';
 import { conv, dense } from './nn.js';
+import { traffic, inOrder, backwards, DIES } from './bus.js';
+import * as Dop from './doppler.js';
+import * as Px from './pixels.js';
+import * as Watch from './watch.js';
+import * as Geo from './geo.js';
+import * as Fix from './correct.js';
+import * as Plan from './survey.js';
+import { fly, Where, Hold } from './hover.js';
+import { chase, Motor, LATE } from './follow.js';
+import * as Tree from './merkle.js';
 import { route, clearance, signalLeft, MHZ } from './net.js';
-import { DEVICES, FENCE, place } from './world.js';
+import { DEVICES, DRONES, FENCE, place } from './world.js';
 import { tex } from './tex.js';
 import { clock, dist, esc, sha256 } from './util.js';
 
@@ -66,7 +78,7 @@ export const wind = once(() => {
   return { seen, fire, use, from: Wind.from(use), mph: Wind.speed(use) };
 });
 const tests = [once(() => Wind.testFix(Wind.windBefore)), once(() => Wind.testFix(Wind.windAfter))];
-export function forecast() { const w = wind(); return runEnsemble(k => { runs = k; }, { from: w.from, mph: w.mph }, ORDER()).then(e => { ens = e; return e; }); }
+export function forecast() { const w = wind(); return runEnsemble(k => { runs = k; }, { from: w.from, mph: w.mph }, ORDER(), Fix.edgeCells(SIM.arr)).then(e => { ens = e; return e; }); }
 // Four things the radar stares at, and what the network says about each.
 const ECHOES = once(() => [['drone', 14, 5], ['bird', 14, 11], ['drone', -8, 18], ['bird', -8, 13]].map(([kind, loud, seed]) => { const pic = Flicker.picture(Flicker.stare(kind, loud, seed)); return { kind, loud, pic, says: Flicker.tell(pic) }; }));
 const bitmap = (list, w, h, paint) => { const c = canvas(); c.width = w; c.height = h; const x = c.getContext('2d'), d = x.createImageData(w, h); for (let i = 0; i < w * h; i++) { const [R, G, B] = paint(list[i], i); d.data.set([R, G, B, 255], i * 4); } x.putImageData(d, 0, 0); return c; };
@@ -117,12 +129,62 @@ export async function sealTonight(t) {
   chain.bad = await P.seal(chain.rows.map((r, i) => (i === 1 ? r.replace('fence', 'gate') : r)));
 }
 
+// Twenty seconds of messages, as they arrive and put back in order.
+const BUS = once(() => { const all = traffic(), r = inOrder(all); return { all, wrong: backwards(all), left: backwards(r.out), ...r }; });
+const mid = a => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
+// One burst at 01:55:45, with the three drones and the coast behind them.
+const BURST = once(() => {
+  const at = t => frameAt(t).swarm.map(q => dist(q.p, RADAR) * 1000), a = at(15), b = at(15.5), face = 270;
+  const things = frameAt(15).swarm.map((q, i) => ({ meters: a[i], speed: (b[i] - a[i]) / 7.5, side: ((Math.atan2(q.p[0] - RADAR[0], q.p[1] - RADAR[1]) * 180 / Math.PI + 360) % 360 - face) * Math.PI / 180, loud: 0.13 }));
+  things.push({ meters: 420, speed: 0, side: 0.3, loud: 2.5 });
+  const { P: power } = Dop.distanceSpeed(Dop.burst(things)), hits = Dop.cfar(power), turn = Dop.directions(things, hits);
+  const pic = bitmap(Array.from({ length: 512 * 64 }, (_, i) => { const r = i % 512, m = (31 - (i / 512 | 0) + 128) % 128; return Math.log10(power[r * 128 + m]); }), 512, 64, v => heatColor((v - 4.1) / 3.4));
+  return { pic, hits: hits.map((h, i) => ({ ...Dop.read(h), side: turn[i] * 180 / Math.PI })) };
+});
+const NIGHT = once(() => {
+  const { A, B } = Px.night(), found = [];
+  for (let y = 0; y < Px.SIDE; y++) for (let x = 0; x < Px.SIDE; x++) { const r = Px.fireTest(A, B, x, y); if (r.fire) found.push({ x, y, ...r }); }
+  const f = Px.FIRES[0], k = f.y * Px.SIDE + f.x;
+  return { A, B, found, pic: bitmap(A, Px.SIDE, Px.SIDE, v => heatColor(0.06 + (v - 256) / 88)), size: Px.sizeUp(A[k], B[k], Px.groundAt(B, f.x, f.y)) };
+});
+const EVIDENCE = once(() => ({ smoke: Watch.pictures('smoke', 5), fog: Watch.pictures('fog', 7), many: Watch.manyNights() }));
+// Where the smoke stands: the camera's line and the satellite's square together.
+const SPOT = once(() => {
+  const d = DEVICES.find(q => q.id === 'C-12'), r = smoke(4), low = Math.max(...r.cells.map(c => c / H.GX | 0)), row = r.cells.filter(c => (c / H.GX | 0) === low).map(c => c % H.GX);
+  const px = (Math.min(...row) + 0.5) / H.GX * 640, py = (low + 1) / H.GY * 360, look = Geo.direction({ az: 150, fov: 22, pitch: -2.6, w: 640, h: 360 }, px, py);
+  const pixel = 0.375, sat = IGNITION.map(v => (Math.floor(v / pixel) + 0.5) * pixel), spread = pixel / Math.sqrt(12), hit = Geo.pin(d.p, look.az, 0.1, sat, spread);
+  return { d, px, py, look, sat, spread, ...hit, ...Geo.hidden(d.p, hAt(...d.p) + d.agl, look.az, hit.km), off: dist(hit.p, IGNITION) * 1000, satOff: dist(sat, IGNITION) * 1000 };
+});
+// The forecast, before and after the drone has seen the edge.
+const FIXED = () => {
+  if (!ens) return null; if (ens.fixed) return ens.fixed;
+  const cells = Fix.edgeCells(SIM.arr), w = Fix.weigh(ens.said, cells.map(c => SIM.arr[c])), mins = ens.pine.map(p => p.min), Q = v => [0.1, 0.5, 0.9].map(q => Fix.quantile(mins, v, q));
+  return (ens.fixed = { w, mins, before: [ens.p10, ens.p50, ens.p90], after: Q(w), alive: Fix.alive(w), real: pineArrival(SIM.arr) });
+};
+const HOME = DRONES.find(d => d.id === 'D-3').dock;
+const FLIGHT = once(() => {
+  const edge = Plan.outline(perimeter(SIM.arr, Fix.SEEN_AT)), to = (WIND.from + 180) * Math.PI / 180, wind = [Math.sin(to), Math.cos(to)].map(v => v * WIND.mph * 0.447);
+  const all = Array.from({ length: 18 }, (_, k) => k * Math.PI / 18).map(a => { const p = Plan.sweep(edge, a); return { p, min: Plan.flightTime(p, wind, 6) / 60 }; }), lines = all.sort((a, b) => a.min - b.min)[0];
+  const loop = Plan.around(edge, HOME), go = (Plan.legTime(HOME, loop[0], wind) + Plan.legTime(loop[0], HOME, wind)) / 60;
+  const latLon = p => [SITE.lat + p[1] / 111.32, SITE.lon + p[0] / (111.32 * Math.cos(SITE.lat * Math.PI / 180))];
+  return { edge, lines, loop, min: Plan.flightTime(loop, wind) / 60, go, plan: Plan.mission(loop, latLon) };
+});
+const GPS = [once(() => fly(0)), once(() => fly(40))], CHASE = [once(() => chase(false)), once(() => chase(true))];
+// One entry of tonight's log, proven with a few fingerprints.
+const TREE = { n: 0 };
+async function plantTree() {
+  if (TREE.n) return; TREE.n = -1;
+  const L = [...SIM.events, ...SIM.msgs, ...SIM.evidence].sort((a, b) => a.t - b.t).map(e => `${clock(e.t)} ${e.text || e.title || ''}`), i = Math.max(0, L.findIndex(l => l.includes('Switch TS-4 closed')));
+  const root = await Tree.root(L), steps = await Tree.proof(i, L);
+  Object.assign(TREE, { n: L.length, i, text: L[i], root, steps, ok: await Tree.check(L[i], steps, root), bad: await Tree.check(L[i].replace('closed', 'opened'), steps, root) });
+}
+
 // The trained networks. Nothing can be checked before they are here.
 export const loadAI = () => Promise.all([Wind.loadWind(), Flicker.loadFlicker(), Faces.loadFaces(), Sky.loadSky()]);
 
 // Works out the slow answers one at a time while nobody is waiting for them.
 export function warmUp() {
-  const L = [roads, ECHOES, wind, ...tests, grain, weak, () => CARDS.sound.data(), () => smoke(4)];
+  const L = [BUS, roads, BURST, ECHOES, NIGHT, EVIDENCE, wind, ...tests, grain, weak, () => CARDS.sound.data(), () => smoke(4), SPOT, FLIGHT, ...GPS, ...CHASE, plantTree];
   const next = () => { const f = L.shift(); if (!f) return; f(); setTimeout(next, 60); };
   setTimeout(next, 400);
 }
@@ -140,6 +202,25 @@ export const CARDS = {
     math: 'y = σ ( W x + b )', key: 'One layer of a network. x goes in, W and b are the numbers it learned, and σ turns negative results into 0. Every network here is a few of these in a row.',
     code: () => source(dense),
     real: 'All of it runs on your own device, with no server. A full system runs bigger networks on the cameras, drones and radars themselves.',
+  },
+
+  bus: {
+    title: 'One clock for every sensor', span: [4, 6], file: 'bus.js',
+    say: 'A radar answers in 60 milliseconds, a radio antenna in 300. So messages arrive in the wrong order. A buffer holds each one until every living sensor has passed that moment, and only then the tracker sees it.',
+    draw({ u }) {
+      const b = BUS(), at = 1 + u * 16, C = { radar: BLUE, camera: AMBER, radio: PINK }, X = t => W - 40 - (at - t) * 118, rows = { radar: 40, camera: 62, radio: 84 };
+      text('as they arrive', 14, 18, INK, 11.5, 'left', true); text('as the tracker gets them', 14, 128, INK, 11.5, 'left', true);
+      for (const [k, y] of Object.entries(rows)) { text(k, 14, y + 4, C[k], 11); line([[58, y], [W - 40, y]], DIM, 1); }
+      b.all.forEach(m => { if (m.came > at || X(m.came) < 60) return; const y = rows[m.who]; line([[Math.max(58, X(m.at)), y], [X(m.came), y]], C[m.who], 1, [2, 3]); dot(X(m.came), y, 3.2, C[m.who]); });
+      line([[58, 160], [W - 40, 160]], DIM, 1);
+      b.out.forEach(m => { if (m.used > at || X(m.at) < 60) return; dot(X(m.at), 160, 3.6, C[m.who]); });
+      if (at > DIES) text('the radio sensor stopped: nobody waits for it anymore', 14, 196, RED, 11.5);
+      text('time runs to the right, the last three seconds', 14, 224, GRAY, 10.5); line([[W - 40, 28], [W - 40, 172]], INK, 1);
+    },
+    live() { const b = BUS(), age = f => n0(mid(b.out.filter(f).map(m => m.used - m.at)) * 1000); return facts({ [`of ${b.all.length} messages came in the wrong order`]: b.wrong, [`in the wrong order after the buffer, ${b.late} came too late`]: b.left, 'age of the data, before and after the radio stopped': `${age(m => m.used < DIES)}, ${age(m => m.used > DIES + 1.5)} ms` }); },
+    math: '\\text{safe} = \\max ( \\min_s t_s , \\, \\text{now} - 0.5 \\, \\text{s} )', key: 't<sub>s</sub> is the last moment sensor s reported. Everything older than the slowest one can be used, but nobody waits longer than half a second. This is called a watermark.',
+    code: () => source(inOrder),
+    real: 'Clocks are locked to GPS, and every message is stored. So any night can be played again, exactly as it was, to test a new version.',
   },
 
   radar: {
@@ -160,6 +241,23 @@ export const CARDS = {
     math: 'R = \\frac{c \\, f_b}{2 S}', key: 'R distance, c speed of light, f<sub>b</sub> gap in pitch, S how fast the pitch rises (150 MHz in a thousandth of a second). It tells apart things 1 m from each other.',
     code: () => source(P.distances),
     real: 'Real drone radars also read the flicker of the blades (micro-Doppler), because drones and birds are the same size.',
+  },
+
+  doppler: {
+    title: 'Radar: distance and speed at once', span: [14, 16], file: 'doppler.js',
+    say: 'The radar lays 128 sweeps under each other. A Fourier transform along each sweep gives distance. A second one, from sweep to sweep, gives speed. Then each cell is compared with its own neighbors.',
+    draw({ u }) {
+      const { pic, hits } = BURST(), X = m => 34 + m / 3837 * 392, Y = v => 104 - v / Dop.CELL_V * (176 / 64);
+      g.drawImage(pic, 34, 16, 392, 176); line([[34, Y(0)], [426, Y(0)]], 'rgba(255,255,255,.25)', 1, [2, 4]);
+      if (u > 0.25) hits.forEach(h => { const still = Math.abs(h.speed) < 1; g.strokeStyle = still ? GRAY : INK; g.lineWidth = 1.6; g.strokeRect(X(h.meters) - 7, Y(h.speed) - 7, 14, 14); });
+      const near = hits.filter(h => Math.abs(h.speed) > 1); if (near.length && u > 0.25) text(`${near.length} moving`, X(near[0].meters) - 14, Y(near[0].speed) + 5, INK, 12, 'right', true);
+      text('+', 22, Y(25), GRAY, 11, 'center'); text('0', 22, Y(0) + 4, GRAY, 11, 'center'); text('−', 22, Y(-25), GRAY, 11, 'center');
+      for (let k = 0; k <= 3; k++) text(k ? `${k} km` : '0', X(k * 1000), 206, GRAY, 10, 'center'); text('distance across, speed up and down. Still things sit on the 0 line.', 34, 226, GRAY, 10.5);
+    },
+    live() { const m = BURST().hits.filter(h => Math.abs(h.speed) > 1); return facts({ 'coming closer at': m.length ? `${m.map(h => n0(Math.abs(h.speed))).join(', ')} m/s` : '0', 'direction from the front': m.map(h => `${n0(h.side)}°`).join(', '), 'one cell is': `${Dop.CELL_M.toFixed(1)} m × ${Dop.CELL_V.toFixed(2)} m/s` }); },
+    math: '\\text{hit}: P \\gt α \\cdot \\bar{P} \\quad α = N ( p^{-1/N} - 1 )', key: `The CFAR test. P is the power in one cell, the bar is the average of its N = 200 neighbors, and p = 10<sup>−7</sup> is how often noise may fool it.`,
+    code: () => `${source(Dop.distanceSpeed)}\n\n${source(Dop.cfar)}`,
+    real: 'Radar chips do this about ten times a second. The receiver here has eight antennas, and the tiny delay between them gives the direction.',
   },
 
   flicker: {
@@ -252,6 +350,25 @@ export const CARDS = {
     real: 'NASA\'s VIIRS does this on three satellites. New ones are built to see fires of 5 by 5 m, every 20 minutes.',
   },
 
+  pixels: {
+    title: 'Satellite: which pixel is a fire', span: [80, 84], file: 'pixels.js',
+    say: 'A fixed limit fails, because warm ground and cold cloud differ more than a small fire does. So each pixel is compared with up to 5,000 neighbors in two infrared colors. Then two equations give the size and the heat.',
+    draw({ u }) {
+      const { pic, found, B, A } = NIGHT(), k = 4.4, f = Px.FIRES[0], x0 = 14, y0 = 14;
+      picture(pic, x0, y0, 48 * k, 48 * k); const win = 10 + Math.floor(Math.min(1, u * 1.4) * 4), a = (f.x - win) * k + x0, b = (f.y - win) * k + y0;
+      g.save(); g.beginPath(); g.rect(x0, y0, 48 * k, 48 * k); g.clip(); g.strokeStyle = BLUE; g.lineWidth = 1.5; g.strokeRect(a, b, (2 * win + 1) * k, (2 * win + 1) * k); g.restore();
+      if (u > 0.4) found.forEach(q => { g.strokeStyle = GREEN; g.lineWidth = 2; g.strokeRect(q.x * k + x0 - 4, q.y * k + y0 - 4, k + 8, k + 8); });
+      text('its neighbors', 236, 30, BLUE, 11.5); let y = 58;
+      text('fire', 238, y, GRAY, 10.5); text('3.74 µm', 324, y, GRAY, 10.5, 'right'); text('11.45 µm', 378, y, GRAY, 10.5, 'right'); text('answer', 426, y, GRAY, 10.5, 'right');
+      Px.FIRES.forEach(q => { y += 24; const i = q.y * 48 + q.x, ok = found.some(z => z.x === q.x && z.y === q.y); text(`${q.m2} m²`, 238, y, INK, 12); text(`${(A[i] - 273.15).toFixed(0)} °C`, 324, y, INK, 12, 'right'); text(`${(B[i] - 273.15).toFixed(0)} °C`, 372, y, INK, 12, 'right'); text(ok ? 'fire' : 'missed', 426, y, ok ? GREEN : RED, 12, 'right'); });
+      text('dark band at the top: cloud', 238, 206, GRAY, 10.5); text('every pixel is 375 m wide', 238, 221, GRAY, 10.5);
+    },
+    live() { const { size, found } = NIGHT(); return facts({ 'pixels tested, fires found': `${n0(Px.SIDE ** 2)}, ${found.length}`, 'heat of the biggest one': `${n0(size.kelvin)} K`, 'its size, really 900 m²': `${n0(size.m2)} m²` }); },
+    math: 'T_4 - T_{11} \\gt \\text{mean} + \\max ( 3 δ , \\, 9 \\, \\text{K} )', key: 'T<sub>4</sub> and T<sub>11</sub> are the temperatures one pixel shows in the two colors. δ is how much its neighbors usually differ from their own average.',
+    code: () => `${source(Px.fireTest)}\n\n${source(Px.sizeUp)}`,
+    real: 'These are NOAA\'s published night limits for the 375 m VIIRS sensor. The size is only a rough answer: if the guess for the ground is 1 degree wrong, it moves by about 15%, and for small fires by far more.',
+  },
+
   sky: {
     title: 'Satellite: a fire, or a false flash?', span: [84, 88], file: 'sky.js',
     say: 'These pictures are real, from a US weather satellite. NOAA\'s method raised an alarm for both. A network trained on real fires looks at the same moment and says which one will keep burning.',
@@ -324,6 +441,75 @@ export const CARDS = {
     real: 'The US system, FSPro, ran 120 to 5,024 fires for each real one, and was checked against 91 of them.',
   },
 
+  survey: {
+    title: 'Drone: mapping the edge', span: [112, 120], file: 'survey.js',
+    say: 'The forecast needs the real edge of the fire. Sweeping the whole area in lines takes far too long. So the drone flies along the edge the forecast expects, and points into the wind to hold its line.',
+    draw({ u }) {
+      const F = FLIGHT(), xs = F.edge.map(p => p[0]), ys = F.edge.map(p => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), k = Math.min(180 / (b - a), 160 / (d - c));
+      [[F.lines.p, 'back and forth', F.lines.min, GRAY], [F.loop, 'along the edge', F.min, GREEN]].forEach(([p, l, m, col], i) => {
+        const X = q => 112 + i * 216 + (q[0] - (a + b) / 2) * k, Y = q => 100 - (q[1] - (c + d) / 2) * k, v = Math.min(1, u * 1.3 * F.lines.min / m * 0.5), n = Math.max(2, Math.floor(p.length * v)), cut = p.slice(0, n);
+        g.fillStyle = 'rgba(255,110,50,.2)'; g.beginPath(); F.edge.forEach((q, j) => (j ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q)))); g.fill();
+        line(cut.map(q => [X(q), Y(q)]), col, i ? 2 : 1); dot(X(cut.at(-1)), Y(cut.at(-1)), 4, INK); text(l, 112 + i * 216, 202, INK, 12, 'center'); text(`${m.toFixed(1)} minutes`, 112 + i * 216, 221, i ? GREEN : GRAY, 13, 'center', true);
+      });
+    },
+    live() { const F = FLIGHT(); return facts({ 'one picture covers': `${n0(Plan.footprint(Plan.FLY.up))} m`, 'there, around and back': `${n0(F.go + F.min)} min`, 'commands in the mission file': F.plan.mission.items.length }); },
+    math: 't = \\frac{d}{w_{∥} + \\sqrt{ v^2 - w_{⊥}^2 }}', key: 'd is the length of a leg, v the speed through the air. Part of the wind w pushes along the line, and part across it. Canceling that second part costs speed.',
+    code: () => `${source(Plan.legTime)}\n\n${source(Plan.sweep)}\n\n${source(Plan.mission)}`,
+    real: 'The mission file is in the format of QGroundControl, which the open autopilots PX4 and ArduPilot use. It has not been flown. Over a real fire the air boss must clear the airspace first.',
+  },
+
+  hover: {
+    title: 'Drone: knowing where it is', span: [116, 120], file: 'hover.js',
+    say: 'GPS is right on average, but it is 0.2 seconds old when it arrives, and sometimes it is a reflection. The motion sensor is instant but drifts. A Kalman filter runs in the past, where the GPS belongs, and then replays the motion since then.',
+    draw({ u }) {
+      const from = 12 + u * 30, X = t => 14 + (t - from) / 16 * 412;
+      GPS.map(q => q()).forEach((r, i) => {
+        const y0 = 74 + i * 104, c = i ? GREEN : RED, Y = e => y0 - Math.max(-3.4, Math.min(3.4, e)) * 11, L = r.line.filter(q => q[0] >= from && q[0] <= from + 16), real = t => r.line[Math.min(r.line.length - 1, Math.round(t * 10))][1];
+        line([[14, y0], [426, y0]], 'rgba(255,255,255,.3)', 1.2);
+        r.gps.forEach(([t, z]) => { if (t >= from && t <= from + 16) dot(X(t), Y(z - real(t)), 2, Math.abs(z - real(t)) > 8 ? RED : 'rgba(255,255,255,.4)'); });
+        line(L.map(q => [X(q[0]), Y(q[2] - q[1])]), c, 2);
+        text(`${i ? 'knows the GPS is 0.2 s old' : 'believes the GPS is fresh'}: ${r.off.toFixed(2)} m off`, 14, y0 - 42, c, 11.5, 'left', true);
+      });
+      text('line in the middle: the truth. dots: GPS, red ones are reflections.', 14, 230, GRAY, 10.5);
+    },
+    live() { const r = GPS[1](); return facts({ 'usual error of the GPS alone': '0.5 m', 'error after the filter': `${r.off.toFixed(2)} m`, 'reflections refused': r.refused }); },
+    math: 'K = P H^T ( H P H^T + R )^{-1}', key: 'K decides how much to believe the new GPS point: P is how unsure the filter is, R how wrong the GPS usually is. A point more than 5 σ away is refused.',
+    code: () => `${source(Where, /feel\(a\) \{/, /^  \}$/)}\n\n${source(Hold, /push\(goal/, /^  \}$/)}`,
+    real: 'PX4 works this way with 24 states instead of 3, 250 times a second. It adds a barometer, a compass and a camera that looks at the ground.',
+  },
+
+  correct: {
+    title: 'Forecast: it corrects itself', span: [118, 121], file: 'correct.js',
+    say: 'Now the drone has seen when each stretch of the edge caught fire. Every one of the 100 simulated fires gets a weight: the closer it is to what was seen, the more it counts. This is a particle filter.',
+    draw({ u }) {
+      const F = FIXED(); if (!F) return void text(`${runs} of 100 fires so far`, W / 2, 110, INK, 15, 'center', true);
+      const v = Math.min(1, Math.max(0, u * 2 - 0.4)), X = m => 24 + (m - 15) / 65 * 396, top = Math.max(...F.w);
+      F.mins.forEach((m, i) => { const r = 2 + (Math.sqrt(F.w[i] / top) * 13 - 2) * v, x = X(m), y = 104 + ((i * 37) % 23 - 11) * 5; if (x < 430) dot(x, y, Math.max(0.8, r), `rgba(255,138,61,${0.2 + 0.6 * (1 - v) * 0.5 + 0.5 * v * F.w[i] / top})`); });
+      const R = F.before.map((b, i) => b + (F.after[i] - b) * v); line([[X(R[0]), 190], [X(R[2]), 190]], INK, 5); dot(X(R[1]), 190, 6, INK); text('8 of 10', X(R[2]) + 10, 194, GRAY, 11);
+      line([[X(F.real), 24], [X(F.real), 200]], GREEN, 1.6, [4, 4]); text('what really happens', X(F.real), 18, GREEN, 11.5, 'center');
+      for (let m = 20; m <= 80; m += 10) text(`${m}`, X(m), 214, GRAY, 10.5, 'center'); text('minutes from the start until the fire reaches the first homes', W / 2, 230, GRAY, 10.5, 'center');
+    },
+    live() { const F = FIXED(); return F ? facts({ 'before the drone': `${n0(F.before[0])} to ${n0(F.before[2])} min`, 'after the drone': `${n0(F.after[0])} to ${n0(F.after[2])} min`, 'forecasts that still count': `${n0(F.alive)} of 100` }) : ''; },
+    math: 'w_k = \\frac{1}{Z} \\exp ( - \\frac{1}{2} \\sum_i \\frac{( T_k ( x_i ) - t_i )^2}{σ^2} )', key: 'T<sub>k</sub> is when forecast k had the fire reach the place x<sub>i</sub>, and t<sub>i</sub> when it really did. σ is the usual error of the model, 1.5 minutes.',
+    code: () => `${source(Fix.weigh)}\n\n${source(Fix.quantile)}`,
+    real: 'Tested on 100 other simulated fires: the usual error of the arrival time fell from 8.8 to 1.7 minutes, and the 80% range held the truth 85 times. A real fire breaks more rules than a simulated one.',
+  },
+
+  when: {
+    title: 'Evacuation: when to say go', span: [95, 97], file: 'evac.js',
+    say: 'Leaving at night has its own danger, so an order must be worth it. The AI asks what five more minutes of waiting would cost, against all 100 fires. When that is more than the drive itself, it says go.',
+    draw({ u }) {
+      if (!WAITS.length) return void text(`${runs} of 100 fires so far`, W / 2, 110, INK, 15, 'center', true);
+      const L = WAITS.slice(0, 6), hi = L.at(-1).people, n = Math.max(1, Math.ceil(Math.min(1, u * 1.5) * L.length));
+      L.slice(0, n).forEach((q, i) => { const h = q.people / hi * 142, x = 34 + i * 66; rect(x, 184 - h, 44, h, i ? 'rgba(255,90,78,.75)' : GREEN); text(n0(q.people), x + 22, 178 - h, i ? INK : GREEN, 13, 'center', true); text(i ? `+${i * 5} min` : 'now', x + 22, 200, i ? GRAY : GREEN, 11.5, 'center'); });
+      text('people in reach of the fire if the order comes then, average of 100 fires', 14, 226, GRAY, 10.5);
+    },
+    live() { const L = WAITS; return L.length ? facts({ 'five more minutes cost': `${n0(L[1].people - L[0].people)} people`, 'the drive itself, our estimate': `${DRIVE} people`, 'answer': leaveNow(L) ? 'leave now' : 'wait' }) : ''; },
+    math: '\\text{go~if} \\quad E [ C ( t + 5 ) ] - E [ C ( t ) ] \\gt c_{drive}', key: 'C(t) is how many people the fire reaches if the order comes at minute t. E is the average of all the simulated fires. c is the danger of the drive.',
+    code: () => `${source(waiting)}\n\nconst leaveNow = ${source(leaveNow)};`,
+    real: 'The number for the drive is a value choice, so a county sets it, in public, before any fire. The AI only does the math.',
+  },
+
   power: {
     title: 'Power: test it before it breaks', span: [96, 103], file: 'physics.js',
     say: 'Nobody can tell electricity which way to go. It splits over every path, by how hard each one is. So the AI solves the grid for each option before it touches a switch.',
@@ -360,6 +546,40 @@ export const CARDS = {
     math: 't_{fire} ( e ) - t_{crew} ( e ) \\ge 10 \\, \\text{min}', key: 'Dijkstra\'s algorithm finds the fastest route, using only the roads e that pass this test.',
     code: () => source(P.headStart),
     real: 'The 10 minutes are a fixed rule, not something a network learned, so people can read it and test it.',
+  },
+
+  watch: {
+    title: 'Camera: adding up the evidence', span: [90, 91], file: 'watch.js',
+    say: 'One picture is never an alarm. Every ten seconds the camera looks again, and the evidence is added up as logarithms of odds, starting from 1 in 10,000. Old evidence fades.',
+    draw({ u }) {
+      const E = EVIDENCE(), X = k => 30 + k * 6.6, Y = L => 120 - Math.max(-13, Math.min(13, L)) * 7.6, n = Math.max(1, Math.floor(Math.min(1, u * 1.4) * 60)), need = Math.log(0.95 / 0.05);
+      line([[30, Y(need)], [426, Y(need)]], GREEN, 1.2, [4, 4]); text('alarm: 95% sure', 426, Y(need) - 7, GREEN, 11, 'right'); line([[30, Y(0)], [426, Y(0)]], DIM, 1); text('50%', 24, Y(0) + 4, GRAY, 10, 'right'); text('10⁻⁴', 26, Y(Watch.START) + 4, GRAY, 10, 'right');
+      [[E.smoke, AMBER, 'smoke'], [E.fog, GRAY, 'fog bank']].forEach(([p, c, l]) => { const L = p.list.slice(0, n); line([[X(0) - 6, Y(Watch.START)], ...L.map((q, k) => [X(k), Y(q.L)])], c, 2); L.forEach((q, k) => { if (q.score != null) dot(X(k), Y(q.L), 2.4, c); }); const e = L.at(-1); text(l, Math.min(X(n - 1) + 8, 424), Y(e.L) + (c === AMBER ? 20 : -8), c, 12, n > 45 ? 'right' : 'left', true); });
+      text('pictures, one every 10 seconds. Dots: the network marked something.', 30, 230, GRAY, 10.5);
+    },
+    live() { const m = EVIDENCE().many; return facts({ 'half of real smokes confirmed within': `${m.half} s`, 'false marks a day, single pictures': n0(m.single), 'false alarms in 3 days, added up': m.added }); },
+    math: 'L_k = L_{k-1} + \\ln \\frac{P ( z_k | \\text{smoke} )}{P ( z_k | \\text{not~smoke} )}', key: 'L is the logarithm of the odds, z<sub>k</sub> what the camera marked in picture k. Adding logarithms is multiplying chances. Abraham Wald proved in 1945 that this is the fastest safe test.',
+    code: () => source(Watch.addUp),
+    real: 'The pictures here are simulated: smoke is marked in 55% of them, fog in 10%. On a real tower those two numbers are measured first, for every camera.',
+  },
+
+  geo: {
+    title: 'Camera: from a pixel to the map', span: [91, 92], file: 'geo.js',
+    say: 'Each pixel is a direction. The camera\'s line is very exact but has no distance, and the satellite has a place but a rough one. Weighted by their errors, the two give one spot.',
+    draw({ u }) {
+      const q = SPOT(), hi = Math.max(...q.line.map(p => p.ground), q.d.agl) + 150, lo = Math.min(...q.line.map(p => p.ground)) - 20, X = d => 24 + d / q.km * 352, Y = m => 150 - (m - lo) / (hi - lo) * 128, top = hAt(...q.d.p) + q.d.agl;
+      const reach = top + Math.tan(q.hill * Math.PI / 180) * q.km * 1000, end = q.line.at(-1), v = Math.min(1, u * 2);
+      g.fillStyle = 'rgba(200,205,210,.22)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(X(q.km) + i * 4, Y(end.ground + i * 34 * v), 5 + i * 2.2, 0, 7); g.fill(); }
+      g.fillStyle = '#2b332c'; g.beginPath(); g.moveTo(24, 152); q.line.forEach(p => g.lineTo(X(p.d), Y(p.ground))); g.lineTo(X(q.km), 152); g.fill(); line(q.line.map(p => [X(p.d), Y(p.ground)]), '#7f8f80', 1.5);
+      line([[X(0), Y(top)], [X(q.km * v), Y(top + (reach - top) * v)]], BLUE, 1.6); dot(X(0), Y(top), 4, BLUE); text('camera', 20, Y(top) - 9, INK, 11); dot(X(q.km), Y(end.ground), 4, RED);
+      line([[X(q.km) + 1, Y(end.ground)], [X(q.km) + 1, Y(reach)]], RED, 2.5); text(`${n0(q.meters)} m hidden`, X(q.km) - 10, Y(reach) - 26, RED, 11.5, 'right', true);
+      text('seen from above', 24, 176, GRAY, 10.5); const cx = 250, cy = 200, k = 88; g.strokeStyle = AMBER; g.lineWidth = 1.5; g.strokeRect(cx - 0.19 * k * 2, cy - 27, 0.38 * k * 2, 54); text('satellite pixel, 375 m', cx + 42, cy + 22, AMBER, 10.5); line([[24, cy + 4], [cx + 60, cy + 4]], BLUE, 1.6); text('camera line', 60, cy - 2, BLUE, 10.5);
+      g.fillStyle = 'rgba(78,201,138,.5)'; g.beginPath(); g.ellipse(cx, cy + 4, 24, 3, 0, 0, 7); g.fill();
+    },
+    live() { const q = SPOT(); return facts({ 'direction and distance': `${q.look.az.toFixed(1)}°, ${q.km.toFixed(2)} km`, 'uncertainty across, along': `± ${n0(q.across * 1000)}, ${n0(q.spread * 1000)} m`, 'missed the real start by': `${n0(q.off)} m` }); },
+    math: '\\hat{x} = \\frac{x_1 / σ_1^2 + x_2 / σ_2^2}{1 / σ_1^2 + 1 / σ_2^2}', key: 'Two measurements x, each with its own error σ. Across the line the camera wins by far. Along the line only the satellite knows something.',
+    code: () => `${source(Geo.direction)}\n\n${source(Geo.pin)}`,
+    real: 'With two camera towers the lines simply cross. The aim of the camera is checked against the sun, the stars and known hilltops, because a tenth of a degree is 7 meters at 4 kilometers.',
   },
 
   mast: {
@@ -414,16 +634,16 @@ export const CARDS = {
   radio: {
     title: 'Radio: around the hills', span: [146, 152], file: 'net.js',
     say: 'The ridge tower burned down. Radio needs more than a clear line: it needs an oval of free air around it. The AI works out every link over the real hills, and sends messages hop by hop.',
-    hop({ t }) { const c = frameAt(Math.min(159, Math.max(140, t))).teams.find(x => x.id === 'E41').comms, n = c.hops.length - 1; return c.up ? { ...clearance(c.hops[n - 1], c.up[n - 1], c.hops[n], c.up[n], 80), n } : null; },
+    hop() { const c = frameAt(141.6).teams.find(x => x.id === 'E41').comms, n = c.hops.length - 1; return c.up ? { ...clearance(c.hops[n - 1], c.up[n - 1], c.hops[n], c.up[n], 80), n } : null; },
     draw(c) {
-      const h = this.hop(c); if (!h) return;
+      const h = this.hop(); if (!h) return;
       const lo = Math.min(...h.line.map(p => p.ground)) - 10, hi = Math.max(...h.line.map(p => Math.max(p.ray + p.oval, p.ground))) + 20, X = p => 20 + p.u * 400, Y = m => 200 - (m - lo) / (hi - lo) * 160;
       g.fillStyle = 'rgba(124,196,255,.18)'; g.beginPath(); h.line.forEach((p, i) => (i ? g.lineTo(X(p), Y(p.ray + p.oval)) : g.moveTo(X(p), Y(p.ray)))); [...h.line].reverse().forEach(p => g.lineTo(X(p), Y(p.ray - p.oval))); g.fill();
       g.fillStyle = '#2b332c'; g.beginPath(); g.moveTo(20, 206); h.line.forEach(p => g.lineTo(X(p), Y(p.ground))); g.lineTo(420, 206); g.fill(); line(h.line.map(p => [X(p), Y(p.ground)]), '#7f8f80', 1.5);
       line(h.line.map(p => [X(p), Y(p.ray)]), BLUE, 1.5); const v = c.now / 1300 % 1, q = h.line[Math.floor(v * 80)]; dot(X(q), Y(q.ray), 4, INK);
       text('Relay on the hill', 20, 224, GRAY, 11); text('Ops center', 420, 224, GRAY, 11, 'right'); text('the oval that must stay free', W / 2, 20, BLUE, 11.5, 'center');
     },
-    live(c) { const h = this.hop(c); return h ? facts({ 'distance': `${h.km.toFixed(1)} km`, 'free part of the oval': `${n0(Math.min(1, Math.max(0, h.worst)) * 100)}%`, 'signal to spare': `${n0(signalLeft(h.km, h.worst))} dB` }) : ''; },
+    live() { const h = this.hop(); return h ? facts({ 'distance': `${h.km.toFixed(1)} km`, 'free part of the oval': `${n0(Math.min(1, Math.max(0, h.worst)) * 100)}%`, 'signal to spare': `${n0(signalLeft(h.km, h.worst))} dB` }) : ''; },
     math: 'r = \\sqrt{ \\frac{λ \\, d_1 d_2}{d_1 + d_2} }', key: `r is how wide the oval is at a point d<sub>1</sub> from one end and d<sub>2</sub> from the other. At ${MHZ} MHz the wave λ is 33 cm long.`,
     code: () => source(signalLeft),
     real: 'If no path works, the message goes by satellite: slower, but always there.',
@@ -460,6 +680,22 @@ export const CARDS = {
     math: 'ρ = \\frac{ \\sum a_i b_i }{ \\sqrt{ \\sum a_i^2 \\sum b_i^2 } }', key: 'a and b are the noise of two pictures. Near 0 the noise is new, so the camera is live. At 1 it is a copy.',
     code: () => `${source(H.grainOf)}\n\n${source(H.sameGrain)}`,
     real: 'Light arrives as single photons, so two real pictures never have the same noise. Stronger cameras also sign every picture.',
+  },
+
+  follow: {
+    title: 'Cameras: following someone', span: [134, 141], file: 'follow.js',
+    say: 'The picture is three frames old and the motor needs time. A camera that aims at what it sees is always late. So it estimates the speed too, and aims at where the person will be.',
+    draw({ u }) {
+      const k = Math.floor(90 + u * 420), P2 = CHASE.map(q => q());
+      P2.forEach((r, i) => { const x = 14 + i * 214, off = r.miss[k] / 640 * 198, c = i ? GREEN : RED; rect(x, 16, 198, 112, 'rgba(255,255,255,.05)'); line([[x + 99, 60], [x + 99, 84]], INK, 1); line([[x + 87, 72], [x + 111, 72]], INK, 1);
+        g.save(); g.beginPath(); g.rect(x, 16, 198, 112); g.clip(); const px = x + 99 + off * 1.6; dot(px, 50, 7, c); rect(px - 6, 59, 12, 30, c); line([[px - 3, 88], [px - 6 + Math.sin(k / 3) * 5, 106]], c, 4); line([[px + 3, 88], [px + 6 - Math.sin(k / 3) * 5, 106]], c, 4); g.restore();
+        text(i ? 'aims at the future' : 'aims at the picture', x, 146, c, 12, 'left', true); });
+      const X = q => 14 + (q - 90) / 510 * 412, Y = m => 222 - m / 230 * 60; CHASE.forEach((q, i) => line(q().miss.slice(90, k).map((m, j) => [X(90 + j), Y(m)]), i ? GREEN : RED, 1.5)); text('miss, in pixels', 426, 232, GRAY, 10.5, 'right');
+    },
+    live() { const [a, b] = CHASE.map(q => q()); return facts({ 'usual miss, no prediction': `${n0(a.typical)} px`, 'with prediction': `${n0(b.typical)} px`, 'age of the picture': `${n0(LATE / 30 * 1000)} ms` }); },
+    math: 'ω = \\hat{θ}\' + K_p e + K_i \\int e \\, dt + K_d \\frac{de}{dt}', key: 'ω is the speed of the motor. The first part is the speed of the person, sent ahead of any error e. The other three are a PID controller, which corrects what is left.',
+    code: () => `${source(Motor, /step\(error/, /^  \}$/)}\n\n${source(chase)}`,
+    real: 'Simulated with someone running past at 5 m/s, 60 m away, with a strong zoom. Real motors also have slack in the gears, so each camera is measured first.',
   },
 
   points: {
@@ -521,6 +757,22 @@ export const CARDS = {
     math: 'H_i = \\text{SHA256} ( H_{i-1} \\, \\Vert \\, \\text{entry}_i )', key: 'The fingerprint of an entry depends on all the entries before it.',
     code: () => `${source(P.seal)}\n\n${source(sha256)}`,
     real: 'The last fingerprint is also stored somewhere else, so the owner of the log can\'t quietly rebuild it.',
+  },
+
+  merkle: {
+    title: 'Proof: one entry, not the whole log', span: [163, 167], file: 'merkle.js',
+    say: 'A judge may need one line of the log, not all of it. So the fingerprints are joined in pairs, like a tournament, up to one root. A handful of fingerprints then prove that one line was there.',
+    draw({ u }) {
+      plantTree(); if (!(TREE.n > 0)) return; const S2 = TREE.steps, n = S2.length, v = Math.min(n, Math.floor(u * 1.4 * (n + 1)));
+      text(TREE.text.length > 66 ? `${TREE.text.slice(0, 65)}…` : TREE.text, 14, 226, INK, 11.5); g.font = '10px "JetBrains Mono", monospace';
+      let x = 60, y = 200; dot(x, y, 5, GREEN);
+      S2.forEach((q, i) => { const nx = x + 34, ny = y - 164 / n, on = i < v, sx = x + (q.right ? 58 : 58), c = on ? GREEN : DIM; line([[x, y], [nx, ny]], c, 2); line([[sx, y], [nx, ny]], on ? BLUE : DIM, 1.4); dot(sx, y, 4, on ? BLUE : DIM); g.textAlign = 'left'; g.font = '10px "JetBrains Mono", monospace'; g.fillStyle = on ? BLUE : GRAY; if (sx < 300) g.fillText((q.left || q.right).slice(0, 12), sx + 9, y + 4); x = nx; y = ny; dot(x, y, 4, c); });
+      text(v >= n ? 'root: it fits' : 'root', x + 10, y - 4, v >= n ? GREEN : GRAY, 12, 'left', true);
+    },
+    live: () => (TREE.n > 0 ? facts({ 'entries in tonight\'s log': TREE.n, 'fingerprints needed': TREE.steps.length, '"closed" changed to "opened"': TREE.bad ? 'still fits' : 'no longer fits' }) : ''),
+    math: 'r = H ( 1 \\Vert a \\Vert b ) \\quad \\text{steps} = \\text{log}_2 n', key: 'Two fingerprints a and b make the one above them. With n entries there are about log<sub>2</sub> n rounds: a million entries need only 20.',
+    code: () => `${source(Tree.root)}\n\n${source(Tree.proof)}\n\n${source(Tree.check)}`,
+    real: 'This is RFC 9162, the method that keeps the web\'s security certificates honest.',
   },
 
   gap: {

@@ -8,7 +8,7 @@ import { Fusion, hungarian } from '../js/fusion.js';
 import { solve, arrivals } from '../js/tdoa.js';
 import { rothermel, arrivalMap, stretch } from '../js/fire.js';
 import { members, accumulate, summarize } from '../js/ensemble.js';
-import { simulate, caught } from '../js/evac.js';
+import { simulate, caught, waiting } from '../js/evac.js';
 import { load, conv, pool, dense } from '../js/nn.js';
 import { stare, picture, tell } from '../js/flicker.js';
 import { clues, fireIn } from '../js/sky.js';
@@ -16,17 +16,95 @@ import { seenFire, readWind, windAfter, testFix } from '../js/windread.js';
 import { route, clearance, signalLeft, commsPath } from '../js/net.js';
 import { behavior } from '../js/intruder.js';
 import { embed, check, turnShift } from '../js/faces.js';
+import { traffic, inOrder } from '../js/bus.js';
+import { fft, burst, distanceSpeed, cfar, steer } from '../js/doppler.js';
+import { kelvin, fireTest, sizeUp } from '../js/pixels.js';
+import { addUp, manyNights } from '../js/watch.js';
+import { direction, pin, hidden } from '../js/geo.js';
+import { edgeCells, weigh, quantile, alive } from '../js/correct.js';
+import { legTime, sweep, around, mission } from '../js/survey.js';
+import { Where, Hold, fly } from '../js/hover.js';
+import { Motor, chase } from '../js/follow.js';
+import { root, proof, check as checkProof } from '../js/merkle.js';
 
 export const GROUPS = [
-  ['ai', 'AI in every part', ['steps']],
-  ['drones', 'Three drones at night', ['radar', 'flicker', 'sound', 'track', 'pilot']],
-  ['fire', 'A fire nobody has called in', ['heat', 'sky', 'smoke', 'mast', 'patch', 'spread', 'odds']],
-  ['choices', 'What to do about it', ['road', 'leave', 'power', 'radio']],
-  ['person', 'Someone at the fence', ['walk', 'view', 'points', 'compare', 'photo']],
-  ['proof', 'Proof, and the next night', ['seal', 'gap']],
+  ['ai', 'AI in every part', ['steps', 'bus']],
+  ['drones', 'Three drones at night', ['radar', 'doppler', 'flicker', 'sound', 'track', 'pilot']],
+  ['fire', 'A fire nobody has called in', ['heat', 'pixels', 'sky', 'smoke', 'watch', 'geo', 'mast', 'patch', 'spread', 'odds', 'survey', 'hover', 'correct']],
+  ['choices', 'What to do about it', ['road', 'leave', 'when', 'power', 'radio']],
+  ['person', 'Someone at the fence', ['walk', 'view', 'follow', 'points', 'compare', 'photo']],
+  ['proof', 'Proof, and the next night', ['seal', 'merkle', 'gap']],
 ];
 
 export const DEEP = {
+  bus: {
+    math: [['\\text{age} = t_{used} - t_{measured}', 'The price of waiting. Every message is a little older when the tracker gets it, so the tracker also works out how far each thing has moved since then.']],
+    code: [traffic, inOrder],
+    build: 'In a full system this is a log such as Kafka or NATS: every message is written once, with the time it was measured, and every other part reads from it. It keeps working when the internet is gone, because it runs on site.',
+  },
+  doppler: {
+    math: [
+      ['s ( n , m ) = a \\, e^{2 π i ( \\frac{2 S R}{c} \\frac{n}{f_s} + \\frac{2 v}{λ} m T_c )}', 'One echo in the raw data: sample n of sweep m. The first part turns with distance R, the second with speed v. Two Fourier transforms pull them apart.'],
+      ['v_{most} = \\frac{λ}{4 T_c} \\quad Δv = \\frac{λ}{2 M T_c}', 'The limits. Shorter sweeps T can measure faster things, and more sweeps M tell closer speeds apart. Here that is 80 m/s and 1.25 m/s.'],
+      ['y ( φ ) = | \\sum_k z_k \\, e^{-i π k \\, \\sin φ} |^2', 'Direction. z is what each of the eight antennas measured. Turn them back for an angle φ and add: they only add up for the right angle.'],
+    ],
+    code: [fft, burst, distanceSpeed, cfar, steer],
+    build: 'The Fourier transforms run on a signal chip or an FPGA next to the antenna, because the raw data is far too much for a network cable. Only the hits leave the radar.',
+  },
+  pixels: {
+    math: [
+      ['T = \\frac{h c / λ k}{\\ln ( 1 + 2 h c^2 / λ^5 L )}', 'Planck\'s law, turned around: from the light L the satellite measures to a temperature.'],
+      ['L_j = p \\, B ( λ_j , T_f ) + ( 1 - p ) \\, B ( λ_j , T_g ) \\quad j = 1, 2', 'Two colors, two unknowns: the heat of the fire T and the share p of the pixel that burns. Jeff Dozier published this in 1981. The code solves it by halving.'],
+    ],
+    code: [kelvin, fireTest, sizeUp],
+    build: 'By day the limits are different, and pixels with sun glint, bright roofs and coasts are removed first. A list of known hot places, such as steel works, stops the same alarm every night.',
+  },
+  watch: {
+    math: [['P = \\frac{1}{1 + e^{-L}}', 'From the evidence L back to a chance. L = 0 is 50%, L = 2.9 is 95%. The start, 1 in 10,000, is L = −9.2.']],
+    code: [addUp, manyNights],
+    build: 'The boxes a network draws first go through non-maximum suppression, so one smoke is not counted five times. Then each place on the horizon keeps its own evidence, day and night.',
+  },
+  geo: {
+    math: [
+      ['d = R_{tilt} \\, K^{-1} ( u , v , 1 )^T', 'From pixel (u, v) to a direction d. K holds the lens: how many pixels one radian is, and where the middle of the picture is.'],
+      ['h ( d ) = \\frac{d^2}{2 \\cdot \\frac{4}{3} R_{Earth}}', 'The Earth curves away, and the air bends light a little back. At 4 km it is only 1 meter, at 20 km it is 24.'],
+    ],
+    code: [direction, pin, hidden],
+    build: 'The lens is measured with a printed grid before the camera goes up the mast, because every lens bends the edges of the picture. If a second tower sees the smoke, its line replaces the satellite.',
+  },
+  survey: {
+    math: [['\\text{gap} = \\frac{h \\, w}{f} ( 1 - o )', 'The space between two lines: flying height h, sensor width w, lens f, and overlap o of two thirds, so the pictures can be joined into one map.']],
+    code: [legTime, sweep, around, mission],
+    build: 'The planner cuts the tour so that every flight comes home with a quarter of its battery, and it adds a fence the autopilot will not cross. A person checks the airspace before takeoff.',
+  },
+  hover: {
+    math: [
+      ['x_{k+1} = F x_k + G ( a_k - b ) \\quad P_{k+1} = F P_k F^T + Q', 'Two hundred times a second: position and speed move on with the measured push a, minus the bias b of the sensor, which the filter learns on its own.'],
+      ['\\frac{y^2}{H P H^T + R} \\gt 25', 'The gate. If the GPS point is more than five standard deviations away, it is a reflection from a hill or a roof and is refused. Five in a row mean the filter itself is wrong.'],
+    ],
+    code: [Where, Hold, fly],
+    build: 'The control is a cascade: position asks for speed, speed for tilt, tilt for turning rate, and each inner loop is about four times faster than the one around it. It is tested for hours in simulation before it flies.',
+  },
+  correct: {
+    math: [['N_{alive} = \\frac{1}{\\sum_k w_k^2}', 'How many forecasts still really count. When this gets too low, the good ones are copied with small changes, and the forecast goes on from there. That step is called resampling.']],
+    code: [edgeCells, weigh, quantile, alive],
+    build: 'It runs again after every pass of the drone, and it also corrects the dryness of the brush and the wind behind each forecast. The latest research uses networks that make thousands of such fires in seconds.',
+  },
+  when: {
+    math: [['π ( b ) = \\text{go} \\quad \\text{when} \\quad C_{wait} ( b ) \\gt C_{go} ( b )', 'The general form is an optimal stopping problem: b is everything known so far, and every look costs time. Looking one step ahead is the simplest honest answer.']],
+    code: [waiting, caught],
+    build: 'Counties prepare trigger lines on the map, years before a fire: when the fire crosses this ridge, that valley leaves. The same calculation draws those lines, for every kind of wind.',
+  },
+  follow: {
+    math: [['\\hat{θ}_{now} = \\hat{θ} + \\hat{θ}\' ( n + 1 ) Δt', 'Where the person is now, from where they were n = 3 frames ago and how fast they move. An alpha-beta filter, a small Kalman filter with fixed gains, supplies both.']],
+    code: [Motor, chase],
+    build: 'The zoom follows too: closer when the person is far, wider when the filter is unsure. If the person goes behind a building, the camera waits where they should come out.',
+  },
+  merkle: {
+    math: [['\\text{leaf} = H ( 0 \\Vert d ) \\quad \\text{pair} = H ( 1 \\Vert a \\Vert b )', 'Entries and pairs start with a different sign, so nobody can pass a pair off as an entry. That was a real attack.']],
+    code: [root, proof, checkProof],
+    build: 'The root is published every few minutes somewhere the owner of the log can\'t change it, and signed with a key inside a hardware chip.',
+  },
   steps: {
     math: [
       ['y_{rcd} = b_d + \\sum_{i,j,k} W_{ijkd} \\, x_{r+i, c+j, k}', 'A convolution. One small window of weights W slides over the whole picture, so a pattern is found wherever it is.'],
@@ -118,7 +196,7 @@ export const DEEP = {
     build: 'Real forecasts load a fuel map of the whole country in 30 m cells and new weather every hour, and add two things this demo leaves out: fire in the treetops and embers that fly ahead.',
   },
   odds: {
-    math: [['w_i = \\exp ( - \\frac{d_i^2}{2 s^2} )', 'When a drone sees the real fire line, forecasts that match it count more. d is how much forecast i disagrees with the picture. The demo gives every forecast the same weight; a full system does this after every flight.']],
+    math: [['w_i = \\exp ( - \\frac{d_i^2}{2 s^2} )', 'When a drone sees the real fire line, forecasts that match it count more. d is how much forecast i disagrees with the picture. The card about the forecast that corrects itself shows this step.']],
     code: [members, accumulate, summarize],
     build: 'Each forecast is independent, so a data center runs thousands at once. They are then checked against past fires: when the system says 80%, it should happen 8 times out of 10.',
   },

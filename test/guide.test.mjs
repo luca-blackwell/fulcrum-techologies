@@ -7,7 +7,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 
 const STEPS = ['what', 'problem', 'does', 'decide', 'result', 'yours'];
 // Sentinel is a longer story in chapters of its own (cfg.steps in main.js).
-const OWN = { sentinel: ['what', 'find', 'track', 'pilot', 'heat', 'wind', 'spread', 'decide', 'radio', 'notice', 'face', 'proof', 'end'] };
+// It is the demo for engineers: she says the technical part, so it has no "Under the hood".
+const OWN = { sentinel: ['what', 'find', 'track', 'pilot', 'heat', 'wind', 'spread', 'decide', 'update', 'radio', 'notice', 'face', 'proof', 'end'] };
 const VOICE = 'bf_isabella:0.6+af_nicole:0.4@0.92'; // the same as VOICE in tools/guide-voice/record.py
 const root = new URL('../public/', import.meta.url);
 const demos = readdirSync(root).filter((d) => existsSync(new URL(`${d}/guide/script.json`, root)));
@@ -22,10 +23,10 @@ for (const demo of demos) {
 
   test(`${demo}: its steps, short lines, a note for engineers`, () => {
     assert.deepEqual(Object.keys(steps), order);
-    for (const s of order) assert.ok(steps[s].lines.length && steps[s].hood, s);
+    for (const s of order) assert.ok(steps[s].lines.length && (OWN[demo] || steps[s].hood), s);
     for (const [k, t] of lines) assert.ok(t.length <= 78, `${k} is ${t.length} characters`);
     const words = lines.reduce((n, [, t]) => n + t.split(' ').length, 0);
-    const most = OWN[demo] ? 860 : 420;
+    const most = OWN[demo] ? 1700 : 420;
     assert.ok(words <= most, `${words} words is more than ${most}`);
   });
 

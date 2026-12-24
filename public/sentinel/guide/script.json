@@ -2,146 +2,177 @@
   "steps": {
     "what": {
       "lines": [
-        "Hi, I'll show you around. This is Sentinel, an AI that runs emergencies.",
-        "Tonight it gets three drones, a wildfire and an intruder, all at once.",
-        "Every sense has its own trained AI. They're all running on your screen now."
-      ],
-      "hood": "Four neural networks run in your browser, next to the physics: radar, satellite, wind and face. The hills are real elevation data. The whole night is worked out when the page opens, and the code on the right is printed from the functions that just ran.",
-      "files": "terrain.js · engine.js · nn.js · how.js"
+        "Hi, I'll show you around. Sentinel is an AI that runs emergencies.",
+        "This is the engineer's version: sensors, equations, algorithms and code.",
+        "Four neural networks run next to the physics, right here in your browser.",
+        "First, time. Radar answers in sixty milliseconds, radio in three hundred.",
+        "So a watermark holds each message until every living sensor has passed it.",
+        "Two hundred of five hundred messages came out of order. After it, none."
+      ]
     },
     "find": {
       "lines": [
-        "Radar sends a radio wave whose pitch keeps rising, and waits for the echo.",
-        "The echo is late, so its pitch is lower. That gap gives the distance.",
-        "This code finds the gaps. Three peaks, so three drones are coming in.",
-        "But a bird looks the same on radar. So an AI watches how the echo trembles.",
-        "Blades flash hundreds of times a second. A bird's wings swing slowly.",
-        "It learned that from sixty thousand echoes. These are drones.",
-        "Microphones check. Rotors hum at one note, and at exact multiples of it."
-      ],
-      "hood": "The radar signal is made for the drones' true distances, with noise, and read back with an 8,192 point Fourier transform. A peak counts when it is five times higher than the noise around it. The map uses simulated position reports from the same radar. The drone or bird network has three convolution layers, and it reads the micro-Doppler picture of a simulated 9.4 GHz radar.",
-      "files": "physics.js · flicker.js · helpers.js"
+        "The radar sends a chirp. Its frequency climbs a hundred and fifty megahertz.",
+        "The echo comes back late. Mix the two, and you get a beat frequency.",
+        "Range is the speed of light times the beat, over twice the slope.",
+        "An eight thousand point Fourier transform turns each beat into a peak.",
+        "Now speed. Stack a hundred and twenty eight chirps, and transform across them.",
+        "Each cell must stand out from its two hundred neighbors, not from a limit.",
+        "So noise fools it once in ten million cells, whatever the weather.",
+        "There are eight antennas, half a wave apart. Their phase gives the angle.",
+        "Bird or drone? Spinning blades smear the echo. That's micro Doppler.",
+        "A short time Fourier transform makes a picture. Three convolutions read it.",
+        "It's right ninety five percent of the time, with noise ten times the echo.",
+        "Microphones agree: a hundred and ninety hertz, and all eight harmonics."
+      ]
     },
     "track": {
       "lines": [
-        "The drones cross paths on purpose. So which dot is which drone?",
-        "The AI predicts where each one should be, and matches the closest dots.",
-        "The circles show how unsure it still is. Every new dot makes them smaller."
-      ],
-      "hood": "A Kalman filter for each drone, with position and speed. The matching is the Hungarian algorithm on Mahalanobis distance, so the whole picture is solved at once and not drone by drone.",
-      "files": "fusion.js"
+        "The drones cross paths on purpose. So which blip belongs to which drone?",
+        "Each one gets a Kalman filter. Its state is position and velocity.",
+        "The surprise is divided by its covariance. That's the Mahalanobis distance.",
+        "Then the Hungarian algorithm finds the cheapest match for all blips at once.",
+        "The ellipse is that covariance: ninety five percent sure the drone is inside."
+      ]
     },
     "pilot": {
       "lines": [
-        "Now, who's flying them? The remote control is a radio, so it can be heard.",
-        "Three antennas hear it, billionths of a second apart.",
-        "Each time gap draws a curve. Where the curves cross, there's the pilot.",
-        "So the AI sends our drone to follow, and the Sheriff to stop the car."
-      ],
-      "hood": "Time difference of arrival, solved with Gauss-Newton least squares. The clocks are off by 18 nanoseconds, which is about 5 meters of radio travel, and the error shrinks with every burst.",
-      "files": "tdoa.js"
+        "Who's flying them? The remote is a radio. Three antennas hear the same burst.",
+        "Radio moves thirty centimeters in a nanosecond, so the clocks run on GPS.",
+        "Each time difference puts the pilot on a hyperbola. They cross at the pilot.",
+        "Gauss-Newton finds it: linearize, take a least squares step, repeat.",
+        "Our drone follows the car from a distance, and the Sheriff stops it."
+      ]
     },
     "heat": {
       "lines": [
-        "Later, a satellite passes. It sees infrared, the light that heat gives off.",
-        "At this wave, a flame shines eight thousand times brighter than the ground.",
-        "So even a small fire lights up a pixel as wide as four football fields.",
-        "These two are real, from a real satellite. Both set off the official alarm.",
-        "Only one is a fire. An AI that learned from real fires says which.",
-        "It throws out most false alarms, and still keeps nine of every ten fires.",
-        "A camera on the ridge checks. Is it smoke, or only fog?",
-        "Fog fades the whole picture. Smoke is one patch that grows, so it's a fire."
-      ],
-      "hood": "The satellite's position comes from Kepler's laws and the bulge of the Earth. The glow is Planck's law. The two clips are real GOES-18 pictures from 2026, and the network learned from 1,235 fires of 2024 and 2025. It doesn't see a fire sooner than NOAA's method; it knows better which alarm is real. The smoke check reads the pixels of the drawn camera picture.",
-      "files": "sat.js · physics.js · sky.js · helpers.js"
+        "Now a satellite passes. Its orbit is Kepler, plus the bulge of the Earth.",
+        "Planck's law: at four microns, fire outshines the ground eight thousand times.",
+        "So a small fire warms a pixel by thirty degrees, even one that wide.",
+        "Which pixel is a fire? Each one is compared with hundreds of its neighbors.",
+        "It must stand out by three mean deviations, and by at least nine degrees.",
+        "Two colors, two unknowns: how hot it is, and how big. That's Dozier's method.",
+        "These two clips are real. Both set off the official satellite alarm.",
+        "A network reads the jump over five and fifteen minutes. One is only a flash.",
+        "It drops ninety four percent of flashes, and keeps nine of ten real fires.",
+        "The ridge camera turns. Fog is a linear change: gain times before, plus haze.",
+        "A robust fit takes that out. What it can't explain, in one patch, is smoke.",
+        "One frame proves nothing. So it adds up the log odds, frame by frame.",
+        "That's Wald's sequential test. At ninety five percent, it raises the alarm.",
+        "Single frames gave two hundred false marks a day. Added up, not one alarm.",
+        "Then the pixel becomes a ray: undo the lens, then the tilt, then the pan.",
+        "The ray has no range, and the satellite has a rough one. So weigh both.",
+        "Each counts by one over its variance. Together they put the fire on the map."
+      ]
     },
     "wind": {
       "lines": [
-        "Then the wind sensor on the ridge gets stuck. It says two miles an hour.",
-        "But the fire shows the wind too. It runs downwind, and it runs uphill.",
-        "A network reads that shape, and says eighteen. So the sensor is wrong.",
-        "Now the AI writes new code, while the fire burns. This is the change.",
-        "First it has to pass a test: two hundred other fires, and a broken sensor.",
-        "The mistake falls from eighteen to two. So the new code goes live."
-      ],
-      "hood": "The network has four layers and learned from 172,000 simulated fires on these hills. The fix was written by Claude when we built the demo, and the tests run in your browser now. In a full system the AI does this by itself, and it can't change the safety limits or its own tests.",
-      "files": "windread.js · nn.js"
+        "The wind mast on the ridge is stuck. It says two miles an hour.",
+        "But wind shapes a fire. So solve it backwards: from the shape to the wind.",
+        "Four dense layers, trained on a hundred and seventy two thousand fires.",
+        "They say eighteen, and are usually within half a mile an hour.",
+        "The gap is over four sigma. So Claude wrote a patch. This is the change.",
+        "On two hundred test fires, the error falls from eighteen to under two.",
+        "Inverse variance again. It passes, so it goes live, with a way back."
+      ]
     },
     "spread": {
       "lines": [
-        "Where will it go? There's an equation for that, and US fire agencies use it.",
-        "Heat the fire gives, divided by the heat the next bush needs to burn.",
-        "Tonight's wind makes it forty times faster than a fire in still air.",
-        "But the wind can change. So it runs the fire a hundred different ways.",
-        "It counts how often each place burns. Now it knows the odds, not a guess."
-      ],
-      "hood": "Rothermel's equation with the standard values for chaparral, an ellipse for the wind, and minimum travel time over 65,536 cells of real terrain. The 100 fires run on a background thread. Flying embers and changing wind are left out.",
-      "files": "fire.js · ensemble-worker.js"
+        "Now the spread. Rothermel's equation is an energy balance.",
+        "Heat released, times the share that moves ahead, over the heat to ignite.",
+        "Tonight, wind multiplies it by forty. Slope adds its tangent, squared.",
+        "In every other direction it's an ellipse, stretched by the wind.",
+        "Then minimum travel time: Dijkstra over sixty five thousand cells of hills.",
+        "But the inputs are uncertain. So it burns a hundred fires, not one.",
+        "Latin hypercube sampling takes one from each slice of the bell curve.",
+        "Eight in ten reach the homes between twenty four and sixty five minutes."
+      ]
     },
     "decide": {
       "lines": [
-        "Now it has to choose. The fire engine's road is about to burn.",
-        "On that road, the fire wins. The longer one keeps eighteen minutes to spare.",
-        "This town has two roads out, and nine hundred cars.",
-        "The AI writes a plan as a program, and drives every car against all the fires.",
-        "It reads the score and writes a better one. Bad ideas are thrown away.",
-        "Program one leaves sixty people in the fire's way. Program eight, thirty.",
-        "The fire will cut the hospital's power line. So it tests the whole grid first.",
-        "Then it closes one switch, and the hospital never goes dark."
-      ],
-      "hood": "Eight programs, written by Claude, each choose the next door to knock on and the road for every car. Your browser drives all 916 cars through each one and checks them against the 100 fires. The 10 minute safety rule is ordinary code that anyone can read, not something a network learned. The grid is a DC power flow on three stations.",
-      "files": "evac.js · physics.js · net.js"
+        "Now it decides. Every road has two arrival times: the truck's and the fire's.",
+        "The truck must stay ten minutes ahead. That rule is plain code, not learned.",
+        "On the short road the fire wins. On the long one there are eighteen to spare.",
+        "Then the town: seven hundred homes, nine hundred cars, and two roads out.",
+        "A plan is two functions: which door to knock on, and which road to take.",
+        "Claude wrote eight. A traffic model drives every car, jams included.",
+        "The score is how many people the fire reaches, averaged over all the fires.",
+        "Version one scores fifty five, and version eight scores twenty seven.",
+        "And when? Waiting five minutes puts forty seven more people in its way.",
+        "The night drive itself costs two, by our estimate. So the answer is now.",
+        "The fire will cut a power line too. A grid is a set of phase angles.",
+        "Power is the difference in angle over the reactance, for every line.",
+        "So it solves the grid without that line, and closes one switch beforehand.",
+        "Nine megawatts go the other way around, and the hospital never goes dark."
+      ]
+    },
+    "update": {
+      "lines": [
+        "A forecast needs the truth. So a drone goes to map the edge of the fire.",
+        "Sweeping it all takes twelve minutes. Following the edge takes two.",
+        "Holding a line in crosswind costs speed: v squared minus w squared.",
+        "Up there, GPS is two hundred milliseconds old. That's over a meter off.",
+        "So a Kalman filter runs in the past, and replays the motion since then.",
+        "Beyond five sigma it's a reflection, and refused. Seventeen centimeters off.",
+        "Now the forecast corrects itself. Every simulated fire gets a weight.",
+        "The closer it is to the edge the drone saw, the more it counts.",
+        "That's a particle filter. About fourteen of the hundred fires survive.",
+        "The window shrinks from forty minutes to eight. And the truth is inside."
+      ]
     },
     "radio": {
       "lines": [
-        "Then the radio tower burns. A radio wave needs an oval of free air.",
-        "So the AI checks that oval over every hill, and sends messages around them."
-      ],
-      "hood": "First Fresnel zone and knife-edge diffraction at 915 MHz, over the real terrain. A link needs 10 dB to spare. If no path works, the message goes by satellite.",
-      "files": "net.js"
+        "Then the radio tower burns. And radio needs more than a line of sight.",
+        "It needs the Fresnel zone: an oval of free air, here fifty meters wide.",
+        "A ridge that cuts into it costs decibels. That's knife edge diffraction.",
+        "Thirty seven are left, so messages hop from relay to relay over the hills."
+      ]
     },
     "notice": {
       "lines": [
         "Meanwhile, somebody is walking along the power plant's fence.",
-        "It doesn't need a face. It measures the walk: close, still, turning back.",
-        "It picks the camera with the best view, and checks the picture isn't a replay.",
-        "Sixty points is the alarm. That's before they climb."
-      ],
-      "hood": "The score uses positions only. No face, no clothing, nothing about who the person is. Every point it adds can be read and checked.",
-      "files": "intruder.js · helpers.js"
+        "It scores movement: near the fence, standing still, turning back.",
+        "Every point can be read in the code. At sixty, it raises the alarm.",
+        "It ranks the cameras by distance, angle, and line of sight over the hills.",
+        "Is the feed live? Sensor noise is random, so two frames can't correlate.",
+        "This one scores almost zero. A replayed recording scores one.",
+        "To follow them it needs control. The picture is already three frames old.",
+        "A feedback loop corrects the error, and the speed is fed forward.",
+        "The miss falls from a hundred and sixty three pixels to forty six."
+      ]
     },
     "face": {
       "lines": [
-        "They climb over. A network looks at the face, in three layers.",
-        "First it sees edges, then shapes, then how this face is built.",
-        "What's left is a hundred and twenty eight numbers.",
-        "Two pictures of one person give almost the same numbers.",
-        "So it measures the angle to everyone on staff. Nobody is close enough.",
+        "They climb over. The face goes through three convolution layers.",
+        "Edges first, then parts, then the structure of the whole face.",
+        "ArcFace trained it: the right person has to win by an extra angle.",
+        "Out comes a unit vector with a hundred and twenty eight dimensions.",
+        "One person, one direction. So it takes the cosine with everyone on staff.",
+        "A match needs zero point seven. The best one here is below zero.",
         "It can't say who this is. It only knows they aren't staff.",
-        "At the door, they hold up a photo of someone on staff.",
-        "But when a real head turns, the nose moves against the eyes. Paper is flat.",
-        "So the door stays locked, the guards stop them, and nobody gets hurt."
-      ],
-      "hood": "The faces are drawn, not real people. The network has three convolution layers and learned with ArcFace from 43,200 drawn pictures of 2,700 made-up people. A real system does the same with a bigger network and real photos.",
-      "files": "faces.js · nn.js"
+        "At the door, they hold up a photo of someone on staff. That face matches.",
+        "But depth makes parallax: the shift is z times the sine of the turn.",
+        "A real nose moves thirty percent, and paper doesn't. The door stays locked."
+      ]
     },
     "proof": {
       "lines": [
-        "Every step is locked with a fingerprint made from the one before it.",
-        "Change one word, and every fingerprint after it breaks.",
-        "Then it finds the weakest way in, so next time there's a camera there."
-      ],
-      "hood": "SHA-256 fingerprints, computed by your browser on tonight's real log. The weakest way in is a shortest path over a 20 meter grid, where the cost is how likely a camera is to notice you.",
-      "files": "physics.js · helpers.js"
+        "Every step goes in a log. Each hash covers the entry and the hash before it.",
+        "Change one word, and every hash after it breaks.",
+        "To prove one entry without showing the rest, join the hashes in a tree.",
+        "That takes seven hashes here. For a million entries, only twenty.",
+        "Last, it attacks itself. It looks for the path the cameras are likely to miss.",
+        "Logarithms turn chances into a sum, so Dijkstra finds the least watched way.",
+        "Then it tries twenty four places for a new camera, and keeps the best."
+      ]
     },
     "end": {
       "lines": [
-        "One night, three emergencies, and nobody got hurt.",
-        "Everything you saw was calculated in your browser, just now.",
-        "If you want every formula, open How it works."
-      ],
-      "hood": "The county, the people and the sensor readings are made up. The terrain, the satellite pictures, the physics, the networks and the tests are real. The page How it works says for each part what a real system adds.",
-      "files": "how-its-built/"
+        "The county, the people and most of the sensor data are made up.",
+        "The hills, the satellite clips, the equations and the code are real.",
+        "And all of it was calculated in your browser, just now.",
+        "Every function is on the page How it works. Thanks for watching."
+      ]
     }
   }
 }

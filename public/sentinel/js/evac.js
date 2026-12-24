@@ -196,8 +196,16 @@ export function warning(fires, orderMin) {
   return (x, y) => { const c = TOWN.cell(x, y); return c < 0 ? 999 : early[c]; };
 }
 
+// What waiting costs: the same plan, ordered later. Minutes after the fire started -> people reached.
+export function waiting(run, fires, orderMin, steps = 7) {
+  return Array.from({ length: steps }, (_, k) => ({ min: orderMin + k * 5, people: caught(run, orderMin + k * 5, fires) }));
+}
+// The rule: leave now, unless waiting for the next look would put no more people in danger than the drive itself.
+export const DRIVE = 2;                                              // our estimate: people hurt when a town leaves at night
+export const leaveNow = (waits, k = 0) => waits[k + 1].people - waits[k].people > DRIVE;
+
 // Runs every program against every fire. A version is kept only if it is at least as good as the best so far.
-export let TRIALS = [], WINNER = null;
+export let TRIALS = [], WINNER = null, WAITS = [];
 export function tryAll(fires, orderMin) {
   const look = warning(fires, orderMin), out = [];
   let best = Infinity;
@@ -209,7 +217,7 @@ export function tryAll(fires, orderMin) {
   return out;
 }
 // The winner drives the cars on the map.
-export function useTrials(list) { TRIALS = list.map(t => ({ ...t, prog: PROGRAMS[t.n] })); WINNER = TRIALS.findLast(t => t.kept); }
+export function useTrials(list, waits) { WAITS = waits; TRIALS = list.map(t => ({ ...t, prog: PROGRAMS[t.n] })); WINNER = TRIALS.findLast(t => t.kept); }
 
 // Positions at a real-time offset (seconds) after the order.
 export function carsAt(res, sec) {

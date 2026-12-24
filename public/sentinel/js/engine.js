@@ -302,6 +302,8 @@ export function run() {
     // ----- our drones -----
     for (const d of drones) {
       if (d.mode !== 'docked' && d.bat < 22 && d.mode !== 'return') { d.mode = 'return'; ev(t, 'info', 'drone', `${d.id} battery at ${Math.round(d.bat)}%, returning to dock.`, { drone: d.id }); }
+      if (d.id === 'D-2' && approved('P1', t) && d.mode === 'docked' && !d.done) { d.mode = 'escort'; once('d2-up', () => ev(t, 'info', 'drone', 'Our drone D-2 took off to follow the intruder from a safe distance.', { case: 'SEN-1042', drone: 'D-2' })); }
+      if (d.id === 'D-3' && approved('P4', t) && d.mode === 'docked' && !d.done) { d.mode = 'map'; once('d3-up', () => ev(t, 'info', 'drone', 'D-3 launched from Station 41 to map the fire edge.', { case: 'SEN-1043', drone: 'D-3' })); }
       if (d.mode === 'escort') {
         const tgt = air ? air.p : (vehVisible && (landedAt || t > 46) ? vp : null);
         if (tgt) {
