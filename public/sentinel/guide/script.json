@@ -3,7 +3,8 @@
     "what": {
       "lines": [
         "Hi, I'll show you around. This is Sentinel, a control room for emergencies.",
-        "It watches a made-up county: a power plant, a port, and the hills behind."
+        "It watches a made-up county: a power plant, a port, and the hills behind.",
+        "Radar, cameras, radio and satellites all report here, on one map."
       ],
       "hood": "The county is real elevation data under a custom shader. The whole night is computed in your browser from a list of decisions, so any change to that list replays it from the start.",
       "files": "terrain.js · map.js · engine.js"
@@ -11,6 +12,7 @@
     "problem": {
       "lines": [
         "It's two in the morning. Three drones are coming in, low over the sea.",
+        "They cross paths on purpose, so a tracker would mix them up.",
         "Nobody can watch every screen at once. That's how things get missed."
       ],
       "hood": "Radar, radio and camera readings are noisy. Each track is a Kalman filter, and the Hungarian algorithm decides which reading belongs to which drone, even when their paths cross.",
@@ -18,7 +20,8 @@
     },
     "does": {
       "lines": [
-        "Sentinel hears the remote control's radio, and finds the pilot in this car.",
+        "Sentinel guesses where each drone will be next, so it never mixes them up.",
+        "It hears the remote control's radio, and finds the pilot in this car.",
         "It doesn't need to know a face. It only needs radio and math."
       ],
       "hood": "Three receivers hear the same signal at slightly different times. Each time difference draws a curve on the map, and the pilot is where the curves cross.",
@@ -35,15 +38,24 @@
       "lines": [
         "Our drone follows them, and the Sheriff stops the car.",
         "Later, a satellite spots a fire before anyone calls it in.",
-        "Sentinel works out where the fire will go, so crews get there first.",
-        "And it plans the way out for every car, so everyone leaves in time."
+        "Sentinel plays the fire forward a hundred times, to see where it will go.",
+        "And it plans the way out for every car, so everyone leaves in time.",
+        "But while everyone watches the fire, somebody walks along the plant's fence.",
+        "They stop, turn back, and stop again. Sentinel notices before they climb.",
+        "Now it checks their face. It finds the eyes, the nose and the mouth.",
+        "It turns them into numbers, and compares those with staff who agreed to it.",
+        "Nobody matches. It can't say who this is, only that they aren't staff.",
+        "At the door, they hold up a photo of someone on staff. It never blinks.",
+        "So the door stays locked, security stops them, and nobody gets hurt.",
+        "The police report writes itself, and every line points to its proof."
       ],
-      "hood": "The satellites follow real orbital mechanics. The fire forecast runs 100 times on a background thread with different wind and moisture, and every evacuating car is simulated on the road network.",
-      "files": "sat.js · ensemble-worker.js · evac.js"
+      "hood": "Satellites follow real orbital mechanics, and the fire forecast runs 100 times on a background thread. The face check is open-set identification: 128 number embeddings compared by cosine similarity, plus a liveness test for photos and masks. An unknown person is never named.",
+      "files": "sat.js · ensemble-worker.js · intruder.js · faces.js"
     },
     "yours": {
       "lines": [
-        "Now it's your turn. Change a decision, and see how the night changes."
+        "Now it's your turn. Try the ten AI helpers, even with your own camera.",
+        "Or change a decision, and see how the whole night changes."
       ],
       "hood": "The build page runs the same modules on your input: start a fire anywhere, move the receivers, or switch off a rule and compare the two nights.",
       "files": "how-its-built/"

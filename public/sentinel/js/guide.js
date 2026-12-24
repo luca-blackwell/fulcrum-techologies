@@ -18,6 +18,7 @@ export const EXPLAIN = {
   'track:surface': D('Boat', 'A boat seen by the harbor radar.', 'Radar and the ship\'s transponder agree on which boat it is.'),
   pilot: D('Drone pilot', 'Where the person flying the drone is.', 'Three receivers time the remote\'s radio. Each pink curve is one timing gap; the pilot is where they cross.'),
   vehicle: D('SUV 8KDV291', 'The car the drone pilot used.', 'Our drone D-2 followed it so the Sheriff always knew where it was.'),
+  person: D('Person at the plant', 'Someone trying to get into the power plant.', 'Their face matches nobody on the staff list. The system never says who they are, because it does not know.'),
   fire: D('The fire', 'A wildfire on the ridge. The glow is what has burned.', 'Orange lines show where it will be every 15 minutes.'),
   'drone': D('Our drone', 'One of our drones (blue). It flies only when a person approves.', 'It flies itself, avoids the hills and comes home when the battery runs low.'),
   'team:guard': D('Guard team', 'Two plant security officers, shown by GPS.', ''),
@@ -39,6 +40,8 @@ export const EXPLAIN = {
   'place:station': D('Fire station', 'Where engines and a drone are based.', ''),
   // left menu
   'panel:overview': D('Overview', 'The whole situation at a glance.', ''),
+  'panel:person': D('Person at the plant', 'How the system noticed them, and how the face check works.', 'Move the match line, or change who stands at the door.'),
+  'panel:helpers': D('AI helpers', 'Ten smaller helpers. Open one and try it.', 'They all run in your browser. Nothing is sent anywhere.'),
   'panel:tracks': D("What's moving", 'Everything the sensors see moving, and how sure the system is.', ''),
   'panel:cams': D('Cameras', 'Live video. Boxes show what the AI recognizes.', 'Faces are blurred. Unblurring needs a reason and is logged.'),
   'panel:drones': D('Our drones', 'Send a drone anywhere or draw it a route.', ''),
@@ -102,6 +105,7 @@ export function whatWasClicked(t, f) {
     if (id.startsWith('dr-')) return 'drone';
     if (id.startsWith('tm-')) { const T = TEAMS.find(x => x.id === id.slice(3)); return T ? 'team:' + T.kind : null; }
     if (id.startsWith('dv-')) { const d = DEVICES.find(x => x.id === id.slice(3)); return d ? 'dev:' + d.kind : null; }
+    if (id === 'person') return 'person';
     if (id === 'pilot') return 'pilot';
     if (id === 'veh') return 'vehicle';
     if (id === 'fire') return 'fire';

@@ -29,7 +29,7 @@
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Sentinel</span></a>
     <div class="toc" id="toc">
-      <a href="#engine">Engine</a><a href="#tracking">Tracking</a><a href="#pilot">Pilot</a><a href="#sats">Satellites</a><a href="#fire">Fire</a><a href="#sight">Sight</a><a href="#evac">Evacuation</a><a href="#grid">Grid & radio</a><a href="#ops">Operator tools</a><a href="#render">Graphics</a><a href="#trust">Trust</a>
+      <a href="#engine">Engine</a><a href="#tracking">Tracking</a><a href="#pilot">Pilot</a><a href="#sats">Satellites</a><a href="#fire">Fire</a><a href="#sight">Sight</a><a href="#evac">Evacuation</a><a href="#grid">Grid & radio</a><a href="#ops">Operator tools</a><a href="#faces">Faces</a><a href="#render">Graphics</a><a href="#trust">Trust</a>
     </div>
     <span class="sp"></span>
     <a class="pillb" href="/sentinel/">Open Sentinel</a>
@@ -312,9 +312,33 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
   </div>
 </section>
 
-<!-- 9 RENDER -->
+<!-- 10 FACES -->
+<section class="part" id="faces">
+  <span class="num">10 · Faces, sound and smoke</span>
+  <h2>It notices a person by how they walk, then checks the face.</h2>
+  <div class="cols">
+    <div class="plain"><span class="tag">In plain words</span>
+      <p>Someone walks up and down by the plant's fence. The system scores how they move, before they climb and without looking at their face. Once they're inside, it compares the face with staff who agreed to it. If nobody matches, it only knows this isn't staff. It never learns who the person is.</p>
+      <p>Then they hold up a photo of someone on staff. A photo doesn't blink, and it stays flat when it turns, so the door stays locked.</p>
+      <p class="why">Try it below: move the match line and see who gets in by mistake.</p></div>
+    <div class="eng"><span class="tag">For engineers</span>
+      <p><b>Open-set identification, 1:N.</b> 34 facial landmarks are normalized and projected to a 128-number embedding, then compared by cosine similarity with each enrolled template. Below the threshold the answer is "nobody", not the closest name. The faces in the story are drawn and their projection is fixed, not trained. The check on your own camera is a trained one: a tiny face detector, 68 landmarks and a ResNet-34 style embedding from face-api (MIT), about 7 MB, run on your graphics card.</p>
+      <p><b>Presentation attack detection</b>: blinks from the eye aspect ratio, plus nose parallax between two head angles. It stops a flat photo. A good mask or a video on a screen can still beat it, so a real door adds a depth or infrared camera.</p>
+      <p><b>Behavior</b>: loitering time, dwell and reversals inside a 120 m band along the fence, as a capped sum an operator can read.</p>
+      <p><b>Sound</b>: an 8,192-point FFT and a harmonic comb search for rotor tones. <b>Smoke</b>: block differences after a fitted fog model, then connected regions. <b>Frozen camera</b>: correlation of sensor grain between frames. <b>Weakest way in</b>: Dijkstra over a 20 m grid, weighted by how likely each camera is to see you.</p>
+      <span class="src">public/sentinel/js/faces.js · owncam.js · intruder.js · helpers.js</span></div>
+  </div>
+  <div class="lab" id="lab-faces">
+    <div class="lh"><span class="t"><i></i>Live lab: where to draw the match line</span><span class="hint">600 made-up staff and 600 made-up strangers, all checked in your browser.</span></div>
+    <div class="lb"><div class="side" style="border-left:0;grid-column:1/-1">
+      <div class="ctl"><label>Match line <b id="fa-v">0.70</b></label><input type="range" id="fa-n" min="0" max="0.98" step="0.01" value="0.7" aria-label="Match line"></div>
+      <div class="out" id="fa-out"></div></div></div>
+  </div>
+</section>
+
+<!-- 11 RENDER -->
 <section class="part" id="render">
-  <span class="num">10 · Graphics</span>
+  <span class="num">11 · Graphics</span>
   <h2>World-class looks that still run on an old laptop.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
@@ -326,7 +350,7 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
         <li><b>Ocean</b>: two octaves of animated value noise bend the water normal for Fresnel sky reflection and a moon glint; the shoreline gets a moving foam band from the depth.</li>
         <li><b>Cheap glow</b>: aviation beacons, fire heat and 360 embers are additive point sprites sized in meters, sampled from the live fire front in the arrival map. Camera feeds get bloom by downscaling to a quarter and adding it back, before the HUD is drawn.</li>
         <li><b>Adaptive quality.</b> A first tier comes from the device and the GPU name (software renderers and old integrated chips start low). Then the frame time is measured every 2 s: above 26 ms the resolution steps down, after 6 s under 18 ms it steps back up. When nothing is moving, the map redraws at about 20 fps instead of 60.</li>
-        <li>three.js 0.180, vendored and served from this site. Everything else is about 4,800 lines of plain JavaScript modules with no build step.</li>
+        <li>three.js 0.180, vendored and served from this site. Everything else is about 6,000 lines of plain JavaScript modules with no build step.</li>
       </ul>
       <span class="src">public/sentinel/js/map.js · feeds.js · main.js</span></div>
   </div>
@@ -334,7 +358,7 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
 
 <!-- 10 TRUST -->
 <section class="part" id="trust">
-  <span class="num">11 · Trust</span>
+  <span class="num">12 · Trust</span>
   <h2>Powerful, so it has to be accountable.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
@@ -345,7 +369,7 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
         <li><b>Privacy</b>: face matching is limited to a consented staff list; everyone else is masked, and unmasking needs a reason and is audited. Cross-night links use place, time, plates and RF signatures, never faces.</li>
         <li><b>Evidence chain</b>: each item is SHA-256 hashed with the previous hash (Web Crypto), so reordering or editing any clip, track or approval breaks every hash after it.</li>
         <li><b>Roles</b>: watch officer, analyst, plant security, auditor. Each sees and can do a different set of things; the auditor can't watch live video.</li>
-        <li><b>Strict CSP</b>: <code>script-src 'self'</code>, no inline scripts, no third-party code, fonts served locally; <code>worker-src 'self'</code> only under <code>/sentinel/</code>.</li>
+        <li><b>Strict CSP</b>: <code>script-src 'self'</code>, no inline scripts, nothing loaded from other sites, fonts served locally; <code>worker-src 'self'</code> only under <code>/sentinel/</code>.</li>
       </ul></div>
   </div>
 </section>
@@ -359,10 +383,11 @@ t(n) = min( t(n), t(m) + ‖n − m‖ / rate )</div>
       <li>Tracking, pilot finding, orbits, fire, odds, traffic, grid, radio and line of sight</li>
       <li>Re-simulation from your decisions</li>
       <li>Roles, audit log and the evidence hash chain</li>
+      <li>The face check on your own camera, if you turn it on. Nothing is sent or saved</li>
     </ul></div>
     <div><h3>Made up, on purpose</h3><ul>
       <li>The county, every name, plate, face and feed</li>
-      <li>Where the intruder flies and where the fire starts (the "world"). Everything the system knows about them is derived from simulated sensors</li>
+      <li>Where the intruder flies, where the person walks and where the fire starts (the "world"). Everything the system knows about them is derived from simulated sensors</li>
       <li>Sensor readings are simulated from that world, with realistic noise</li>
       <li>Model parameters are plausible, not calibrated for real operations</li>
     </ul></div>

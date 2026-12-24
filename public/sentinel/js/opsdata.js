@@ -134,7 +134,9 @@ export function kpis() {
     start: IGNITE_T, detect: SATPASS.t, confirm: firstEv(e => e.kind === 'smoke'),
     suggested: P.P7 ? P.P7.at : null, approved: A('P7'), done: SIM.contained,
   };
-  return { drone, fire };
+  const mine = k => firstEv(e => e.case === 'SEN-1044' && e.kind === k);
+  const person = { detect: SIM.alarmAt, climb: mine('climb'), face: mine('face'), held: SIM.heldAt, done: SIM.policeAt };
+  return { drone, fire, person };
 }
 
 // ================= exports =================
@@ -147,6 +149,7 @@ function entities(t) {
   for (const x of threats(f)) out.push({ id: x.tr.id, name: x.name, kind: 'drone', side: 'hostile', p: x.tr.p, alt: x.alt, props: { risk: x.score, type: x.model.name } });
   for (const d of f.drones) out.push({ id: d.id, name: `${d.id} ${DRONES.find(q => q.id === d.id).name}`, kind: 'drone', side: 'friend', p: d.p, alt: d.alt, props: { task: d.task, battery: Math.round(d.bat) } });
   for (const tm of f.teams) out.push({ id: tm.id, name: TEAMS.find(q => q.id === tm.id).name, kind: 'crew', side: 'friend', p: tm.p, alt: 0, props: { task: tm.task, radio: tm.comms ? tm.comms.label : '' } });
+  if (f.person) out.push({ id: 'PERSON-1', name: 'Unknown person', kind: 'person', side: 'suspect', p: f.person.p, alt: 0, props: { status: f.person.held ? 'Stopped by guards' : 'Not on the staff list' } });
   if (f.vehicle) out.push({ id: 'VEH-' + SUSPECT_PLATE, name: 'SUV ' + SUSPECT_PLATE, kind: 'vehicle', side: 'suspect', p: f.vehicle.p, alt: 0, props: { plate: SUSPECT_PLATE } });
   return out;
 }

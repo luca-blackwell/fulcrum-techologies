@@ -13,7 +13,9 @@ import { SATS, look, toLocal } from './sat.js';
 import { SATPASS } from './engine.js';
 import { restoreTech, trackName } from './panels2.js';
 import { drawZones, drawTrails, saveForReport } from './ops.js';
+import { INSIDE } from './intruder.js';
 import { CHAPTERS, chapterAt, textOf, readTime, val } from './story.js';
+import { faceCard } from './aipanels.js';
 import { createGuide } from '/guide/guide.js';
 import { whatWasClicked, nameFor, explainHtml, INTRO } from './guide.js';
 
@@ -93,6 +95,9 @@ function fullStory() { S.story = true; S.guided = true; $('#story').checked = tr
 // camera holds on the subject. Everything else is hidden.
 const COUNTY = [-1.2, 0.2, 17, 0.75, -0.45];
 const PLANT = [-4.4, -1.6], VEH = [-3.73, -2.3], RIDGE = [4.75, -4.05], HOMES = [2.0, -2.8];
+const YARD = [-4.42, -1.93, 1.7, 0.75, -0.1], GATE = [-4.41, -1.9];
+const walker = f => f.person ? f.person.p : null;
+const faceEl = () => $('#facecard');
 const middle = a => a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a.reduce((s, x) => s + x.p[1], 0) / a.length] : null;
 const intruders = f => middle(f.tracks.filter(x => x.domain === 'air'));
 const ourDrone = f => { const d = f.drones.find(x => x.id === 'D-2'); return d && d.alt > 0 ? d.p : null; };
@@ -103,6 +108,7 @@ function line({ from, to, shot, hold, spot, round = 190, layers = {}, enter, ...
     round: spot && round,
     point: spot && (() => { const el = $('.mk.spot'); return el?.style.display === 'none' ? null : el; }),
     enter: async o => {
+      if (rest.point !== faceEl) faceCard(null);
       S.tour = { spot }; S.playing = false; S.t = lastEvT = val(from); dirty = true;
       document.body.classList.remove('tourprops');
       const sm = small(), [X, Y, d, tilt, az] = shot, off = (sm ? 0.22 : 0.13) * d * Math.sin(tilt);
@@ -124,13 +130,16 @@ const askAt = () => SIM.props.P1.at + 1;
 const guideStage = {
   what: [
     line({ from: 1, to: 2, shot: COUNTY, hold: [-2.6, -0.4] }),
-    line({ from: 2, to: 3, shot: COUNTY, hold: [-2.6, -0.4], spot: () => PLANT }),
+    line({ from: 2, to: 2.5, shot: COUNTY, hold: [-2.6, -0.4], spot: () => PLANT }),
+    line({ from: 2.5, to: 3, shot: COUNTY, hold: [-2.6, -0.4] }),
   ],
   problem: [
     line({ from: 12, to: 16, shot: [-6.7, -0.95, 4.6, 0.8, -1.1], spot: intruders }),
-    line({ from: 16, to: 19, shot: [-6.4, -0.95, 3.4, 0.8, -1.1], spot: intruders }),
+    line({ from: 15, to: 18, shot: [-6.4, -0.95, 3.4, 0.8, -1.1], spot: intruders }),
+    line({ from: 18, to: 20, shot: [-6.1, -0.95, 3.4, 0.8, -1.1], spot: intruders }),
   ],
   does: [
+    line({ from: 18, to: 21, shot: [-5.8, -0.9, 3.4, 0.8, -1.1], spot: intruders }),
     line({ from: 19, to: 23.5, shot: [-3.9, -2.0, 3.6, 0.6, -0.6], hold: VEH, spot: () => VEH }),
     line({ from: 23.5, to: 25.5, shot: [-3.9, -2.0, 3.6, 0.6, -0.6], hold: VEH, spot: () => VEH }),
   ],
@@ -145,14 +154,23 @@ const guideStage = {
     line({ from: 72, to: 88, shot: [1.6, -2.6, 12, 0.7, -0.35], hold: RIDGE, spot: () => RIDGE }),
     line({ from: 90, to: 104, shot: [3.2, -3.4, 8, 0.85, -0.3], hold: RIDGE, spot: () => RIDGE, round: 300, layers: { odds: true } }),
     line({ from: 118, to: 175, shot: [0.6, -2.4, 6.5, 0.8, -0.35], hold: HOMES, spot: () => HOMES, round: 260 }),
+    line({ from: 126, to: 131, shot: YARD, hold: GATE, spot: walker, round: 150 }),
+    line({ from: 131, to: 141, shot: YARD, hold: GATE, spot: walker, round: 150 }),
+    line({ from: 143, to: 143.2, shot: YARD, hold: GATE, enter: () => faceCard(0), point: faceEl }),
+    line({ from: 143.2, to: 143.4, shot: YARD, hold: GATE, enter: () => faceCard(1), point: faceEl }),
+    line({ from: 143.4, to: 143.6, shot: YARD, hold: GATE, enter: () => faceCard(2), point: faceEl }),
+    line({ from: 148.5, to: 149.8, shot: YARD, hold: GATE, enter: () => faceCard(3), point: faceEl }),
+    line({ from: 149.6, to: 152, shot: YARD, hold: GATE, enter: () => faceCard(null), spot: walker, round: 170 }),
+    line({ from: 160, to: 166, shot: YARD, hold: GATE, enter: () => faceCard(4), point: faceEl }),
   ],
-  yours: [line({ from: 175, to: 176, shot: COUNTY, hold: [1.5, -1.5] })],
+  yours: [line({ from: 175, to: 176, shot: COUNTY, hold: [1.5, -1.5], enter: () => faceCard(null) }), line({ from: 176, to: 177, shot: COUNTY, hold: [1.5, -1.5] })],
 };
 const guide = createGuide({
   id: 'sentinel',
   base: '/sentinel/guide/',
   kicker: 'Live demo · Built by Fulcrum · all data is made up',
-  sentence: '<b>Sentinel</b> is a control room that spots drones and fires, and lets a person decide.',
+  sentence: '<b>Sentinel</b> is a control room that spots drones, fires and intruders, and lets a person decide.',
+  length: 'Two minutes, with sound and subtitles',
   stage: guideStage,
   built: '/sentinel/how-its-built/',
   more: [{ key: 'full', label: 'Full story' }, { href: '/sentinel/how-its-built/', label: "How it's built" }],
@@ -167,7 +185,7 @@ const guide = createGuide({
   },
   onSkip: () => { closeIntro(); exploreMode(); },
   onEnd: how => {
-    S.tour = null; document.body.classList.remove('tourprops');
+    faceCard(null); S.tour = null; document.body.classList.remove('tourprops');
     if (S.layers.odds) setLayer('odds', false);
     S.actions = []; rerun(); // the whole night, as it runs on its own
     if (how === 'full') fullStory(); else exploreMode();
@@ -267,13 +285,13 @@ function buildRoles() {
 
 // ---------------- rail + panels ----------------
 const RAIL = [
-  ['overview', 'Overview'], ['threats', 'Threat queue'], ['tracks', "What's moving"], ['cams', 'Cameras'], ['drones', 'Our drones'], ['teams', 'Crews and radio'], ['crew', 'Crew phone'], '-',
+  ['overview', 'Overview'], ['threats', 'Threat queue'], ['person', 'Person at the plant'], ['helpers', 'AI helpers'], ['tracks', "What's moving"], ['cams', 'Cameras'], ['drones', 'Our drones'], ['teams', 'Crews and radio'], ['crew', 'Crew phone'], '-',
   ['sats', 'Satellites'], ['fire', 'Fire forecast'], ['zones', 'Evacuation zones'], ['evac', 'Evacuation traffic'], ['alert', 'Public alert'], ['grid', 'Power'], ['devices', 'Equipment'], '-',
   ['rules', 'Rules'], ['entities', 'Connections'], ['cases', 'Cases and evidence'], ['report', 'Report and export'], ['access', 'Who did what'],
 ];
 export function renderRail() {
   const f = frame();
-  const hot = { overview: Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t)), cams: f.hostile || (S.t > 88 && S.t < 120), fire: S.t >= 80 && !(SIM.contained && S.t > SIM.contained), evac: SIM.approved('P7', S.t) && S.t < SIM.props.P7.dt + 170, tracks: f.tracks.some(t => t.domain === 'air') };
+  const hot = { person: !!f.person && S.t >= SIM.alarmAt && !(SIM.policeAt && S.t > SIM.policeAt), overview: Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t)), cams: f.hostile || (S.t > 88 && S.t < 120), fire: S.t >= 80 && !(SIM.contained && S.t > SIM.contained), evac: SIM.approved('P7', S.t) && S.t < SIM.props.P7.dt + 170, tracks: f.tracks.some(t => t.domain === 'air') };
   $('#rail').classList.add('glass');
   $('#rail').innerHTML = RAIL.map(r => r === '-' ? '<hr>' : `<button data-p="${r[0]}" class="${S.panel === r[0] ? 'on' : ''}" aria-label="${r[1]}">${ICONS[r[0]]}${hot[r[0]] ? '<span class="dot"></span>' : ''}<span class="tipr">${r[1]}</span></button>`).join('');
   $('#rail').onclick = e => { const b = e.target.closest('button'); if (b) setPanel(b.dataset.p); };
@@ -342,7 +360,7 @@ function renderProps() {
     const left = auto ? clamp((p.dt - S.t) / 4, 0, 1) : 0;
     const allowed = can('approve');
     return `<div class="prop" data-id="${p.id}">
-      <div class="k">${ICONS.ai}<span>System suggests · ${p.case === 'both' ? 'both cases' : p.case}</span><span class="sp"></span><span class="t3">${clock(p.at, false)}</span></div>
+      <div class="k">${ICONS.ai}<span>System suggests · ${p.case === 'both' ? 'every case' : p.case}</span><span class="sp"></span><span class="t3">${clock(p.at, false)}</span></div>
       <h4>${esc(p.title)}</h4><p>${esc(p.why)}</p>
       <div class="acts">${allowed ? `<button class="btn pri sm" data-ok="${p.id}">Approve</button><button class="btn sm" data-no="${p.id}">Decline</button>` : `<span class="lockn">Only the watch officer can approve. You're signed in as ${esc(ROLES.find(r => r.id === S.role).title.toLowerCase())}.</span>`}<span class="sp"></span>${auto ? `<span class="lockn">Maya approves in <b class="cdn">${Math.ceil(p.dt - S.t)}</b>s</span>` : ''}</div>
       ${auto ? `<div class="cd"><i data-w="${((1 - left) * 100).toFixed(1)}"></i></div>` : ''}
@@ -512,6 +530,7 @@ function renderChapter(force) {
   const g = $('#guide');
   g.hidden = S.intro;
   g.classList.toggle('panelopen', small() && !!S.panel);
+  document.body.classList.toggle('panelopen', small() && !!S.panel);
   if (S.chap < 0) { el.innerHTML = '<p class="ghint">Press play to start the night.</p>'; el.dataset.k = ''; return; }
   const c = CHAPTERS[S.chap];
   el.hidden = false;
@@ -659,6 +678,12 @@ function mapUpdate(f) {
       M.dline('pilot-err', M.drape(M.circle(f.pilot.p, f.pilot.err, 40), 8, 0.05), 0xff5a4e, 0.7, true, f.pilot.p[0].toFixed(3) + f.pilot.err.toFixed(3));
     }
   }
+  // the person at the plant
+  if (L.tracks && f.person && SIM.alarmAt != null && S.t >= SIM.alarmAt) {
+    const no = S.t >= INSIDE;
+    M.mark('person', `<span class="g"></span><span class="l">${f.person.held ? 'Stopped by guards' : no ? 'Not staff' : 'Unknown person'}<small>${f.person.held ? 'waiting for the Sheriff' : no ? 'face matches nobody on the list' : 'walking by the fence'}</small></span>`, 'hostile walker' + (f.person.held ? '' : ' pulse'));
+    M.placeMark('person', f.person.p[0], f.person.p[1], 2);
+  }
   // friendlies
   for (const d of f.drones) {
     const up = d.mode !== 'docked';
@@ -727,6 +752,7 @@ $('#map').addEventListener('click', e => {
   else if (id.startsWith('dv-')) select({ type: 'dev', id: id.slice(3) });
   else if (id === 'veh') select({ type: 'vehicle' });
   else if (id === 'pilot') select({ type: 'pilot' });
+  else if (id === 'person') { if (S.panel !== 'person') setPanel('person'); }
   else if (id === 'fire') { setPanel('fire'); }
   else if (id.startsWith('pl-')) select({ type: 'place', id: id.slice(3) });
 });
@@ -769,7 +795,7 @@ function loop(now) {
 let railSig = '';
 function renderRailDots() {
   const f = frame();
-  const sig = [S.panel, f.hostile ? 1 : 0, S.t >= 80 && !(SIM.contained && S.t > SIM.contained), Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t))].join();
+  const sig = [S.panel, f.hostile ? 1 : 0, f.person && S.t >= SIM.alarmAt ? 1 : 0, SIM.policeAt && S.t > SIM.policeAt ? 1 : 0, S.t >= 80 && !(SIM.contained && S.t > SIM.contained), Object.values(SIM.props).some(p => p.at <= S.t && (p.status === 'pending' || p.dt > S.t))].join();
   if (sig !== railSig) { railSig = sig; renderRail(); }
 }
 
