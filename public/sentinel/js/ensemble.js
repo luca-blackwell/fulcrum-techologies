@@ -10,7 +10,7 @@
 // moving while they compute. If workers are blocked, it runs in small chunks.
 
 import { G, GH } from './terrain.js';
-import { WIND, IGNITION } from './fire.js';
+import { WIND, IGNITION, MOISTURE } from './fire.js';
 import { place } from './world.js';
 
 export const RUNS = 100, HORIZON = 75; // minutes after ignition (the odds map: burned by 03:25)
@@ -28,7 +28,7 @@ export function members(n = RUNS, seed = 1043, base = WIND) {
   for (let k = 0; k < n; k++) out.push({
     from: base.from + gauss(r) * 14,                 // WX-2 vane spread, degrees
     mph: Math.max(base.mph < 8 ? 1 : 6, base.mph + gauss(r) * 4.5),     // gusty: 18 ± 4.5 mph
-    R0: 1.4 * Math.exp(gauss(r) * 0.22),             // fuel moisture ± 22 %
+    dead: MOISTURE * Math.exp(gauss(r) * 0.22),      // brush moisture ± 22 %
   });
   return out;
 }
@@ -79,7 +79,7 @@ export function runEnsemble(onProgress) {
       let k = 0;
       const chunk = () => {
         const end = Math.min(ms.length, k + 4);
-        for (; k < end; k++) accumulate(acc, arrivalMap({ from: ms[k].from, mph: ms[k].mph }, IGNITION, ms[k].R0).arr, ms[k]);
+        for (; k < end; k++) accumulate(acc, arrivalMap({ from: ms[k].from, mph: ms[k].mph }, IGNITION, ms[k].dead).arr, ms[k]);
         onProgress && onProgress(k, ms.length);
         if (k < ms.length) setTimeout(chunk, 0); else done(summarize(acc, ms.length, performance.now() - t0, 'main thread, in chunks'));
       };

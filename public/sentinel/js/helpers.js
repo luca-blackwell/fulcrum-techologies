@@ -2,13 +2,11 @@
 // the visitor's browser on what the demo already knows: camera pixels, sound,
 // positions and the event log. No outside service, nothing sent anywhere.
 
-import { SIM, frameAt } from './engine.js';
-import { DEVICES, FENCE, TEAMS, DRONES } from './world.js';
-import { SATS, passes } from './sat.js';
-import { TWR3_DOWN } from './engine.js';
+import { frameAt } from './engine.js';
+import { DEVICES, FENCE, TEAMS } from './world.js';
 import { DOOR } from './intruder.js';
 import { los } from './terrain.js';
-import { clock, dist, distToPoly, distToSeg, hash, bearing, Heap, minutes } from './util.js';
+import { dist, distToPoly, distToSeg, hash, bearing, Heap } from './util.js';
 
 // ================= drones by sound =================
 export const RATE = 8000, LEN = 8192;
@@ -186,40 +184,4 @@ export function rankCameras(t, s) {
     else if (d > 0.02 && !los(c.p[0], c.p[1], c.agl, s.p[0], s.p[1], s.agl)) why = 'a hill is in the way';
     return { id: c.id, name: c.name, d, why, score: why ? 0 : Math.round(100 * (1 - 0.8 * d / c.range)) };
   }).sort((a, b) => b.score - a.score || a.d - b.d);
-}
-
-// ================= note for the next shift =================
-export function handover(t) {
-  const f = frameAt(t), done = [], open = [], watch = [];
-  const names = { 'SEN-1042': 'Drone over the power plant', 'SEN-1043': 'Wildfire on the ridge', 'SEN-1044': 'Person at the power plant' };
-  for (const id in names) {
-    const st = SIM.caseState(id, t); if (!st) continue;
-    const last = SIM.events.filter(e => e.t <= t && e.case === id && e.sev !== 'ai').pop();
-    (['Closed', 'Handed off', 'Contained'].includes(st) ? done : open).push({ text: `${names[id]}: ${st.toLowerCase()}. ${last ? last.text : ''}`, at: last ? last.t : t });
-  }
-  for (const p of Object.values(SIM.props)) if (p.at <= t && (p.status === 'pending' || p.dt > t)) open.push({ text: `Waiting for your decision: ${p.title}.`, at: p.at });
-  for (const tm of f.teams) if (tm.mode !== 'idle') watch.push({ text: `${TEAMS.find(x => x.id === tm.id).name}: ${tm.task}.`, at: t });
-  for (const d of f.drones) if (d.alt > 5) watch.push({ text: `Drone ${d.id} (${DRONES.find(x => x.id === d.id).name.toLowerCase()}) is flying with ${Math.round(d.bat)}% battery.`, at: t });
-  if (t >= TWR3_DOWN) watch.push({ text: 'The ridge cell tower (TWR-3) is still down. Crews there are on radio relays.', at: TWR3_DOWN });
-  const next = SATS.filter(s => s.heat).flatMap(s => passes(s, t, t + 24 * 240, 10).slice(0, 1).map(p => ({ s, p }))).sort((a, b) => a.p.max - b.p.max)[0];
-  if (next) watch.push({ text: `Next satellite that sees heat: ${next.s.name} at ${clock(next.p.max, false)}.`, at: t });
-  return { done, open, watch };
-}
-
-// ================= the police report =================
-// Every sentence comes from one line of the log. If the log doesn't have it,
-// the report doesn't say it.
-export function policeReport(t) {
-  const E = kind => SIM.events.find(e => e.case === 'SEN-1044' && e.kind === kind && e.t <= t), L = [];
-  const add = (e, text, proof) => { if (e) L.push({ t: e.t, text, proof, cam: e.cam }); };
-  const at = e => `At ${clock(e.t, false)}`;
-  let e;
-  if ((e = E('behavior'))) add(e, `${at(e)}, a person was walking back and forth by the south fence of Coastline Energy Center.`, 'Walking pattern, camera C-4');
-  if ((e = E('climb'))) add(e, `${at(e)}, they climbed the south fence.`, 'Thermal clip, camera C-4');
-  if ((e = E('face'))) add(e, `${at(e)}, their face was compared with the staff who agreed to face checks. It matched nobody. We do not know who the person is.`, 'Face check, camera C-4');
-  if ((e = E('photo'))) add(e, `${at(e)}, they held up a photo of a staff member to the control building door. The door stayed locked.`, 'Door camera C-5');
-  if ((e = E('held'))) add(e, `${at(e)}, two guards, K. Alvarez and T. Nguyen, stopped the person. Nobody was hurt, and nothing was opened. ${minutes(e.t - (E('climb')?.t ?? e.t)).toFixed(0)} minutes had passed since the fence.`, 'Guard report, team Bravo');
-  if ((e = E('left'))) add(e, `${at(e)}, the person climbed back over the fence and left. Nobody stopped them.`, 'Thermal clip, camera C-4');
-  if ((e = E('handover'))) add(e, `${at(e)}, Sheriff unit 12 took over.`, 'Unit 12, radio message');
-  return L;
 }

@@ -1,0 +1,33 @@
+/* How Sentinel works: a live card on the left, the rest of the math and code beside it. */
+.group{padding:70px 0 0;scroll-margin-top:60px}
+.group>h2,.bfoot h2{font-size:clamp(28px,3.6vw,46px);letter-spacing:-.035em;line-height:1.05;font-weight:600}
+.how{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:26px;align-items:start;padding:34px 0;border-bottom:1px solid var(--line);scroll-margin-top:70px}
+.how:last-child{border-bottom:0}
+.card,.deep{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card h2{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.card .see{display:block;width:100%;aspect-ratio:440/236;border-radius:12px;background:#0e1116;box-shadow:inset 0 0 0 1px var(--line)}
+.card .say{font-size:15px;line-height:1.55;color:var(--ink2)}
+.card .live{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:50px}
+.card .live span{font-size:12px;line-height:1.35;color:var(--mute)}
+.card .live b{display:block;font-size:17px;font-weight:600;letter-spacing:-.015em;color:var(--ink);font-variant-numeric:tabular-nums}
+.card .code,.card .real{display:none} /* the whole code and the note are in the right column */
+.how .math{padding:14px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.how math{font-size:21px;color:var(--ink);margin:2px 0 9px;max-width:100%;overflow-x:auto;overflow-y:hidden}
+.how .math p{font-size:14px;line-height:1.5;color:var(--ink2)}
+.how .code{border-radius:12px;background:#050608;border:1px solid var(--line);overflow:hidden}
+.how .code span{display:block;padding:11px 16px 0;font:11.5px var(--mono);color:var(--mute)}
+.how pre{max-height:380px;overflow:auto;padding:10px 16px 16px;font:12px/1.6 var(--mono);color:#cdd2dc;white-space:pre;tab-size:2}
+.how pre i{font-style:normal}
+.how pre .c{color:#7d8794}.how pre .k{color:#a9b6ff}.how pre .s{color:#8fe0b0}.how pre .n{color:#ffbf94}
+.how .build{font-size:14.5px;line-height:1.6;color:var(--ink2)}
+.how .build b{color:var(--ink);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:26px}
+.note{padding:22px 24px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.note h3{font-size:19px;font-weight:600;letter-spacing:-.02em}
+.note ul{margin:10px 0 0 18px}
+.note li{font-size:15px;line-height:1.5;color:var(--ink2)}
+.note li+li{margin-top:6px}
+.bfoot{padding:90px 0 80px}
+.bfoot .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+@media(max-width:900px){.how,.two{grid-template-columns:minmax(0,1fr)}.how math{font-size:18px}.hero{padding:56px 0 10px}}
+.how mtext{font-family:var(--sans);font-size:.88em}

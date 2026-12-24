@@ -32,6 +32,10 @@
 .fg-dots li{width:22px;height:4px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
 .fg-dots i{display:block;height:100%;width:0;border-radius:4px;background:#aeb8ff}
 .fg-dots .done i{width:100%}
+/* chapters that can be clicked: the bar is thin, the button around it is not */
+.fg-dots li:has(button){position:relative;overflow:visible}
+.fg-dots button{position:absolute;inset:-12px -2px;cursor:pointer}
+.fg-dots li:has(button):hover{background:rgba(255,255,255,.4)}
 .fg-step{font-size:12.5px;color:#b9b9c6;white-space:nowrap}
 .fg-step b{font-weight:600;color:#fff;margin-right:4px}
 .fg-sub{margin-top:9px!important;min-height:2.7em;font-size:22px;line-height:1.35;font-weight:550;letter-spacing:-.012em;color:#a3a3b2;text-wrap:balance}

@@ -22,7 +22,7 @@ The site counts daily totals and nothing about the visitor: no cookie, no id. `p
 
 ## The guide
 
-`public/guide/` is the character who explains the demos. She is the same everywhere: six steps, one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
+`public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has its own twelve), one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
 
 Her picture is a still, `public/guide/emma-glass.webp`.
 
@@ -42,7 +42,14 @@ The models run in the browser and never call an AI service. `tools/corva-models/
 
 ## Sentinel demo
 
-`public/sentinel/` is a second, standalone demo: a security and emergency operations center for a fictional coastal county. Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step. `data/elev.bin` is 512×512 Int16 elevation (decimetres) from public terrain tiles. `js/engine.js` re-runs the whole scenario from the action log, so every decision changes what follows; `fusion.js` (Kalman filter + Hungarian assignment), `tdoa.js` (radio multilateration), `sat.js` (Kepler + J2 orbits), `fire.js` + `ensemble.js`/`ensemble-worker.js` (fire model, 100-run ensemble on a Web Worker), `evac.js` (point-queue traffic model), `net.js` and `analysis.js` hold the computation. `intruder.js` is the person at the plant and the behavior score, `faces.js` the face check on drawn faces, `helpers.js` + `aipanels.js` the ten AI helpers, and `owncam.js` the optional check on the visitor's own camera (face-api, MIT, in `js/vendor/face/`; loaded only after a click, nothing is sent or saved). `story.js` is the guided chapter story. `public/_headers` allows `worker-src 'self'` for `/sentinel/*` only. Add `?debug` to the URL to expose `window.__sentinel` for tests.
+`public/sentinel/` is one night in a made-up coastal county, run by an AI from start to end. Visitors watch, they don't choose anything: Emma tells the story, the map shows it, and a card beside it shows how each part works (picture, live numbers, equation, code). Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step.
+
+- `js/main.js` plays the night along `guide/script.json`; `js/engine.js` works out the whole night in advance, always the same.
+- `js/how.js` holds the sixteen cards. The code on a card is the real function (`fn.toString()`), so it can't drift from what runs. `js/tex.js` turns a small part of LaTeX into MathML. `how-its-built/` shows the same cards with the longer math and code from `deep.js`.
+- The computation: `physics.js` (radar, satellite heat, roads, power flow, evacuation plans, fingerprints), `fusion.js` (Kalman filter and Hungarian assignment), `tdoa.js` (radio timing), `sat.js` (orbits), `fire.js` (Rothermel 1972 and minimum travel time), `ensemble.js` + `ensemble-worker.js` (100 forecasts on a Web Worker), `evac.js` (traffic), `net.js` (radio over the hills), `intruder.js` (walking score), `faces.js` (face check on drawn faces) and `helpers.js` (rotor sound, smoke, camera choice, weakest way in).
+- `data/elev.bin` is 512×512 Int16 elevation (decimeters) from public terrain tiles.
+
+`public/_headers` allows `worker-src 'self'` for `/sentinel/*`. Add `?debug` to the URL to expose `window.__sentinel` for tests.
 
 `map.js` picks a graphics tier from the device and GPU name, then adapts the pixel ratio to measured frame times; add `?q=1`, `?q=2` or `?q=3` to force a tier when testing.
 

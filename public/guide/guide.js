@@ -15,6 +15,8 @@
 //     more: [{ key, label } | { href, label }],   // extra links at the end
 //     live: () => string,              // real data for "Under the hood"
 //     uncounted: true,                 // a second screen of the same visitor
+//     steps: [[id, title], ...],       // its own chapters instead of the six steps
+//     watch: true,                     // a story to watch: no exploring, chapters can be clicked
 //   });
 //
 // guide.welcome() shows the opening card on a first visit.
@@ -59,6 +61,7 @@ const I = {
 const icon = (n) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${I[n]}</svg>`;
 
 export function createGuide(cfg) {
+  const steps = cfg.steps || STEPS;
   let run = null, card = null, data = null;
   // Daily totals of who opens and finishes, without knowing who. A blocker may
   // refuse the file, and the guide must work just the same.
@@ -103,15 +106,15 @@ export function createGuide(cfg) {
       <span class="fg-face big">${portrait()}</span><span class="fg-kick">${esc(cfg.kicker)}</span>
       <p id="fg-s">${again ? 'Ready when you are.' : cfg.sentence}</p>
       <button class="fg-go">${icon('play')}Show me around</button><small>${esc(cfg.length || 'One minute, with sound and subtitles')}</small>
-      <button class="fg-alone">Explore alone</button></div>`);
+      ${cfg.watch ? '' : '<button class="fg-alone">Explore alone</button>'}</div>`);
     document.body.append(card);
     bubble.hidden = true;
     const close = () => { card?.remove(); card = null; removeEventListener('keydown', key); };
     const alone = () => { tally('alone'); close(); bubble.hidden = false; saw(); cfg.onSkip?.(); };
-    const key = (e) => { if (e.key === 'Escape') alone(); };
+    const key = (e) => { if (e.key === 'Escape' && !cfg.watch) alone(); };
     addEventListener('keydown', key);
     card.querySelector('.fg-go').onclick = () => { close(); start(); };
-    card.querySelector('.fg-alone').onclick = alone;
+    if (!cfg.watch) card.querySelector('.fg-alone').onclick = alone;
     card.querySelector('.fg-go').focus({ preventScroll: true, focusVisible: false });
   }
 
@@ -132,7 +135,7 @@ export function createGuide(cfg) {
 
   function begin(canPlay) {
     tally('tour');
-    const lines = STEPS.flatMap(([id, title], step) => data.script.steps[id].lines.map((text, i, all) => ({
+    const lines = steps.flatMap(([id, title], step) => data.script.steps[id].lines.map((text, i, all) => ({
       key: `${id}-${i + 1}`, id, title, step, text, last: i === all.length - 1, act: cfg.stage[id]?.[i] || {},
     })));
     const T = {
@@ -146,7 +149,7 @@ export function createGuide(cfg) {
       <div class="fg-main">
         <span class="fg-face">${portrait()}</span>
         <div class="fg-body">
-          <div class="fg-top"><ol class="fg-dots" aria-hidden="true">${STEPS.map(() => '<li><i></i></li>').join('')}</ol><span class="fg-step"></span></div>
+          <div class="fg-top"><ol class="fg-dots" aria-hidden="true">${steps.map(([, t], k) => (cfg.watch ? `<li><i></i><button data-c="step" data-k="${k}" title="${esc(t)}" tabindex="-1"></button></li>` : '<li><i></i></li>')).join('')}</ol><span class="fg-step"></span></div>
           <p class="fg-sub"></p>
         </div>
         <button class="fg-x" aria-label="Close the guide">×</button>
@@ -157,7 +160,7 @@ export function createGuide(cfg) {
         <button data-c="hood" class="fg-tab" aria-expanded="false" aria-controls="fg-hood">${icon('code')}<span>Under the hood</span></button>
         <button data-c="next" class="fg-next">Next</button>
       </div>
-      <div class="fg-end" hidden><button data-c="try" class="fg-next">Try it yourself</button><button data-c="again">Watch again</button>
+      <div class="fg-end" hidden>${cfg.watch ? '<button data-c="again" class="fg-next">Watch again</button>' : '<button data-c="try" class="fg-next">Try it yourself</button><button data-c="again">Watch again</button>'}
         ${(cfg.more || []).map((m) => (m.href ? `<a href="${esc(m.href)}">${esc(m.label)}</a>` : `<button data-c="more" data-k="${esc(m.key)}">${esc(m.label)}</button>`)).join('')}
         <a class="fg-talk" href="/?from=${esc(cfg.id)}#contact">Talk to Luca</a></div>`);
     box.querySelector('.fg-talk').onclick = () => tally('talk');
@@ -192,7 +195,7 @@ export function createGuide(cfg) {
       T.seen.add(i);
       fill(sub, l.text.split(' ').map((w) => `<span>${esc(w)}</span>`).join(' '));
       sub.toggleAttribute('data-new', true); void sub.offsetWidth; sub.removeAttribute('data-new');
-      fill($('.fg-step'), `<b>${l.step + 1} of ${STEPS.length}</b> ${l.title}`);
+      fill($('.fg-step'), `<b>${l.step + 1} of ${steps.length}</b> ${l.title}`);
       box.querySelectorAll('.fg-dots li').forEach((d, k) => { d.className = k < l.step ? 'done' : k === l.step ? 'on' : ''; });
       if (T.hood) drawHood();
       buttons();
@@ -374,6 +377,7 @@ export function createGuide(cfg) {
       const c = b.dataset.c;
       if (!c) leave('exit');
       else if (c === 'next') next(); else if (c === 'back') back(); else if (c === 'pause') pause(); else if (c === 'hood') toggleHood();
+      else if (c === 'step') { if (T.hood) toggleHood(false); go(lines.findIndex((l) => l.step === +b.dataset.k)); }
       else if (c === 'sound') { T.sound = !T.sound; store('guide-sound', T.sound ? 'on' : 'off'); if (T.sound && T.phase === 'read') return go(T.i + 1); hush(); }
       else leave(c === 'more' ? b.dataset.k : c);
     };

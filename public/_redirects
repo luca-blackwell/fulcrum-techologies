@@ -3,3 +3,7 @@
 /work     /#work     301
 /work.html /#work    301
 /img/og-demo.jpg /img/og-corva.jpg 301
+/sentinel/report /sentinel/ 301
+/sentinel/report/ /sentinel/ 301
+/sentinel/alert /sentinel/ 301
+/sentinel/alert/ /sentinel/ 301
