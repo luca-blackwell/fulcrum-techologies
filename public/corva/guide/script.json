@@ -24,14 +24,16 @@
         "It helps to stop the water, finds a free plumber, and books the visit.",
         "The same brain answers the website chat, and it knows how to handle doubts.",
         "Customers can also send a photo. It sees what's broken, and what it costs.",
+        "Every van is on a live map. There's a crash ahead, so the AI changes a route.",
+        "In an emergency, it knows who is closest, and who has the parts.",
         "If the job needs a duct, their own small factory makes it.",
         "When a machine stops, the AI plans the whole week again, in a blink.",
         "To sell more, it finds companies that need help, and the right person there.",
         "It writes each email from one real fact, and checks it like a strict editor.",
         "It also writes the posts and the offers, and it plans films like this one."
       ],
-      "hood": "Text goes through an intent model of 51,505 weights with hashed letter groups, then tools with fixed inputs, then a check that every price has a source. The workshop planner was trained on 9,600 simulated weeks and searches 260 plans around its own choice.",
-      "files": "ai/brain.js · ai/photo.js · shop/engine.js · sales/finder.js"
+      "hood": "Text goes through an intent model of 51,505 weights with hashed letter groups, then tools with fixed inputs, then a check that every price has a source. The map is 30,196 stretches of real street with shortest paths and a vehicle routing search on top. The workshop planner was trained on 9,600 simulated weeks and searches 260 plans around its own choice.",
+      "files": "ai/brain.js · ai/photo.js · shop/engine.js · sales/finder.js · map/plan.js"
     },
     "decide": {
       "lines": [

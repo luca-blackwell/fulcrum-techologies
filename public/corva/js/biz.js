@@ -3,6 +3,8 @@
 // jobs, check-ins and parts the rest of the system uses, so nothing is typed in
 // twice.
 
+import { xy } from './map/net.js';
+import { HQ, NEW, PLACES } from './places.js';
 import { db, TODAY, DAY, IND, CATALOG, defaultParts, person, sameDay } from './data.js';
 
 export const BURDEN = 1.3; // payroll taxes, insurance and benefits on top of the hourly rate
@@ -92,26 +94,8 @@ export function cashForecast(weeks = 8) {
 }
 
 // ---------- map ----------
-// A stylized map of Austin. Every site gets a fixed spot from its address.
-export const YARD = { x: 0.62, y: 0.58, name: `${IND.company.split(' ')[0]} yard` };
-export function spot(site) { const h = hash(site.address); return { x: 0.08 + (h % 1000) / 1000 * 0.84, y: 0.1 + ((h >>> 10) % 1000) / 1000 * 0.78 }; }
+// Where a customer is in Austin. The map is 22 miles across, y runs south.
+const KM = 22 * 1609.344, geo = ([, lon, lat], key) => { const [x, y] = xy(lon, lat); return { x: 0.5 + x / KM, y: 0.5 - y / KM / 0.6, key, lon, lat }; };
+export const YARD = { ...geo(HQ, 'hq'), name: 'Corva HQ' };
+export function spot(site) { if (PLACES[site.id]) return geo(PLACES[site.id], site.id); const n = hash(site.address) % NEW.length; return geo(NEW[n], 'n' + n); }
 
-export function whereIs(techId, sites, now = Date.now()) {
-  const js = db.jobs.filter((j) => j.techId === techId && sameDay(j.start, TODAY) && j.status !== 'cancelled').sort((a, b) => a.start.localeCompare(b.start));
-  const at = (j) => spot(sites(j));
-  const end = (j) => (j.doneAt ? new Date(j.doneAt).getTime() : new Date(j.start).getTime() + j.hours * 3600000);
-  const onSite = js.find((j) => j.status === 'in_progress' || (j.status === 'scheduled' && new Date(j.start) <= now && end(j) > now && !j.id.startsWith('J-2048')));
-  if (onSite) return { ...at(onSite), state: 'site', job: onSite, route: js };
-  const next = js.find((j) => j.status === 'scheduled' && new Date(j.start) > now);
-  const prev = [...js].reverse().find((j) => DONE.includes(j.status) || end(j) <= now);
-  const from = prev ? at(prev) : YARD;
-  if (next) {
-    const leave = prev ? end(prev) : new Date(next.start).getTime() - 3600000;
-    const arrive = next.enRoute ? new Date(next.enRoute.eta).getTime() : new Date(next.start).getTime();
-    const f = Math.min(1, Math.max(0, (now - leave) / Math.max(1, arrive - leave)));
-    const to = at(next);
-    if (f <= 0 || (!next.enRoute && arrive - now > 50 * 60000)) return { ...from, state: prev ? 'idle' : 'yard', next, route: js };
-    return { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f, state: 'driving', next, eta: arrive, route: js };
-  }
-  return { ...(prev ? at(prev) : YARD), state: js.length ? 'finished' : 'yard', route: js };
-}

@@ -164,7 +164,7 @@ export function openAlerts() {
   o.querySelector('#cx').onclick = closeOverlay;
   o.querySelectorAll('[data-al]').forEach((b) => (b.onclick = () => {
     const a = list[+b.dataset.al]; closeOverlay();
-    if (a.job) X.openJob(a.job); else if (a.quote) { X.route('quotes'); X.openQuote(a.quote); } else if (a.route) { if (a.route === 'schedule') X.S.sched = 'timeline'; X.route(a.route); }
+    if (a.job) X.openJob(a.job); else if (a.quote) { X.route('quotes'); X.openQuote(a.quote); } else if (a.route) { X.route(a.route); }
   }));
 }
 

@@ -626,8 +626,8 @@ button.rkr{cursor:pointer}button.rkr:hover{background:var(--hover)}
 .slot.on{border-color:var(--ink);background:var(--ink);color:#fff}.slot.on small{color:#ccc}
 .or{display:flex;align-items:center;gap:8px;color:var(--faint);font-size:11.5px}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
 .track{position:relative;border-radius:10px;overflow:hidden}
-.track svg{display:block;width:100%;height:auto}
-.track .me{transition:transform 1s linear}
+.track canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;background:#e9ecf0}
+.track .me{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:0;transition:left 1s linear,top 1s linear}
 .track .eta{position:absolute;left:8px;bottom:8px;background:#fff;border-radius:8px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:grid;font-size:11.5px;color:var(--mute)}
 .track .eta b{font-size:16px;color:var(--ink)}
 .opts{display:grid;gap:6px}

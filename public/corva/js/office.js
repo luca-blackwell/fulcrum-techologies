@@ -11,20 +11,20 @@ import { briefCard, wireBrief, stopBrief } from './ai/brief.js';
 
 const ROLES = {
   owner: { user: 'u1', label: 'Owner', routes: '*', assign: true, money: true },
-  dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'ask', 'quotes', 'jobs', 'schedule', 'contracts', 'customers', 'team', 'stock', 'assets', 'timesheets', 'automations', 'reviews', 'ai', 'desk', 'shop', 'leads', 'outreach', 'content'], assign: true, money: false },
+  dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'ask', 'quotes', 'jobs', 'map', 'schedule', 'contracts', 'customers', 'team', 'stock', 'assets', 'timesheets', 'automations', 'reviews', 'ai', 'desk', 'shop', 'leads', 'outreach', 'content'], assign: true, money: false },
   finance: { user: 'u4', label: 'Finance', routes: ['dash', 'ask', 'quotes', 'jobs', 'contracts', 'customers', 'stock', 'assets', 'invoices', 'profit', 'timesheets', 'reports', 'automations', 'reviews', 'ai', 'shop', 'bills', 'chase', 'audit', 'integrations'], assign: false, money: true },
 };
 const NAV = [
   ['dash', 'Dashboard', 'home'], ['ask', 'Ask Corva', 'spark'],
   ['-', 'AI'], ['ai', 'AI team', 'team'], ['desk', 'Receptionist', 'phone'],
-  ['-', 'Work'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule & map', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'], ['assets', 'Equipment', 'tool'], ['shop', 'Workshop', 'factory'],
+  ['-', 'Work'], ['map', 'Live map', 'pin'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'], ['assets', 'Equipment', 'tool'], ['shop', 'Workshop', 'factory'],
   ['-', 'Sales'], ['leads', 'Leads', 'target'], ['outreach', 'Outreach', 'msg'], ['content', 'Content & video', 'film'],
   ['-', 'Finance'], ['invoices', 'Invoices', 'inv'], ['chase', 'Get paid', 'clock'], ['bills', 'Supplier bills', 'doc'], ['profit', 'Profit & cash', 'trend'], ['timesheets', 'Timesheets & payroll', 'clock'], ['reports', 'Reports', 'chart'],
   ['-', 'Growth'], ['automations', 'Automations', 'gear'], ['reviews', 'Reviews', 'star'],
   ['-', 'Admin'], ['audit', 'Audit log', 'hist'], ['integrations', 'Integrations', 'plug'],
 ];
 
-export const S = { role: 'owner', route: 'dash', sel: null, filter: 'all', q: '', stress: null, day: 0, sched: 'timeline' };
+export const S = { role: 'owner', route: 'dash', sel: null, filter: 'all', q: '', stress: null, day: 0 };
 let root, mbody;
 const role = () => ROLES[S.role];
 const me = () => person(role().user);
@@ -32,7 +32,7 @@ const can = (r) => role().routes === '*' || role().routes.includes(r);
 // The newer screens are loaded the first time someone opens them, so the demo
 // starts as fast as it did without them.
 const CTX = {};
-const LAZY = { ai: () => import('./ai/p-team.js'), desk: () => import('./ai/p-desk.js'), shop: () => import('./shop/p-shop.js'), leads: () => import('./sales/p-leads.js'), outreach: () => import('./sales/p-outreach.js'), content: () => import('./sales/p-content.js'), bills: () => import('./ai/p-bills.js'), chase: () => import('./ai/p-chase.js') };
+const LAZY = { map: () => import('./map/p-map.js'), ai: () => import('./ai/p-team.js'), desk: () => import('./ai/p-desk.js'), shop: () => import('./shop/p-shop.js'), leads: () => import('./sales/p-leads.js'), outreach: () => import('./sales/p-outreach.js'), content: () => import('./sales/p-content.js'), bills: () => import('./ai/p-bills.js'), chase: () => import('./ai/p-chase.js') };
 const loaded = {};
 export async function openPage(r) {
   if (!loaded[r]) { const m = await LAZY[r](); m.bind(CTX); loaded[r] = m; }
@@ -120,7 +120,6 @@ function drawMain() {
     mbody.innerHTML = `<div class="lockpage">${ic('lock')}<b>${esc(me().name)} can't see this page</b>${role().label} accounts don't have access to ${NAV.find((n) => n[0] === S.route)[1].toLowerCase()}. Switch to the owner in the bottom left to see it.</div>`;
     return;
   }
-  if (S.route !== 'schedule' || S.sched !== 'map') ops.stopMap();
   for (const [r, m] of Object.entries(loaded)) if (r !== S.route) m.leave?.();
   if (LAZY[S.route]) return lazy(S.route);
   ({ dash, jobs, schedule, customers, team, invoices, reports, audit, integrations, quotes: ops.quotes, contracts: ops.contracts, stock: ops.stock, timesheets: ops.timesheets, profit: ops.profit, assets: grow.assets, automations: grow.automations, reviews: grow.reviewsPage, ask: grow.askPage })[S.route]();
@@ -402,16 +401,9 @@ export function newJob(prefill = {}) {
 // ---------- schedule ----------
 function schedule() {
   const day = new Date(TODAY.getTime() + S.day * DAY);
-  const tg = `<div class="chips seg"><button class="chip ${S.sched === 'timeline' ? 'on' : ''}" data-sv="timeline">Timeline</button><button class="chip ${S.sched === 'map' ? 'on' : ''}" data-sv="map">${ic('pin')}Live map</button></div>`;
-  if (S.sched === 'map') {
-    header('Schedule', tg);
-    root.querySelectorAll('[data-sv]').forEach((b) => (b.onclick = () => { S.sched = b.dataset.sv; ops.stopMap(); schedule(); }));
-    mbody.innerHTML = '<div id="mapbox"></div>';
-    ops.map(mbody.querySelector('#mapbox'));
-    return;
-  }
+  const tg = `<button class="btn sm" id="lm">${ic('pin')}Live map</button>`;
   header('Schedule', `${tg}${role().assign ? `<button class="btn sm" id="opt" title="Put each route in the shortest order">${ic('route')}Optimize routes</button>` : ''}<button class="btn sm" id="dp">‹</button><button class="btn sm" id="dt">Today</button><button class="btn sm" id="dn">›</button><span class="muted">${day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`);
-  root.querySelectorAll('[data-sv]').forEach((b) => (b.onclick = () => { S.sched = b.dataset.sv; schedule(); }));
+  root.querySelector('#lm').onclick = () => route('map');
   root.querySelector('#dp').onclick = () => { S.day--; schedule(); };
   root.querySelector('#dn').onclick = () => { S.day++; schedule(); };
   root.querySelector('#dt').onclick = () => { S.day = 0; schedule(); };

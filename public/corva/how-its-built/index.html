@@ -282,6 +282,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
       <p>Corva ranks who should take a job, puts each day's stops in the shortest order, offers clients real open times, flags what needs attention and answers plain questions like "who owes us more than $1,000?". Every suggestion shows its reasons, and a person presses the button.</p>
+      <p>The live map shows 18 vans on the real streets of Austin. The planner decides who goes where and in what order. When there is a crash, a parade, a storm, an emergency or a visit that runs long, it plans the rest of the day again and drafts the texts to the customers.</p>
       <p class="why">This part uses no AI model. It's rules and arithmetic on the live data, so it always gives the same answer. The parts that do use AI are in the next section.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
       <ul>
@@ -289,9 +290,13 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
         <li><b>Routes</b>: nearest neighbor, then 2-opt until no reversal shortens the tour. Started and fixed jobs are anchors; start times are recomputed from drive times on a 15-minute grid.</li>
         <li><b>Booking</b>: the same dispatch check run over every open hour for the next six working days, best three per day.</li>
         <li><b>Ask Corva</b>: a small intent parser (amounts, days, times, names) that maps to one of a fixed set of queries and prints its steps. Role rules still apply.</li>
+        <li><b>Street network</b>: 21,351 junctions and 30,196 stretches from Overture Maps and OpenStreetMap, with one-way streets, speed limits and turn delays, packed into 414 KB. Dijkstra with a binary heap reaches every junction in about 13 ms; the Reach layer runs it live from all vans at once.</li>
+        <li><b>Live map planning</b>: a vehicle routing problem with time windows and skills, solved by ruin and recreate with simulated annealing. When something happens, everything already done or on the road is frozen, the affected streets are slowed or closed, and only the rest is searched again. The penalty for a late customer is higher than for extra miles.</li>
+        <li><b>The day on the map</b> is simulated and was planned beforehand with this same code, so it always plays the same way. "As booked" is the same 68 visits given to whoever was free, with the same events.</li>
+        <li><b>Drawing</b>: one draw call per street class in WebGL, line widths set in the vertex shader, vans and stops instanced.</li>
         <li><b>Automations, reviews, equipment</b>: new record types (<code>autos</code>, <code>runs</code>, <code>reviews</code>) added to <code>guard.js</code>, so the server accepts exactly these and nothing else.</li>
       </ul>
-      <span class="src">public/corva/js/smart.js · route.js · grow.js</span></div>
+      <span class="src">public/corva/js/smart.js · route.js · grow.js · map/net.js · map/plan.js · map/scene.js</span></div>
   </div>
   <div class="lab" id="lab-route">
     <div class="lh"><span class="t"><i></i>Live lab: shortest route</span><span class="hint">The same route code the schedule uses, on stops you can shuffle.</span><span class="sp"></span><button class="lbtn" id="r-more">Add a stop</button><button class="lbtn" id="r-new">New stops</button></div>
@@ -358,17 +363,18 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
       <li>Roles, audit log, undo, security rules, rate limits and the tamper check</li>
       <li>The AI models, their limits, the approvals and the practice tests</li>
       <li>The workshop planner, the invoice reader and every forecast</li>
+      <li>The streets of Austin, the drive times and the route planner</li>
     </ul></div>
     <div><h3>Simulated, and labeled</h3><ul>
       <li>Stripe runs in test mode with the public test card</li>
       <li>QuickBooks, Xero and Gusto syncs are shown, not sent</li>
-      <li>The map is a drawing of Austin, positions come from the schedule</li>
+      <li>The vans, the crash, the parade and the storm on the live map are made up. The streets, parks and buildings are real</li>
       <li>Texts appear in the portal instead of going to a phone</li>
       <li>Past reviews and equipment are generated with the company; new ones are yours</li>
       <li>Calls, voices and the sales film are recorded with AI voices. No phone line is connected</li>
       <li>New companies, their email addresses and the data providers are made up. No email or post leaves this page</li>
       <li>Emails and posts are built from sentences we wrote. The Higgsfield shots are written, not generated</li>
-      <li>Routes use straight lines × 1.3 and 28 mph, not live traffic</li>
+      <li>Drive times use the real streets with typical speeds, not live traffic</li>
       <li>No login, so anyone can try every role</li>
     </ul></div>
   </div>

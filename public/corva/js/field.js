@@ -1,11 +1,12 @@
 import { db, TODAY, DAY, IND, CATALOG, defaultParts, STATUS_LABEL, updateJob, on, fmtTime, esc, customer, site, sameDay, person } from './data.js';
 import { safeImg } from './guard.js';
 import { ic, toast } from './ui.js';
+import { spot } from './biz.js';
 import { trace } from './trace.js';
 import * as live from './live.js';
 import { createRec, nextId } from './data.js';
 import { helpBtn, helpSheet, wireHelp } from './ai/field-help.js';
-import { assetsAt, assetState, FINDINGS } from './smart.js';
+import { driveMin, assetsAt, assetState, FINDINGS } from './smart.js';
 
 const TECH = 't1';
 const ME = () => person(TECH).name.split(' ')[0];
@@ -171,7 +172,8 @@ function submit(jobId, patch, label) {
 }
 
 function onMyWay(j) {
-  const eta = new Date(Date.now() + 15 * 60000); eta.setMinutes(Math.ceil(eta.getMinutes() / 5) * 5, 0, 0);
+  // Mike's day starts at another customer; from there it is a real drive across town.
+  const eta = new Date(Date.now() + driveMin(spot({ id: 's2-0' }), spot(site(j))) * 60000); eta.setMinutes(Math.ceil(eta.getMinutes() / 5) * 5, 0, 0);
   submit(j.id, { enRoute: { t: new Date().toISOString(), eta: eta.toISOString() } }, 'is on the way');
   if (F.online) toast(`${esc(customer(j.customerId).contact.split(' ')[0])} got a text with your arrival time`);
 }

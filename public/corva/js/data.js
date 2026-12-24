@@ -2,6 +2,8 @@
 // every visitor sees the same believable history. Everything a visitor changes
 // is an event, replayed on top of the seed.
 
+import { PLACES } from './places.js';
+import { VISITS } from './map/today.js';
 import { COMPANY } from './company.js';
 import { seedMore } from './seed-more.js';
 import { trace } from './trace.js';
@@ -87,6 +89,7 @@ function buildSeed() {
       else if (d === 0) status = start.getTime() + svc.hrs * 3600000 < now ? 'done' : start.getTime() < now ? 'in_progress' : 'scheduled';
       else status = r() < 0.9 ? 'scheduled' : 'new';
       if (r() < 0.015 && d < 0) status = 'cancelled';
+      if (d === 0) { n++; between(svc.price[0], svc.price[1]); continue; } // today comes from the planner, below
       jobs.push({
         id: 'J-' + n++, customerId: cust.id, siteId: site.id, title: svc.name,
         techId: status === 'new' ? null : tech.id, status, start: start.toISOString(), hours: svc.hrs,
@@ -97,6 +100,15 @@ function buildSeed() {
         v: 1,
       });
     }
+  }
+  // Real blocks of Austin for every address, and today's visits as the route
+  // planner left them this morning. The live map shows the same day.
+  for (const c of customers) for (const x of c.sites) if (PLACES[x.id]) x.address = PLACES[x.id][0];
+  for (const [id, siteId, name, mins, techId, m] of VISITS) {
+    const cust = customers.find((c) => c.sites.some((x) => x.id === siteId)), svc = SERVICES.find((x) => x.name === name), a = new Date(TODAY); a.setHours(0, m, 0, 0);
+    const from = a.getTime(), to = from + mins * 60000, status = to < now ? 'done' : from < now ? 'in_progress' : 'scheduled';
+    if (techId === 't1' && to > now - 30 * 60000 && from < now + 150 * 60000) continue; // Mike's next visit is always the story's
+    jobs.push({ id, customerId: cust.id, siteId, title: name, techId, status, start: a.toISOString(), hours: Math.round(mins / 6) / 10, price: Math.round((svc.price[0] + (svc.price[1] - svc.price[0]) * ((m * 7 + mins) % 100) / 100) / 5) * 5, notes: '', photos: [], signature: null, checkin: null, checklist: null, approved: true, invoiceNo: null, paidAt: null, v: 1 });
   }
   // The first customer's history, so their portal has invoices and past work.
   const first = customers[0];
