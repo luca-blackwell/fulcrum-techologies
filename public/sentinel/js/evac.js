@@ -1,18 +1,18 @@
-// Evacuation traffic, simulated car by car.
+// Evacuation, simulated car by car, with the plan as a program.
 //
-// Pine Hollow has 712 homes and one way out to the west, plus a narrow ridge
-// road to the north. When the order goes out, each household leaves when it
-// is ready (some in 5 minutes, some in 30: a measured "departure curve"),
-// drives its street to the main road and joins the traffic.
+// Pine Hollow has 712 homes, one way out to the west, and a narrow ridge road
+// to the north. Each household leaves when it is ready (some in 5 minutes, some
+// in 30) or a few minutes after a deputy knocks. Every road passes only so many
+// cars an hour and has room for so many. When more arrive a queue builds, and a
+// full road backs up into the streets behind it: a point-queue traffic model
+// with spillback, the kind used in evacuation studies.
 //
-// Every road has a capacity (cars per hour it can pass) and room for so many
-// cars. When more cars arrive than the road can pass, a queue builds, and if
-// the queue fills the road it backs up into the streets behind it. This is a
-// point-queue traffic model with spillback, the same family of model that
-// transport planners use for evacuation studies, run for about 900 cars.
+// Who gets a knock first and which road each car takes is decided by a small
+// program. An AI (Claude) wrote eight of them. Each one runs here, in full,
+// against the 100 forecast fires, and the best is the one the map plays.
 
 import { place } from './world.js';
-import { rng } from './ensemble.js';
+import { rng, TOWN } from './ensemble.js';
 
 const PINE = place('pine').p;
 export const HOMES = 712, CARS_PER_HOME = 1.27, PEOPLE = place('pine').pop;
@@ -20,7 +20,7 @@ export const HOMES = 712, CARS_PER_HOME = 1.27, PEOPLE = place('pine').pop;
 // Roads: polylines with class. Junction points are shared vertices.
 const CLASS = {
   local: { cap: 500, mph: 25, lanes: 1, name: 'Neighborhood street' },
-  arterial: { cap: 1200, mph: 45, lanes: 1, name: 'Pine Hollow Road' },
+  arterial: { cap: 1200, mph: 45, lanes: 1, name: 'Pine Hollow Road' }, // vehicles an hour in one lane
   ridge: { cap: 800, mph: 30, lanes: 1, name: 'Skyline Road' },
 };
 const STREETS = [
@@ -35,9 +35,7 @@ const MAIN = [
   { id: 'PHW', cls: 'arterial', pts: [[2.0, -2.8], [1.2, -2.7], [0.4, -2.6], [-1.6, -2.3], [-3.7, -2.6]] },
   { id: 'SKY', cls: 'ridge', pts: [[2.0, -2.8], [1.75, -2.467], [1.6, -2.267], [1.4, -2.0], [1.6, -1.2], [2.2, 0.2], [2.0, 1.6], [1.0, 3.3]] },
 ];
-// Where a car counts as safe: well clear of the fire, on the way to the shelter.
 const SINKS = { west: [-3.7, -2.6], north: [1.0, 3.3] };
-const SAFE = { west: [-1.6, -2.3], north: [2.2, 0.2] };
 export const SHELTER = { west: 'Calder High School', north: 'Ridge Road shelter at Valley East' };
 
 const key = p => p[0].toFixed(3) + ',' + p[1].toFixed(3);
@@ -78,94 +76,140 @@ function path(from, to) {
   return out;
 }
 
-// Households along their streets, with a departure delay each (lognormal: median 11 min).
+// Households along their streets. The time to get ready is lognormal: half leave within 11 minutes.
 function households(seed = 712) {
   const r = rng(seed), out = [];
   const g = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+  let home = -1;
   for (const s of STREETS) {
     const L = s.pts.slice(1).reduce((acc, p, i) => acc + Math.hypot(p[0] - s.pts[i][0], p[1] - s.pts[i][1]), 0);
     for (let h = 0; h < s.homes; h++) {
-      const at = (h + 0.5) / s.homes * L * 0.95;
-      const cars = r() < CARS_PER_HOME - 1 ? 2 : 1;
-      const delay = Math.min(75, Math.exp(Math.log(11) + 0.6 * g())) * 60;
-      for (let c = 0; c < cars; c++) out.push({ street: s, at, delay: delay + c * 40 + r() * 30 });
+      const at = (h + 0.5) / s.homes * L * 0.95, cars = r() < CARS_PER_HOME - 1 ? 2 : 1, ready = Math.min(75, Math.exp(Math.log(11) + 0.6 * g())) * 60;
+      home++;
+      for (let c = 0; c < cars; c++) out.push({ street: s, at, home, ready: ready + c * 40 + r() * 30 });
     }
   }
   return out;
 }
 
-// Run the evacuation. plan = 'west' (everyone by Pine Hollow Road) or 'split'.
-// Returns real-time results plus car positions sampled every `sample` real seconds.
-export function simulate(plan = 'split', { sample = 7.5, maxMin = 120 } = {}) {
-  const t0 = performance.now();
+// ---------- the programs ----------
+// knock(home, now): the home with the highest answer gets the next deputy.
+// leave(car, roads, now): 'west', 'north', or a number of minutes to wait.
+// `fire` is how many minutes the home has in the worst 10 of the 100 fires.
+export const eta = road => road.drive + road.cars / road.perMin;     // minutes to get out, with the cars already on it
+const quickest = roads => (eta(roads.west) < eta(roads.north) ? 'west' : 'north');
+const NEAR = { L1: 'north', L2: 'west', L3: 'west', L4: 'west', L5: 'north', L6: 'north' };
+export const PROGRAMS = [
+  { name: 'One fixed road for each street', knock: (home, now) => -home.n, leave: (car, roads) => NEAR[car.street] },
+  { name: 'Knock where the fire comes first', knock: (home, now) => -home.fire, leave: (car, roads) => NEAR[car.street] },
+  { name: 'Send everyone west', knock: (home, now) => -home.fire, leave: () => 'west' },
+  { name: 'Each car takes the quicker road', knock: (home, now) => -home.fire, leave: (car, roads) => quickest(roads) },
+  { name: 'Open a second lane west', lane: 20, knock: (home, now) => -home.fire, leave: (car, roads) => quickest(roads) },
+  { name: 'North only if 5 minutes faster', lane: 20, knock: (home, now) => -home.fire, leave: (car, roads) => (eta(roads.north) + 5 < eta(roads.west) ? 'north' : 'west') },
+  { name: 'Western homes wait their turn', lane: 20, knock: (home, now) => -home.fire, leave: (car, roads) => (car.x < 1.7 && roads.west.cars > 40 && car.fire > 30 ? 1 : quickest(roads)) },
+  { name: 'Homes with two cars first', lane: 20, knock: (home, now) => 4 * home.cars.length - home.fire, leave: (car, roads) => quickest(roads) },
+];
+const DEPUTIES = 4, KNOCK = 45, PACK = 180;     // deputies, seconds at each door, seconds to get in the car after it
+
+// ---------- the simulation ----------
+const PATHS = {};
+const pathsOf = s => PATHS[s.id] || (PATHS[s.id] = { west: path(s.pts[0], SINKS.west), north: path(s.pts[0], SINKS.north) });
+const minutesOf = p => p.reduce((a, L) => a + L.len / L.v, 0) / 60;
+const on = (L, s) => { const u = L.len ? s / L.len : 0; return [L.a.p[0] + (L.b.p[0] - L.a.p[0]) * u, L.a.p[1] + (L.b.p[1] - L.a.p[1]) * u]; };
+const skipTo = (p, s) => { let k = 0; while (k < p.length - 1 && s > p[k].len) { s -= p[k].len; k++; } return [k, s]; };
+
+// Runs the evacuation with one program. `fireAt(x, y)` is the forecast in minutes
+// from the order. Returns where every car is, `sample` seconds apart.
+export function simulate(prog, fireAt, { sample = 7.5, maxMin = 120, seed = 712 } = {}) {
   const { links } = net();
-  const H = households();
-  const cars = H.map((h, i) => {
-    const dir = plan === 'west' ? 'west' : h.street.split;
-    const start = h.street.pts[0];
-    const p = path(start, SINKS[dir]);
-    // Start part-way along the street, at the house.
-    let skip = h.at, k = 0;
-    while (k < p.length - 1 && skip > p[k].len) { skip -= p[k].len; k++; }
-    return { i, dir, path: p, k, s: skip, t: h.delay, state: 0, safeAt: null, outAt: null };
+  const cars = households(seed).map((h, i) => {
+    const [k, s] = skipTo(pathsOf(h.street).west, h.at), p = on(pathsOf(h.street).west[k], s);
+    return { i, home: h.home, street: h.street, at: h.at, p0: p, fire: fireAt(...p), t: h.ready, state: 0, dir: null, path: null, k: 0, s: 0, outAt: null };
   });
-  const occ = new Int32Array(links.length), budget = new Float64Array(links.length), queue = links.map(() => []);
-  const DT = 2, frames = [], counts = [];
-  let gone = 0, safe = 0, maxQ = 0, maxQroad = '';
-  const safeKey = { west: key(SAFE.west), north: key(SAFE.north) };
+  const homes = []; for (const c of cars) (homes[c.home] ??= { n: c.home, x: c.p0[0], y: c.p0[1], fire: c.fire, cars: [] }).cars.push(c);
+  const occ = new Int32Array(links.length), budget = new Float64Array(links.length), queue = links.map(() => []), busy = Array(DEPUTIES).fill(0);
+  const DT = 2, frames = [], counts = []; let gone = 0;
   for (let now = 0; now <= maxMin * 60; now += DT) {
-    for (let l = 0; l < links.length; l++) budget[l] = Math.min(budget[l] + links[l].cap * DT, 2);
-    for (const c of cars) {
-      if (c.state === 3) continue;
-      if (c.state === 0) { if (now >= c.t) { c.state = 1; occ[c.path[c.k].id]++; } else continue; }
-      const L = c.path[c.k];
-      if (c.state === 1) {
-        c.s += L.v * DT * (1 - Math.min(0.7, occ[L.id] / L.store * 0.5)); // denser road, slower cars
-        if (c.s >= L.len) { c.s = L.len; c.state = 2; queue[L.id].push(c); }
-      }
+    const min = now / 60, two = prog.lane != null && min >= prog.lane, wide = L => (two && L.road === 'PHW' ? 1.65 : 1);
+    // 1. Deputies go to the next door the program asks for.
+    for (let d = 0; d < DEPUTIES; d++) if (now >= busy[d]) {
+      let best = null, top = -Infinity;
+      for (const h of homes) if (!h.done && h.cars.some(c => c.state === 0)) { const v = prog.knock({ ...h, fire: h.fire - min }, min); if (v > top) { top = v; best = h; } }
+      if (best) { best.done = true; busy[d] = now + KNOCK; for (const c of best.cars) if (!c.state) c.t = Math.min(c.t, now + KNOCK + PACK + (c.i % 7) * 15); }
     }
-    // Discharge queues, respecting capacity and room on the next link (spillback).
+    // 2. Cars that are ready ask the program which way to go.
+    let roads = null;
+    for (const c of cars) if (c.state === 0 && now >= c.t) {
+      roads ??= { west: { perMin: (two ? 1980 : 1200) / 60, cars: cars.filter(q => q.dir === 'west' && q.state < 3).length }, north: { perMin: 800 / 60, cars: cars.filter(q => q.dir === 'north' && q.state < 3).length } };
+      for (const d of ['west', 'north']) roads[d].drive = minutesOf(pathsOf(c.street)[d]);
+      const a = prog.leave({ street: c.street.id, x: c.p0[0], y: c.p0[1], fire: c.fire - min }, roads, min);
+      if (typeof a === 'number') { c.t = now + Math.max(0.5, a) * 60; continue; }
+      c.dir = a; c.path = pathsOf(c.street)[a]; [c.k, c.s] = skipTo(c.path, c.at); c.state = 1; occ[c.path[c.k].id]++; roads[a].cars++;
+    }
+    // 3. Cars drive. A denser road is a slower one.
+    for (const c of cars) if (c.state === 1) {
+      const L = c.path[c.k]; c.s += L.v * DT * (1 - Math.min(0.7, occ[L.id] / L.store * 0.5));
+      if (c.s >= L.len) { c.s = L.len; c.state = 2; queue[L.id].push(c); }
+    }
+    // 4. Junctions let cars through, if the next road has room.
     for (let l = 0; l < links.length; l++) {
-      const q = queue[l];
+      const q = queue[l]; budget[l] = Math.min(budget[l] + links[l].cap * DT * wide(links[l]), 2);
       while (q.length && budget[l] >= 1) {
-        const c = q[0], nextL = c.path[c.k + 1];
-        if (nextL && occ[nextL.id] >= nextL.store) break;
+        const c = q[0], next = c.path[c.k + 1];
+        if (next && occ[next.id] >= next.store) break;
         q.shift(); budget[l] -= 1; occ[l]--;
-        if (!nextL) { c.state = 3; c.outAt = now; gone++; if (!c.safeAt) { c.safeAt = now; safe++; } continue; }
-        c.k++; c.s = 0; c.state = 1; occ[nextL.id]++;
-        if (!c.safeAt && key(nextL.a.p) === safeKey[c.dir]) { c.safeAt = now; safe++; }
+        if (!next) { c.state = 3; c.outAt = now; gone++; continue; }
+        c.k++; c.s = 0; c.state = 1; occ[next.id]++;
       }
-      if (q.length > maxQ) { maxQ = q.length; maxQroad = links[l].road; }
     }
     if (now % sample < DT) {
+      for (const q of queue) q.forEach((c, i) => { c.place = i; });
       const pos = new Float32Array(cars.length * 2).fill(NaN);
       cars.forEach((c, i) => {
-        if (c.state === 0 || c.state === 3) return;
-        const L = c.path[c.k];
-        let s = c.s;
-        if (c.state === 2) s = Math.max(0, L.len - queue[L.id].indexOf(c) * 0.0075);
-        const u = L.len ? s / L.len : 0;
-        // Keep the two directions of a road apart by a few metres.
-        const nx = -(L.b.p[1] - L.a.p[1]) / (L.len || 1), ny = (L.b.p[0] - L.a.p[0]) / (L.len || 1);
-        pos[i * 2] = L.a.p[0] + (L.b.p[0] - L.a.p[0]) * u + nx * 0.006;
-        pos[i * 2 + 1] = L.a.p[1] + (L.b.p[1] - L.a.p[1]) * u + ny * 0.006;
+        if (c.state === 3) return;
+        if (!c.state) { pos[i * 2] = c.p0[0]; pos[i * 2 + 1] = c.p0[1]; return; }
+        const L = c.path[c.k], [x, y] = on(L, c.state === 2 ? Math.max(0, L.len - c.place * 0.0075) : c.s);
+        pos[i * 2] = x - (L.b.p[1] - L.a.p[1]) / (L.len || 1) * 0.006; pos[i * 2 + 1] = y + (L.b.p[0] - L.a.p[0]) / (L.len || 1) * 0.006; // keep right
       });
-      frames.push(pos);
-      counts.push({ min: now / 60, left: cars.filter(c => c.state > 0).length, safe });
+      frames.push(pos); counts.push({ min, home: cars.filter(c => !c.state).length, out: gone });
     }
     if (gone === cars.length) break;
   }
-  const safeT = cars.map(c => c.safeAt ?? Infinity).sort((a, b) => a - b);
-  const clear = safeT[Math.floor(safeT.length * 0.98) - 1] / 60;
-  return {
-    plan, cars: cars.length, people: PEOPLE, frames, counts, sample, clearMin: clear, halfMin: safeT[Math.floor(safeT.length / 2)] / 60,
-    maxQ, maxQroad, ms: performance.now() - t0, byDir: { west: cars.filter(c => c.dir === 'west').length, north: cars.filter(c => c.dir === 'north').length },
-  };
+  return { cars: cars.length, frames, counts, sample, clearMin: Math.max(...cars.map(c => c.outAt ?? Infinity)) / 60, west: cars.filter(c => c.dir === 'west').length };
 }
 
-// Cached per plan.
-const cache = {};
-export const evacRun = plan => cache[plan] || (cache[plan] = simulate(plan));
+// How many people the fire reaches, at home or on the road, averaged over all fires.
+export function caught(run, orderMin, fires) {
+  const cell = run.frames.filter((_, i) => i % 4 === 0).map(f => { const o = new Int32Array(run.cars); for (let i = 0; i < run.cars; i++) o[i] = TOWN.cell(f[i * 2], f[i * 2 + 1]); return o; });
+  let cars = 0;
+  for (const fire of fires) for (let i = 0; i < run.cars; i++) for (let k = 0; k < cell.length; k++) {
+    const c = cell[k][i];
+    if (c >= 0 && fire[c] <= orderMin + k * run.sample * 4 / 60) { cars++; break; }
+  }
+  return cars / fires.length / run.cars * PEOPLE;
+}
+
+// The forecast the programs get: when the fire reaches a place in the worst 10 of 100 runs.
+export function warning(fires, orderMin) {
+  const early = new Float32Array(TOWN.w * TOWN.h);
+  for (let c = 0; c < early.length; c++) early[c] = fires.map(f => f[c]).sort((a, b) => a - b)[Math.floor(fires.length * 0.1)] - orderMin;
+  return (x, y) => { const c = TOWN.cell(x, y); return c < 0 ? 999 : early[c]; };
+}
+
+// Runs every program against every fire. A version is kept only if it is at least as good as the best so far.
+export let TRIALS = [], WINNER = null;
+export function tryAll(fires, orderMin) {
+  const look = warning(fires, orderMin), out = [];
+  let best = Infinity;
+  for (const [n, prog] of PROGRAMS.entries()) {
+    const run = simulate(prog, look), people = caught(run, orderMin, fires), kept = people <= best + 0.005;
+    if (kept) best = people;
+    out.push({ n, people, kept, run });
+  }
+  return out;
+}
+// The winner drives the cars on the map.
+export function useTrials(list) { TRIALS = list.map(t => ({ ...t, prog: PROGRAMS[t.n] })); WINNER = TRIALS.findLast(t => t.kept); }
 
 // Positions at a real-time offset (seconds) after the order.
 export function carsAt(res, sec) {

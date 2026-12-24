@@ -2,26 +2,68 @@
 // the equations, more of the code that runs, and how a full system is built.
 // tex() draws the formulas; `code` lists real functions, printed from source.
 
-import { echo, distances, glow, pixelTemp, powerFlow, headStart, harm, seal } from '../js/physics.js';
+import { echo, distances, glow, pixelTemp, powerFlow, headStart, seal } from '../js/physics.js';
 import { listen, findSmoke, sameGrain, weakest, bestNewCamera } from '../js/helpers.js';
 import { Fusion, hungarian } from '../js/fusion.js';
 import { solve, arrivals } from '../js/tdoa.js';
 import { rothermel, arrivalMap, stretch } from '../js/fire.js';
 import { members, accumulate, summarize } from '../js/ensemble.js';
-import { simulate } from '../js/evac.js';
+import { simulate, caught } from '../js/evac.js';
+import { load, conv, pool, dense } from '../js/nn.js';
+import { stare, picture, tell } from '../js/flicker.js';
+import { clues, fireIn } from '../js/sky.js';
+import { seenFire, readWind, windAfter, testFix } from '../js/windread.js';
 import { route, clearance, signalLeft, commsPath } from '../js/net.js';
 import { behavior } from '../js/intruder.js';
-import { embed, check, errors, turnShift } from '../js/faces.js';
+import { embed, check, turnShift } from '../js/faces.js';
 
 export const GROUPS = [
-  ['drones', 'Three drones at night', ['radar', 'sound', 'track', 'pilot']],
-  ['fire', 'A fire nobody has called in', ['heat', 'smoke', 'spread', 'odds']],
+  ['ai', 'AI in every part', ['steps']],
+  ['drones', 'Three drones at night', ['radar', 'flicker', 'sound', 'track', 'pilot']],
+  ['fire', 'A fire nobody has called in', ['heat', 'sky', 'smoke', 'mast', 'patch', 'spread', 'odds']],
   ['choices', 'What to do about it', ['road', 'leave', 'power', 'radio']],
   ['person', 'Someone at the fence', ['walk', 'view', 'points', 'compare', 'photo']],
   ['proof', 'Proof, and the next night', ['seal', 'gap']],
 ];
 
 export const DEEP = {
+  steps: {
+    math: [
+      ['y_{rcd} = b_d + \\sum_{i,j,k} W_{ijkd} \\, x_{r+i, c+j, k}', 'A convolution. One small window of weights W slides over the whole picture, so a pattern is found wherever it is.'],
+      ['W \\leftarrow W - η \\, \\frac{∂ L}{∂ W}', 'Learning. L is how wrong the network was. Every weight moves a little in the direction that makes L smaller, many thousands of times.'],
+    ],
+    code: [load, conv, pool, dense],
+    build: 'The networks were trained in Python with JAX, then their numbers were saved as 16 bit files that the page loads. The scripts are in the project. Physics stays next to every network: when the two disagree, the system says so.',
+  },
+  flicker: {
+    math: [
+      ['s ( t ) = \\sum_i a_i \\, e^{-i 4 π R_i ( t ) / λ}', 'The echo. Every part of the target, at its own distance R, adds a small wave. A turning blade changes R hundreds of times a second.'],
+      ['X ( f , m ) = \\sum_n s_n \\, w_{n-mH} \\, e^{-2 π i f n / N}', 'The picture. A Fourier transform of each short piece of the echo: time goes across, speed goes up.'],
+    ],
+    code: [stare, picture, tell],
+    build: 'A real one is trained on recorded echoes of many drones and birds, with rain and turning wind turbines in between. It also needs a fourth answer, "something I have never seen", so that it never guesses.',
+  },
+  sky: {
+    math: [
+      ['T = \\frac{1}{b_2} ( \\frac{k_2}{\\ln ( k_1 / L + 1 )} - b_1 )', 'From light L to temperature T. The constants come inside each NOAA file.'],
+      ['L = - w \\, [ y \\ln p + ( 1 - y ) \\ln ( 1 - p ) ]', 'What it was trained to make small. y is 1 for a fire that kept burning and 0 for a flash seen once, p is its answer, and w keeps the two kinds in balance.'],
+    ],
+    code: [clues, fireIn],
+    build: 'A full system joins this with satellites that fly lower and see smaller fires, and with cameras. Google\'s FireSat plans more than 50 satellites that see a fire of 5 by 5 meters, every 20 minutes, by about 2030.',
+  },
+  mast: {
+    math: [
+      ['L = \\frac{| w - \\hat{w} |^2}{2 s^2} + 2 \\ln s', 'It learned two things at once: the wind w, and how wrong it usually is, s. Saying "I am sure" and being wrong costs the most.'],
+      ['P ( | w - \\hat{w} | \\le q \\, s ) = 0.9', 'Checked afterwards on 8,000 new fires, so the 90% it promises is really 90%. This is called conformal calibration.'],
+    ],
+    code: [seenFire, readWind],
+    build: 'The edge of the fire comes from drones and satellites with infrared, so smoke does not hide it. A full system reads the dryness of the brush in the same way and does it again with every new picture.',
+  },
+  patch: {
+    math: [['\\text{gap} = \\frac{| m - f |}{\\sqrt{s_m^2 + s_f^2}} > 4', 'When the two are more than four times their normal error apart, that is not bad luck. One of them is broken.']],
+    code: [windAfter, testFix],
+    build: 'This is how AI engineers work now: read the logs, find the cause, write the change, run it on recorded nights, release it to a small part first and go back if anything looks worse. It can change how things are measured. It can\'t change the safety limits or its own tests.',
+  },
   radar: {
     math: [
       ['Δφ = \\frac{4 π v T}{λ} \\quad v = \\frac{λ \\, Δφ}{4 π T}', 'Speed. From one sweep to the next, a moving object turns the phase of its echo. v is speed, T the time between sweeps, λ the wavelength.'],
@@ -87,11 +129,11 @@ export const DEEP = {
   },
   leave: {
     math: [
-      ['y_i = \\min ( n_i , \\, Q , \\, \\frac{w}{v} ( n_{jam} - n_{i+1} ) )', 'Traffic, piece by piece: cars that move on are the ones waiting, or what the road can carry, or the room left ahead, whichever is smallest. This is why jams grow backwards.'],
-      ['T \\ge \\frac{\\text{cars}}{\\text{cars~per~minute}} + \\text{drive~time}', 'The check on paper. No simulation may beat this, and ours doesn\'t.'],
+      ['y_i = \\min ( n_i , \\, Q , \\, N - n_{i+1} )', 'Traffic, piece by piece: cars that move on are the ones waiting, or what the road can carry, or the room left ahead, whichever is smallest. This is why jams grow backwards.'],
+      ['T \\ge \\frac{\\text{cars}}{\\text{cars~per~minute}} + \\text{drive~time}', 'The check on paper. No plan may beat this, and none does.'],
     ],
-    code: [harm, simulate],
-    build: 'A county adds live traffic counts, tests reversing a lane, and sends the alert to each neighborhood at a different minute so the road never locks up.',
+    code: [simulate, caught],
+    build: 'Every program was also tested on 100 other fires and with another wind, so a trick that only works tonight doesn\'t win. A county adds live traffic counts and writes new versions all night, while the fire moves.',
   },
   power: {
     math: [
@@ -120,16 +162,13 @@ export const DEEP = {
     build: 'The camera that follows a person predicts where they will be when the motor arrives, because the picture is already a tenth of a second old.',
   },
   points: {
-    math: [
-      ['\\min \\sum_i | q_i - ( s R p_i + t ) |^2', 'Straighten: find the one scale s, turn R and shift t that put the eyes, nose and mouth p on fixed places q.'],
-      ['L = - \\ln \\frac{e^{s \\, \\cos ( θ + m )}}{e^{s \\, \\cos ( θ + m )} + \\sum_j e^{s \\, \\cos θ_j}}', 'How a real network learns. It must beat every other person by an extra angle m, which pushes different people apart.'],
-    ],
+    math: [['e = \\frac{f ( x )}{| f ( x ) |}', 'The list always has length 1, so only its direction matters. That makes comparing two faces a single multiplication.']],
     code: [embed],
     build: 'The network runs on the camera\'s own computer. The picture stays there, and only the numbers of people who agreed to it are stored.',
   },
   compare: {
     math: [['P ( \\text{any~false~match} ) = 1 - ( 1 - p )^N', 'Why the list must be short. With 1 mistake in a million per comparison, 12 staff give almost no false matches. A list of a million people gives one 63% of the time.']],
-    code: [check, errors],
+    code: [check],
     build: 'The line is chosen from thousands of pairs of different people filmed by the same cameras, never by feel.',
   },
   photo: {

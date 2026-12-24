@@ -10,10 +10,10 @@ import { IGNITION, WIND, NONE, burnStats } from './fire.js';
 import { evacMask } from './evac-area.js';
 import { $, esc, clock, compass } from './util.js';
 import { ENS } from './ensemble.js';
-import { evacRun, carsAt } from './evac.js';
+import { WINNER, carsAt } from './evac.js';
 import { look, toLocal } from './sat.js';
 import { INSIDE } from './intruder.js';
-import { mountCard, forecast, warmUp } from './how.js';
+import { mountCard, forecast, warmUp, loadAI, wind, MAST } from './how.js';
 import { createGuide } from '/guide/guide.js';
 
 const S = { t: 1, u: 0, spot: null, card: null, layers: {} };
@@ -23,7 +23,7 @@ const small = () => innerWidth < 820;
 let dirty = true;
 
 (async function boot() {
-  await loadTerrain();
+  await Promise.all([loadTerrain(), loadAI()]);
   M.init($('#map'));
   run();
   buildStatics();
@@ -42,6 +42,7 @@ const COUNTY = [-1.2, 0.2, 17, 0.75, -0.45];
 const PLANT = [-4.4, -1.6], CAR = [-3.73, -2.3], HOMES = [2.0, -2.8], RELAY = [2.2, -2.3], HOSPITAL = [1.6, -1.2];
 const YARD = [-4.42, -1.93, 1.7, 0.75, -0.1], SEA = [-6.4, -1.0, 4.6, 0.8, -1.1], AREA = [-3.9, -1.5, 5.4, 0.6, -0.5];
 const FIRE = [3.6, -3.4, 7, 0.8, -0.3], TOWN = [1.4, -2.6, 7, 0.8, -0.35], ENGINE = [4.2, 0.4, 13, 0.7, -0.3], LINE = [-0.6, -0.8, 11, 0.7, -0.3];
+const WX = DEVICES.find(d => d.id === 'WX-2').p;
 const walker = f => f.person?.p;
 const middle = a => (a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a.reduce((s, x) => s + x.p[1], 0) / a.length] : null);
 const drones = f => middle(f.tracks.filter(x => x.domain === 'air'));
@@ -70,20 +71,21 @@ const shown = el => (el?.style.display === 'none' ? null : el);
 const ODDS = { odds: true }, POWER = { grid: true }, RADIO = { comms: true };
 const stage = {
   what: [line('steps', 'see', 1, 2, COUNTY), line('steps', 'see', 2, 3, COUNTY, () => PLANT), line('steps', 'all', 3, 4, COUNTY)],
-  find: [line('radar', 'see', 11.5, 13, SEA, drones), line('radar', 'math', 13, 14.5, SEA, drones), line('radar', 'code', 14.5, 16, SEA, drones), line('sound', 'see', 16, 17.5, SEA, drones)],
+  find: [line('radar', 'see', 11.5, 13, SEA, drones), line('radar', 'math', 13, 14.5, SEA, drones), line('radar', 'code', 14.5, 16, SEA, drones), line('flicker', 'see', 16, 16.6, SEA, drones), line('flicker', 'math', 16.6, 17.2, SEA, drones), line('flicker', 'code', 17.2, 17.8, SEA, drones), line('sound', 'see', 17.8, 18.4, SEA, drones)],
   track: [line('track', 'see', 17, 19.5, SEA, drones), line('track', 'code', 19.5, 21.5, SEA, drones), line('track', 'math', 21.5, 23.5, SEA, drones)],
   pilot: [line('pilot', 'see', 20, 21.5, AREA, () => CAR), line('pilot', 'see', 21.5, 23, AREA, () => CAR), line('pilot', 'math', 23, 25.5, AREA, () => CAR), line('pilot', 'code', 27, 64, [-4.0, -1.0, 6, 0.8, -0.5], ours)],
-  heat: [line('heat', 'see', 77, 79.5, [1.6, -2.6, 13, 0.7, -0.35], () => IGNITION), line('heat', 'math', 79.8, 81, [1.6, -2.6, 13, 0.7, -0.35], () => IGNITION), line('heat', 'code', 81, 84, FIRE, () => IGNITION), line('smoke', 'see', 88, 90, FIRE, () => IGNITION), line('smoke', 'math', 90, 92, FIRE, () => IGNITION)],
+  heat: [line('heat', 'see', 77, 79.5, [1.6, -2.6, 13, 0.7, -0.35], () => IGNITION), line('heat', 'math', 79.8, 81, [1.6, -2.6, 13, 0.7, -0.35], () => IGNITION), line('heat', 'code', 81, 84, FIRE, () => IGNITION), line('sky', 'see', 84, 85, FIRE, () => IGNITION), line('sky', 'see', 85, 86, FIRE, () => IGNITION), line('sky', 'math', 86, 88, FIRE, () => IGNITION), line('smoke', 'see', 88, 90, FIRE, () => IGNITION), line('smoke', 'math', 90, 90.5, FIRE, () => IGNITION)],
+  wind: [line('mast', 'see', 90.5, 91.2, FIRE, () => WX), line('mast', 'see', 91.2, 91.8, FIRE, () => IGNITION), line('mast', 'code', 91.8, 92.2, FIRE, () => IGNITION), line('patch', 'code', 92.2, 92.4, FIRE), line('patch', 'see', 92.4, 92.7, FIRE), line('patch', 'math', 92.7, 93, FIRE)],
   spread: [line('spread', 'see', 92, 93, FIRE), line('spread', 'math', 93, 94, FIRE), line('spread', 'code', 94, 95, FIRE), line('odds', 'see', 95, 95.4, [2.0, -3.0, 9, 0.8, -0.3], null, ODDS), line('odds', 'math', 95.4, 95.8, [2.0, -3.0, 9, 0.8, -0.3], () => HOMES, ODDS)],
   decide: [
     line('road', 'see', 93, 93.9, ENGINE, engine), line('road', 'code', 94, 104, ENGINE, engine),
-    line('leave', 'see', 95, 97, TOWN, () => HOMES), line('leave', 'code', 97, 101, TOWN, () => HOMES), line('leave', 'math', 101, 118, TOWN, () => HOMES),
+    line('leave', 'see', 95, 96, TOWN, () => HOMES), line('leave', 'code', 96, 99, TOWN, () => HOMES), line('leave', 'see', 99, 106, TOWN, () => HOMES), line('leave', 'math', 106, 118, TOWN, () => HOMES),
     line('power', 'see', 118, 121, LINE, () => HOSPITAL, POWER), line('power', 'math', 156, 162, LINE, () => HOSPITAL, POWER),
   ],
   radio: [line('radio', 'see', 140, 143, [-0.8, -0.8, 11, 0.8, -0.2], () => RELAY, RADIO), line('radio', 'code', 143, 149, [-0.8, -0.8, 11, 0.8, -0.2], () => RELAY, RADIO)],
   notice: [line('walk', 'see', 122, 128, YARD, walker), line('walk', 'math', 128, 134, YARD, walker), line('view', 'see', 134, 137, YARD, walker), line('walk', 'code', 137, 141, YARD, walker)],
   face: [
-    line('points', 'see', 141.5, 143.4, YARD, walker), line('points', 'code', 143.4, 144, YARD, walker), line('compare', 'see', 144, 144.6, YARD, walker), line('compare', 'math', 144.6, 145.4, YARD, walker), line('compare', 'code', 145.4, 146.4, YARD, walker),
+    line('points', 'see', 141.5, 142.8, YARD, walker), line('points', 'see', 142.8, 143.4, YARD, walker), line('points', 'code', 143.4, 144, YARD, walker), line('compare', 'see', 144, 144.6, YARD, walker), line('compare', 'math', 144.6, 145.4, YARD, walker), line('compare', 'code', 145.4, 146.4, YARD, walker),
     line('photo', 'see', 147, 149.4, YARD, walker), line('photo', 'math', 149.4, 149.8, YARD, walker), line('photo', 'code', 149.8, 156, YARD, walker),
   ],
   proof: [line('seal', 'see', 160, 163, YARD, walker), line('seal', 'code', 163, 166, YARD, walker), line('gap', 'see', 178, 181, YARD)],
@@ -93,10 +95,10 @@ const guide = createGuide({
   id: 'sentinel',
   base: '/sentinel/guide/',
   watch: true,
-  steps: [['what', 'What this is'], ['find', 'Finding the drones'], ['track', 'Telling them apart'], ['pilot', 'Finding the pilot'], ['heat', 'Seeing the fire'], ['spread', 'Predicting the fire'], ['decide', 'Choosing what to do'], ['radio', 'Staying in touch'], ['notice', 'Noticing an intruder'], ['face', 'Checking the face'], ['proof', 'Proving it'], ['end', 'That was the night']],
+  steps: [['what', 'What this is'], ['find', 'Finding the drones'], ['track', 'Telling them apart'], ['pilot', 'Finding the pilot'], ['heat', 'Seeing the fire'], ['wind', 'Fixing its own code'], ['spread', 'Predicting the fire'], ['decide', 'Choosing what to do'], ['radio', 'Staying in touch'], ['notice', 'Noticing an intruder'], ['face', 'Checking the face'], ['proof', 'Proving it'], ['end', 'That was the night']],
   kicker: 'Live demo · Built by Fulcrum · all data is made up',
   sentence: '<b>Sentinel</b> is an AI that runs emergencies. Watch one night, and see how it does every step.',
-  length: 'Four minutes, with sound and subtitles',
+  length: 'Five minutes, with sound and subtitles',
   stage,
   built: '/sentinel/how-its-built/',
   more: [{ href: '/sentinel/how-its-built/', label: 'How it works' }],
@@ -229,6 +231,11 @@ function mapUpdate(f) {
     M.mark('fire', `<span class="g"></span><span class="l">Hot spot seen from space<small>could be a fire · checking</small></span>`, 'fire');
     M.placeMark('fire', IGNITION[0], IGNITION[1], 40);
   }
+  // The stuck wind sensor, and the wind the AI uses instead.
+  if (S.t >= 90.5 && S.t < 96) {
+    const fixed = S.t >= 92.5, w = fixed ? wind().use : MAST;
+    M.mark('mast', `<span class="l">${fixed ? 'Wind read from the fire' : 'Wind sensor'}<small>${Math.round(Math.hypot(w.x, w.y))} mph${fixed ? '' : ' · stuck'}</small></span>`, 'place'); M.placeMark('mast', ...DEVICES.find(d => d.id === 'WX-2').p, 40);
+  }
   // Real ground track of the heat-sensing satellite around its pass.
   if (S.t >= SATPASS.t - 6 && S.t <= SATPASS.t + 14) {
     const s = SATPASS.sat, pts = [];
@@ -243,10 +250,10 @@ function mapUpdate(f) {
     }
   }
   // Evacuation: every simulated car.
-  if (SIM.approved('P7', S.t)) {
-    const r = evacRun('split'), c = carsAt(r, (S.t - SIM.props.P7.dt) * 15);
-    M.setCars(c && c.c.left > c.c.safe - 1 ? c.pos : null);
-    if (c && c.c.left - c.c.safe > 0) { M.mark('evl', `<span class="l">${c.c.left - c.c.safe} cars leaving<small>${Math.round(c.c.safe / r.cars * 100)}% safe so far</small></span>`, 'place evac'); M.placeMark('evl', 0.9, -2.2, 60); }
+  if (WINNER && SIM.approved('P7', S.t)) {
+    const r = WINNER.run, c = carsAt(r, (S.t - SIM.props.P7.dt) * 15);
+    M.setCars(c && c.c.out < r.cars ? c.pos : null);
+    if (c && c.c.out < r.cars) { M.mark('evl', `<span class="l">${r.cars - c.c.home - c.c.out} cars on the road<small>${Math.round(c.c.out / r.cars * 100)}% safe so far</small></span>`, 'place evac'); M.placeMark('evl', 0.9, -2.2, 60); }
   } else M.setCars(null);
   spotlight(f);
   M.endMarks(); M.endDyn();
