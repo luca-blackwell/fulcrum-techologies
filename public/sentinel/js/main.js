@@ -7,10 +7,8 @@ import * as M from './map.js';
 import { run, frameAt, END, SIM, TWR3_DOWN, SATPASS } from './engine.js';
 import { PLACES, DEVICES, ROADS, GRID, FENCE, TEAMS, SUSPECT_PLATE } from './world.js';
 import { IGNITION, WIND, NONE, burnStats } from './fire.js';
-import { evacMask } from './evac-area.js';
 import { $, esc, clock, compass } from './util.js';
 import { ENS } from './ensemble.js';
-import { WINNER, carsAt } from './evac.js';
 import { look, toLocal } from './sat.js';
 import { INSIDE } from './intruder.js';
 import { mountCard, forecast, warmUp, loadAI, wind, MAST } from './how.js';
@@ -39,9 +37,9 @@ let dirty = true;
 
 // ---------------- the story ----------------
 const COUNTY = [-1.2, 0.2, 17, 0.75, -0.45];
-const PLANT = [-4.4, -1.6], CAR = [-3.73, -2.3], HOMES = [2.0, -2.8], RELAY = [2.2, -2.3], HOSPITAL = [1.6, -1.2];
+const PLANT = [-4.4, -1.6], CAR = [-3.73, -2.3], HOMES = [2.0, -2.8], RELAY = [2.2, -2.3];
 const YARD = [-4.42, -1.93, 1.7, 0.75, -0.1], SEA = [-6.4, -1.0, 4.6, 0.8, -1.1], AREA = [-3.9, -1.5, 5.4, 0.6, -0.5];
-const FIRE = [3.6, -3.4, 7, 0.8, -0.3], TOWN = [1.4, -2.6, 7, 0.8, -0.35], ENGINE = [4.2, 0.4, 13, 0.7, -0.3], LINE = [-0.6, -0.8, 11, 0.7, -0.3];
+const FIRE = [3.6, -3.4, 7, 0.8, -0.3];
 const PASS = [1.6, -2.6, 13, 0.7, -0.35], SPREAD = [2.0, -3.0, 9, 0.8, -0.3], RIDGE = [3.7, -2.2, 9, 0.8, -0.3], EDGE = [4.3, -3.4, 4.2, 0.8, -0.3], FOLLOW = [-4.0, -1.0, 6, 0.8, -0.5], COMMS = [-0.8, -0.8, 11, 0.8, -0.2];
 const WX = DEVICES.find(d => d.id === 'WX-2').p;
 const walker = f => f.person?.p;
@@ -49,7 +47,6 @@ const middle = a => (a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a
 const drones = f => middle(f.tracks.filter(x => x.domain === 'air'));
 const ours = f => { const d = f.drones.find(x => x.id === 'D-2'); return d.alt > 0 ? d.p : f.vehicle?.p; };
 const mapper = f => f.drones.find(x => x.id === 'D-3').p;
-const engine = f => f.teams.find(x => x.id === 'E41').p;
 
 // One line of the story: which card, which part of it, which minutes of the
 // night to play, and where the camera is.
@@ -70,7 +67,7 @@ function line(id, part, from, to, shot, spot, layers = {}) {
   };
 }
 const shown = el => (el?.style.display === 'none' ? null : el);
-const ODDS = { odds: true }, POWER = { grid: true }, RADIO = { comms: true };
+const ODDS = { odds: true }, RADIO = { comms: true };
 const stage = {
   what: [
     line('steps', 'see', 1, 2, COUNTY),
@@ -146,22 +143,6 @@ const stage = {
     line('odds', 'code', 95.4, 95.6, SPREAD, null, ODDS),
     line('odds', 'math', 95.6, 95.8, SPREAD, () => HOMES, ODDS),
   ],
-  decide: [
-    line('road', 'see', 93, 93.9, ENGINE, engine),
-    line('road', 'math', 94, 97, ENGINE, engine),
-    line('road', 'code', 97, 104, ENGINE, engine),
-    line('leave', 'see', 95, 96, TOWN, () => HOMES),
-    line('leave', 'code', 96, 99, TOWN, () => HOMES),
-    line('leave', 'code', 99, 103, TOWN, () => HOMES),
-    line('leave', 'math', 103, 108, TOWN, () => HOMES),
-    line('leave', 'see', 108, 118, TOWN, () => HOMES),
-    line('when', 'see', 95, 96, TOWN, () => HOMES),
-    line('when', 'math', 96, 97, TOWN, () => HOMES),
-    line('power', 'see', 118, 121, LINE, () => HOSPITAL, POWER),
-    line('power', 'math', 121, 124, LINE, () => HOSPITAL, POWER),
-    line('power', 'code', 124, 127, LINE, () => HOSPITAL, POWER),
-    line('power', 'see', 156, 162, LINE, () => HOSPITAL, POWER),
-  ],
   update: [
     line('survey', 'see', 108, 112, EDGE, mapper),
     line('survey', 'code', 112, 114, EDGE, mapper),
@@ -223,10 +204,10 @@ const guide = createGuide({
   id: 'sentinel',
   base: '/sentinel/guide/',
   watch: true,
-  steps: [['what', 'What this is'], ['find', 'Finding the drones'], ['track', 'Telling them apart'], ['pilot', 'Finding the pilot'], ['heat', 'Seeing the fire'], ['wind', 'Fixing its own code'], ['spread', 'Predicting the fire'], ['decide', 'Choosing what to do'], ['update', 'Correcting the forecast'], ['radio', 'Staying in touch'], ['notice', 'Noticing an intruder'], ['face', 'Checking the face'], ['proof', 'Proving it'], ['end', 'That was the night']],
+  steps: [['what', 'What this is'], ['find', 'Finding the drones'], ['track', 'Telling them apart'], ['pilot', 'Finding the pilot'], ['heat', 'Seeing the fire'], ['wind', 'Fixing its own code'], ['spread', 'Predicting the fire'], ['update', 'Correcting the forecast'], ['radio', 'Staying in touch'], ['notice', 'Noticing an intruder'], ['face', 'Checking the face'], ['proof', 'Proving it'], ['end', 'That was the night']],
   kicker: 'Live demo · Built by Fulcrum · all data is made up',
-  sentence: '<b>Sentinel</b> is an AI that runs emergencies. Watch one night, with the equations and the code behind every step.',
-  length: 'Twelve minutes, with sound and subtitles',
+  sentence: '<b>Sentinel</b> watches a county with AI. Follow one night, and see how each technology works inside, with its equations and code.',
+  length: 'Nine minutes, with sound and subtitles',
   hood: false,   // she says the technical part herself
   stage,
   built: '/sentinel/how-its-built/',
@@ -238,12 +219,6 @@ function card(id, part) {
   if (S.card?.id !== id) S.card = mountCard($('#how'), id);
   S.card.part(part);
 }
-// The last thing the AI decided, on the map.
-function decided() {
-  const L = SIM.events.filter(e => e.sev === 'ai' && e.kind === 'decision' && e.t <= S.t && S.t - e.t < 12).slice(-2);
-  const h = L.map(e => `<p><time>${clock(e.t, false)}</time>${esc(e.text)}</p>`).join('');
-  const el = $('#did'); if (el._h !== h) { el._h = h; el.innerHTML = h ? `<b>The AI decided</b>${h}` : ''; el.hidden = !h; }
-}
 const droneName = (tr, f) => `Drone ${f.tracks.filter(x => x.domain === 'air').findIndex(x => x.id === tr.id) + 1}`;
 
 // ---------------- the map ----------------
@@ -253,8 +228,7 @@ function buildStatics() {
   for (const l of GRID.lines) M.addStatic('grid', M.line(M.drape(l.pts, l.kv > 50 ? 40 : 18, 0.06), l.kv > 50 ? 0xa99bff : 0x7d6fe0, l.kv > 50 ? 0.9 : 0.6));
   for (const d of DEVICES.filter(d => d.kind === 'radar')) M.addStatic('sensors', M.line(M.drape(M.circle(d.p, d.range, 96), 30, 0.08), 0xffdf8a, 0.25, true));
   Object.assign(S.layers, LAYERS);
-  const area = evacMask(SIM.arr);
-  M.setOverlay((i, j) => { const k = j * G + i, a = SIM.arr[k]; return [a === NONE ? 255 : Math.min(254, Math.round(a)), 255, 128, area[k] ? 255 : 0]; });
+  M.setOverlay((i, j) => { const k = j * G + i, a = SIM.arr[k]; return [a === NONE ? 255 : Math.min(254, Math.round(a)), 255, 128, 0]; });
 }
 
 // ---------------- per-frame map update ----------------
@@ -265,8 +239,6 @@ function mapUpdate(f) {
   u.uFire.value = L.fire && known ? f.fm : -1;
   u.uPred.value = L.fire ? 1 : 0;
   u.uCov.value = 0; u.uWhat.value = 0;
-  u.uEvac.value = SIM.approved('P7', S.t) ? 1 : 0;
-  u.uEvacOk.value = SIM.approved('P7', S.t) ? 1 : 0;
   u.uContours.value = L.contours ? 1 : 0;
   u.uEns.value = L.odds && ENS && f.fm >= 0 && S.t >= 90 ? 1 : 0;
   M.windField(L.wind, WIND.from, WIND.mph);
@@ -376,12 +348,6 @@ function mapUpdate(f) {
       M.placeMark('satl', mid[0], mid[1], 900);
     }
   }
-  // Evacuation: every simulated car.
-  if (WINNER && SIM.approved('P7', S.t)) {
-    const r = WINNER.run, c = carsAt(r, (S.t - SIM.props.P7.dt) * 15);
-    M.setCars(c && c.c.out < r.cars ? c.pos : null);
-    if (c && c.c.out < r.cars) { M.mark('evl', `<span class="l">${r.cars - c.c.home - c.c.out} cars on the road<small>${Math.round(c.c.out / r.cars * 100)}% safe so far</small></span>`, 'place evac'); M.placeMark('evl', 0.9, -2.2, 60); }
-  } else M.setCars(null);
   spotlight(f);
   M.endMarks(); M.endDyn();
 }
@@ -393,7 +359,7 @@ function spotlight(f) {
 
 function loop(now) {
   const f = frameAt(Math.min(END, S.t));
-  if (dirty) { mapUpdate(f); decided(); $('#clk').textContent = clock(S.t); }
+  if (dirty) { mapUpdate(f); $('#clk').textContent = clock(S.t); }
   M.setBusy(dirty || guide.active());
   dirty = false;
   M.render(now);

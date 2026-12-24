@@ -54,10 +54,6 @@ a{color:inherit;text-decoration:none}
 #how .see,#how .live,#how .math,#how .code{opacity:.6}
 #how[data-part=see] :is(.see,.live),#how[data-part=math] :is(.math,.live),#how[data-part=code] .code,#how[data-part=all]>*{opacity:1}
 
-#did{position:absolute;left:16px;top:16px;z-index:12;max-width:min(330px,calc(100vw - var(--how) - 32px));padding:11px 14px 12px;border-radius:14px;background:rgba(12,14,20,.9);box-shadow:inset 0 0 0 1px rgba(169,155,255,.4),0 20px 40px -20px #000;animation:rise .35s cubic-bezier(.2,.8,.2,1)}
-#did b{display:block;font-size:12px;font-weight:600;color:var(--violet)}
-#did p{display:flex;gap:9px;margin-top:5px;font-size:14px;font-weight:550;line-height:1.35}
-#did time{font:12px/1.6 var(--mono);color:var(--mute)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 
 /* markers */
@@ -127,9 +123,6 @@ a{color:inherit;text-decoration:none}
   #how pre{font-size:10px}
   #how[data-part=see] .math{display:none}
   #map{inset:min(400px,calc(100dvh - var(--top) - var(--guide-h,210px) - 120px)) 0 calc(var(--guide-h,210px) - 14px) 0}
-  #did{top:calc(min(400px,100dvh - var(--top) - var(--guide-h,210px) - 120px) + 8px);left:8px;max-width:calc(100vw - 16px);padding:7px 11px 8px}
-  #did p{font-size:12.5px;margin-top:2px}
-  #did p:not(:last-child){display:none}
   .fg-box{left:50%!important;width:calc(100vw - 16px)!important}
 }
 /* a phone on its side */
@@ -141,7 +134,6 @@ a{color:inherit;text-decoration:none}
   #how .see{height:46%}
   #how[data-part=see] .math{display:none}
   #map{inset:0 var(--how) 0 0}
-  #did{top:8px;max-width:calc(100vw - var(--how) - 16px)}
   .fg-step{font-size:0}.fg-step b{font-size:12px}
   .fg-box{left:calc((100vw - var(--how)) / 2)!important;width:calc(100vw - var(--how) - 16px)!important}
 }

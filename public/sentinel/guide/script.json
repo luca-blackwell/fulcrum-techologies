@@ -2,7 +2,7 @@
   "steps": {
     "what": {
       "lines": [
-        "Hi, I'll show you around. Sentinel is an AI that runs emergencies.",
+        "Hi, I'll show you around. Sentinel watches a whole county with AI.",
         "This is the engineer's version: sensors, equations, algorithms and code.",
         "Four neural networks run next to the physics, right here in your browser.",
         "First, time. Radar answers in sixty milliseconds, radio in three hundred.",
@@ -86,24 +86,6 @@
         "But the inputs are uncertain. So it burns a hundred fires, not one.",
         "Latin hypercube sampling takes one from each slice of the bell curve.",
         "Eight in ten reach the homes between twenty four and sixty five minutes."
-      ]
-    },
-    "decide": {
-      "lines": [
-        "Now it decides. Every road has two arrival times: the truck's and the fire's.",
-        "The truck must stay ten minutes ahead. That rule is plain code, not learned.",
-        "On the short road the fire wins. On the long one there are eighteen to spare.",
-        "Then the town: seven hundred homes, nine hundred cars, and two roads out.",
-        "A plan is two functions: which door to knock on, and which road to take.",
-        "Claude wrote eight. A traffic model drives every car, jams included.",
-        "The score is how many people the fire reaches, averaged over all the fires.",
-        "Version one scores fifty five, and version eight scores twenty seven.",
-        "And when? Waiting five minutes puts forty seven more people in its way.",
-        "The night drive itself costs two, by our estimate. So the answer is now.",
-        "The fire will cut a power line too. A grid is a set of phase angles.",
-        "Power is the difference in angle over the reactance, for every line.",
-        "So it solves the grid without that line, and closes one switch beforehand.",
-        "Nine megawatts go the other way around, and the hospital never goes dark."
       ]
     },
     "update": {

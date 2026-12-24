@@ -2,18 +2,17 @@
 // the equations, more of the code that runs, and how a full system is built.
 // tex() draws the formulas; `code` lists real functions, printed from source.
 
-import { echo, distances, glow, pixelTemp, powerFlow, headStart, seal } from '../js/physics.js';
+import { echo, distances, glow, pixelTemp, seal } from '../js/physics.js';
 import { listen, findSmoke, sameGrain, weakest, bestNewCamera } from '../js/helpers.js';
 import { Fusion, hungarian } from '../js/fusion.js';
 import { solve, arrivals } from '../js/tdoa.js';
 import { rothermel, arrivalMap, stretch } from '../js/fire.js';
 import { members, accumulate, summarize } from '../js/ensemble.js';
-import { simulate, caught, waiting } from '../js/evac.js';
 import { load, conv, pool, dense } from '../js/nn.js';
 import { stare, picture, tell } from '../js/flicker.js';
 import { clues, fireIn } from '../js/sky.js';
 import { seenFire, readWind, windAfter, testFix } from '../js/windread.js';
-import { route, clearance, signalLeft, commsPath } from '../js/net.js';
+import { clearance, signalLeft, commsPath } from '../js/net.js';
 import { behavior } from '../js/intruder.js';
 import { embed, check, turnShift } from '../js/faces.js';
 import { traffic, inOrder } from '../js/bus.js';
@@ -31,7 +30,7 @@ export const GROUPS = [
   ['ai', 'AI in every part', ['steps', 'bus']],
   ['drones', 'Three drones at night', ['radar', 'doppler', 'flicker', 'sound', 'track', 'pilot']],
   ['fire', 'A fire nobody has called in', ['heat', 'pixels', 'sky', 'smoke', 'watch', 'geo', 'mast', 'patch', 'spread', 'odds', 'survey', 'hover', 'correct']],
-  ['choices', 'What to do about it', ['road', 'leave', 'when', 'power', 'radio']],
+  ['radio', 'When the tower is gone', ['radio']],
   ['person', 'Someone at the fence', ['walk', 'view', 'follow', 'points', 'compare', 'photo']],
   ['proof', 'Proof, and the next night', ['seal', 'merkle', 'gap']],
 ];
@@ -89,11 +88,6 @@ export const DEEP = {
     math: [['N_{alive} = \\frac{1}{\\sum_k w_k^2}', 'How many forecasts still really count. When this gets too low, the good ones are copied with small changes, and the forecast goes on from there. That step is called resampling.']],
     code: [edgeCells, weigh, quantile, alive],
     build: 'It runs again after every pass of the drone, and it also corrects the dryness of the brush and the wind behind each forecast. The latest research uses networks that make thousands of such fires in seconds.',
-  },
-  when: {
-    math: [['π ( b ) = \\text{go} \\quad \\text{when} \\quad C_{wait} ( b ) \\gt C_{go} ( b )', 'The general form is an optimal stopping problem: b is everything known so far, and every look costs time. Looking one step ahead is the simplest honest answer.']],
-    code: [waiting, caught],
-    build: 'Counties prepare trigger lines on the map, years before a fire: when the fire crosses this ridge, that valley leaves. The same calculation draws those lines, for every kind of wind.',
   },
   follow: {
     math: [['\\hat{θ}_{now} = \\hat{θ} + \\hat{θ}\' ( n + 1 ) Δt', 'Where the person is now, from where they were n = 3 frames ago and how fast they move. An alpha-beta filter, a small Kalman filter with fixed gains, supplies both.']],
@@ -199,27 +193,6 @@ export const DEEP = {
     math: [['w_i = \\exp ( - \\frac{d_i^2}{2 s^2} )', 'When a drone sees the real fire line, forecasts that match it count more. d is how much forecast i disagrees with the picture. The card about the forecast that corrects itself shows this step.']],
     code: [members, accumulate, summarize],
     build: 'Each forecast is independent, so a data center runs thousands at once. They are then checked against past fires: when the system says 80%, it should happen 8 times out of 10.',
-  },
-  road: {
-    math: [['T ( v ) = \\min_u [ T ( u ) + \\frac{\\text{length} ( u , v )}{\\text{speed}} ]', 'Dijkstra: the fastest time to a crossing v is the best time to a neighbor u, plus the road between them. Roads the fire gets to first are left out.']],
-    code: [headStart, route],
-    build: 'The route is worked out again whenever the forecast changes, and it always keeps a second way out for the crew.',
-  },
-  leave: {
-    math: [
-      ['y_i = \\min ( n_i , \\, Q , \\, N - n_{i+1} )', 'Traffic, piece by piece: cars that move on are the ones waiting, or what the road can carry, or the room left ahead, whichever is smallest. This is why jams grow backwards.'],
-      ['T \\ge \\frac{\\text{cars}}{\\text{cars~per~minute}} + \\text{drive~time}', 'The check on paper. No plan may beat this, and none does.'],
-    ],
-    code: [simulate, caught],
-    build: 'Every program was also tested on 100 other fires and with another wind, so a trick that only works tonight doesn\'t win. A county adds live traffic counts and writes new versions all night, while the fire moves.',
-  },
-  power: {
-    math: [
-      ['P_m = \\sum_n \\frac{θ_m - θ_n}{x_{mn}}', 'Written once for every substation, this is a set of equations. The code solves them together for the angles θ, and the angles give the power on every line.'],
-      ['f_l^{after} = f_l + D_{lk} \\, f_k', 'Losing line k moves its power to the others. The table D is worked out once, so testing every possible failure takes milliseconds. The demo solves the grid again instead, because it has only three stations.'],
-    ],
-    code: [powerFlow],
-    build: 'The utility confirms the plan with a full model that includes voltage, then switches through its own control system, which has its own safety locks.',
   },
   radio: {
     math: [
