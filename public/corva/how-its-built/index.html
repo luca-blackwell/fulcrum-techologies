@@ -312,7 +312,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
   <h2>Small models, fixed tools, clear limits.</h2>
   <div class="cols">
     <div class="plain"><span class="tag">In plain words</span>
-      <p>Eleven assistants work in Corva. Each has one job, a short list of tools and a limit in dollars. Under the limit it acts and writes down why. Above it, or when money is given away, it stops and asks a person.</p>
+      <p>Twelve assistants work in Corva. Each has one job, a short list of tools and a limit in dollars. Under the limit it acts and writes down why. Above it, or when money is given away, it stops and asks a person.</p>
       <p>The models run on your own device. Nothing you type or photograph is sent to an AI company, and the demo costs nothing to run.</p>
       <p class="why">For a client, the talking parts would use a large language model. The limits, the tools and the tests around it stay the same.</p></div>
     <div class="eng"><span class="tag">For engineers</span>
@@ -323,7 +323,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
         <li><b>Search</b>: BM25 over the handbook and the company's pages. Every answer names its page.</li>
         <li><b>Bills</b>: words with positions go in, columns are found from their titles, item codes are corrected by edit distance, and three sums have to agree before a line counts as read.</li>
       </ul>
-      <span class="src">public/corva/js/ai/brain.js · team.js · evals.js · reader.js</span></div>
+      <span class="src">public/corva/js/ai/brain.js · team.js · evals.js · reader.js · deal.js</span></div>
   </div>
   <div class="tmwrap" style="margin-top:22px"><table class="tm">
     <thead><tr><th>Model</th><th>What it is</th><th>Measured on data it never saw</th></tr></thead>
@@ -331,6 +331,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
       <tr><td>Reads a sentence</td><td>Hashed words, word pairs and letter groups, averaged, then two layers. 34 meanings, 51,505 weights in int8.</td><td>72 of 77 sentences right</td></tr>
       <tr><td>Looks at a photo</td><td>Convolutional network, 8,616 weights. The heat map shows what it looked at.</td><td>99.3% of 1,600 drawn pictures. It is not trusted with real photos and says so</td></tr>
       <tr><td>Plans the workshop</td><td>A learned dispatching policy: 14 facts per waiting order, trained by policy search on 9,600 simulated weeks, then a search around its own choice.</td><td>400 weeks: $413 average cost of being late, against $823 for the best textbook rule (ATC)</td></tr>
+      <tr><td>Bargains with suppliers</td><td>A particle filter: 400 possible suppliers, weighted by how well they explain the offers so far. Then hundreds of ways to play the remaining rounds are tried against 70 of them, and only the first move is made. The limit is checked in code, not left to the model.</td><td>1,000 simulated suppliers: 11.8% under the usual price, against 10.5% for the best simple tactic and 7.5% for meeting in the middle. In 18% there was no deal, which counts as the usual price. Never over its limit</td></tr>
       <tr><td>Chance to win a quote</td><td>Logistic regression with its reasons.</td><td>AUC 0.80 on simulated quotes</td></tr>
       <tr><td>Chance a unit fails</td><td>Logistic regression over age, service gap and repairs.</td><td>AUC 0.82 on simulated units</td></tr>
       <tr><td>Who is leaving</td><td>BG/NBD, fitted by maximum likelihood in the browser when the page opens.</td><td>Finds the two customers we made go quiet</td></tr>
@@ -372,6 +373,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
       <li>Texts appear in the portal instead of going to a phone</li>
       <li>Past reviews and equipment are generated with the company; new ones are yours</li>
       <li>Calls, voices and the sales film are recorded with AI voices. No phone line is connected</li>
+      <li>The suppliers the negotiator talks to are programs with a hidden lowest price. The sentences on both sides are ones we wrote</li>
       <li>New companies, their email addresses and the data providers are made up. No email or post leaves this page</li>
       <li>Emails and posts are built from sentences we wrote. The Higgsfield shots are written, not generated</li>
       <li>Drive times use the real streets with typical speeds, not live traffic</li>

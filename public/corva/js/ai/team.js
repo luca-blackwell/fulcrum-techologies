@@ -19,6 +19,7 @@ export const AGENTS = [
   { id: 'AG-9', key: 'keep', name: 'Customer watch', icon: 'users', does: 'Notices when a customer goes quiet and says why', tools: ['churn_risk', 'plan_call'], level: 1, limit: 0, limitText: '' },
   { id: 'AG-10', key: 'coach', name: 'Call coach', icon: 'star', does: 'Scores calls against the company scorecard and writes the follow-up', tools: ['score_call', 'write_followup'], level: 1, limit: 0, limitText: '' },
   { id: 'AG-11', key: 'field', name: 'Field assistant', icon: 'doc', does: 'Answers technicians out loud from the manuals, with the page it came from', tools: ['search_manual'], level: 2, limit: 0, limitText: '' },
+  { id: 'AG-12', key: 'buy', name: 'Negotiator', icon: 'swap', does: 'Bargains with suppliers over price, delivery and payment days, and never goes over its limit', tools: ['make_offer', 'read_offer', 'place_order'], level: 2, limit: 2500, limitText: 'Closes orders up to' },
 ];
 export const agent = (key) => AGENTS.find((a) => a.key === key || a.id === key);
 export const setting = (a) => { const s = rec('agents', a.id); return { on: s?.on ?? true, level: s?.level ?? a.level, limit: s?.limit ?? a.limit }; };
