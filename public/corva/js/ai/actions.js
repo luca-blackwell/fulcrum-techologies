@@ -33,6 +33,13 @@ export function ready() {
     return d.jobs.length;
   });
 
+  can('place_order', (d, by) => {
+    const id = nextId('pos', 'PO-');
+    createRec('pos', id, { supplier: d.supplier, lines: [{ sku: d.sku, qty: d.qty }], agreed: d.total, status: 'sent', createdAt: new Date().toISOString(), sentAt: new Date().toISOString(), receivedAt: null, auto: true, by: 'system', terms: `${d.days} days to deliver, ${d.net} days to pay` }, by, `ordered ${d.qty} × ${d.name} from ${d.supplier} for ${fmtMoney(d.total)}`);
+    logSync('QuickBooks', `Purchase order ${id} to ${d.supplier}, ${fmtMoney(d.total)}`);
+    return id;
+  });
+
   can('offer_visit', (d, by) => {
     const id = nextId('quotes', 'Q-'), lines = quoteLines(d.svc);
     createRec('quotes', id, { customerId: d.who, siteId: d.site, title: `${d.svc}, before it fails`, svc: d.svc, status: 'sent', lines, total: linesTotal(lines), request: d.note, createdAt: new Date().toISOString(), sentAt: new Date().toISOString(), validUntil: new Date(Date.now() + 30 * DAY).toISOString(), acceptedAt: null, signature: null, signedBy: null, jobId: null, assetId: d.asset, by }, by, `offered ${customer(d.who).name} a visit before the unit fails`);

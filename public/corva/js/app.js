@@ -244,6 +244,7 @@ const stageFor = {
     { async enter({ first }) { const m = (await open('map')).mapApi; await wait('#om-clock', 6000); if (first) m.show('urgent'); }, point: () => inOffice('#om-right') },
     { async enter({ first }) { const s = (await open('shop')).shopApi; if (first) s.reset(); s.play(true); toTop('.floor'); }, point: () => inOffice('.floor') },
     { async enter({ first }) { const s = (await open('shop')).shopApi; s.play(false); if (first) { s.at(200); s.tell('The press brake is down for 3 hours'); } await wait('#office .pl3', 800); el('#office .mbody').scrollTop = 0; }, point: () => inOffice('.pl3') },
+    { async enter({ first }) { const b = (await open('buy')).buyApi; if (first) b.fresh(); await wait('#office .nlanes'); }, point: () => inOffice('.nlanes') },
     { async enter({ first }) { const l = (await open('leads')).leadsApi; if (first) l.ask('Hotels with more than 50 people'); await wait('#office .ldr'); near('.funnel'); }, point: () => inOffice('.funnel'), async during({ first }) { if (first) (await openPage('leads')).leadsApi.look(); } },
     { async enter() { const o = (await open('outreach')).outreachApi; o.tab('mail'); await wait('#m-check .mcheck'); near('.mform'); }, point: () => inOffice('.mform') },
     { async enter() { const c = (await open('content')).contentApi; c.tab('film'); await wait('#f-cv'); c.quiet(); }, point: () => inOffice('.fbox') },

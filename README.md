@@ -35,6 +35,7 @@ Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro
 - `js/ai/`: the assistants. `brain.js` answers calls and chats, `kb.js` is what it may quote, `evals.js` the practice conversations it must pass, `team.js` the limits (`propose()` runs an action or stops it for a person), `predict.js` the forecasts, `reader.js` the supplier bills. Pages start with `p-` and load when opened.
 - `js/shop/`: Lineshaft inside Corva. `engine.js` simulates the workshop week and searches for plans, `w-shop.js` is the trained planner.
 - `js/sales/`: company search, emails, posts, promos and the sales video. The companies and data providers are made up and nothing is sent.
+- `js/ai/deal.js`: the negotiator (particle filter over hidden suppliers, then a search over ways to continue). `p-buy.js` is its page. `TUNE` was chosen on practice seeds 50000 and up; tests use other seeds.
 - `js/map/`: the live map. `net.js` holds the streets and shortest paths, `plan.js` the route planner, `clock.js` says where every van is at any minute, `scene.js` draws it, `p-map.js` is the page, `mini.js` the small map in the client portal. `map/*.gz` and `js/map/today.js`, `drives.js`, `js/places.js` are made by `tools/corva-map/`: `fetch.py` (Overture Maps), `build.py`, `places.py`, then `node tools/corva-map/day.mjs`, which plans the fixed day. Today's jobs in the seed come from the same day. The streets are from OpenStreetMap (ODbL), so keep the credit on the map.
 - `voice/`: recorded voices, made with `tools/corva-voice/record.py`.
 
