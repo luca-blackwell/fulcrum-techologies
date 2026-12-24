@@ -6,7 +6,7 @@
 
 Needs ffmpeg. The first run downloads the Kokoro voice model (Apache 2.0,
 about 350 MB) to ~/.cache/guide-voice. Only lines whose text changed are
-recorded again. They go in a folder with the guide's name, sophie/, with one
+recorded again, or all of them when the voice or speed changes. They go in a folder with the guide's name, sophie/, with one
 MP3 per line and a voice.json: when each word starts, and how open the mouth is 20 times a second.
 """
 import argparse
@@ -20,10 +20,11 @@ import numpy as np
 
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 CACHE = pathlib.Path.home() / ".cache/guide-voice"
-SPEED = 0.84       # about 155 words a minute: calm, and easy to read along with
+SPEED = 0.92       # calm, and easy to read along with (this voice is slow by nature)
 LOUDNESS = 0.085   # RMS of the spoken parts, the same for every line
 MOUTH_FPS = 20
-VOICE = "bf_emma"   # the name Kokoro gives this voice, not the guide's name
+BLEND = {"bf_isabella": 0.6, "af_nicole": 0.4}  # Kokoro voices mixed into hers: soft and breathy
+VOICE = "+".join(f"{v}:{w}" for v, w in BLEND.items()) + f"@{SPEED}"  # part of each line's hash
 NAME = "sophie"     # the guide
 # Names the voice gets wrong, written the way they sound. The subtitles keep the real spelling.
 SOUNDS = {"Fresnel": "Frenell", "Mahalanobis": "Maha-la-nohbis", "ArcFace": "Arkface"}
@@ -119,7 +120,8 @@ def main():
         for key in todo:  # a name spoken as two words can't be lined up: say so before recording anything
             if len(k.tokenizer.phonemize(spoken(lines[key]), "en-gb").split()) > len(lines[key].split()):
                 raise SystemExit(f"Some word is spoken as two in: {lines[key]}\nReword the line, or add it to SOUNDS.")
-        make = lambda text: k.create_timed(spoken(text), VOICE, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
+        style = sum(k.voices[v] * w for v, w in BLEND.items()).astype(np.float32)
+        make = lambda text: k.create_timed(spoken(text), style, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
         for key in todo:
             audio, rate, timings = make(lines[key])
             loud = np.abs(audio) > 0.02
