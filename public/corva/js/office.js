@@ -12,12 +12,12 @@ import { briefCard, wireBrief, stopBrief } from './ai/brief.js';
 const ROLES = {
   owner: { user: 'u1', label: 'Owner', routes: '*', assign: true, money: true },
   dispatcher: { user: 'u2', label: 'Dispatcher', routes: ['dash', 'ask', 'quotes', 'jobs', 'map', 'schedule', 'contracts', 'customers', 'team', 'stock', 'assets', 'timesheets', 'automations', 'reviews', 'ai', 'desk', 'shop', 'leads', 'outreach', 'content'], assign: true, money: false },
-  finance: { user: 'u4', label: 'Finance', routes: ['dash', 'ask', 'quotes', 'jobs', 'contracts', 'customers', 'stock', 'assets', 'invoices', 'profit', 'timesheets', 'reports', 'automations', 'reviews', 'ai', 'shop', 'bills', 'chase', 'audit', 'integrations'], assign: false, money: true },
+  finance: { user: 'u4', label: 'Finance', routes: ['dash', 'ask', 'quotes', 'jobs', 'contracts', 'customers', 'stock', 'buy', 'assets', 'invoices', 'profit', 'timesheets', 'reports', 'automations', 'reviews', 'ai', 'shop', 'bills', 'chase', 'audit', 'integrations'], assign: false, money: true },
 };
 const NAV = [
   ['dash', 'Dashboard', 'home'], ['ask', 'Ask Corva', 'spark'],
   ['-', 'AI'], ['ai', 'AI team', 'team'], ['desk', 'Receptionist', 'phone'],
-  ['-', 'Work'], ['map', 'Live map', 'pin'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'], ['assets', 'Equipment', 'tool'], ['shop', 'Workshop', 'factory'],
+  ['-', 'Work'], ['map', 'Live map', 'pin'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'jobs'], ['schedule', 'Schedule', 'cal'], ['contracts', 'Contracts', 'repeat'], ['customers', IND.customersLabel, 'bld'], ['team', 'Team', 'users'], ['stock', 'Stock', 'box'], ['buy', 'Negotiator', 'swap'], ['assets', 'Equipment', 'tool'], ['shop', 'Workshop', 'factory'],
   ['-', 'Sales'], ['leads', 'Leads', 'target'], ['outreach', 'Outreach', 'msg'], ['content', 'Content & video', 'film'],
   ['-', 'Finance'], ['invoices', 'Invoices', 'inv'], ['chase', 'Get paid', 'clock'], ['bills', 'Supplier bills', 'doc'], ['profit', 'Profit & cash', 'trend'], ['timesheets', 'Timesheets & payroll', 'clock'], ['reports', 'Reports', 'chart'],
   ['-', 'Growth'], ['automations', 'Automations', 'gear'], ['reviews', 'Reviews', 'star'],
@@ -32,7 +32,7 @@ const can = (r) => role().routes === '*' || role().routes.includes(r);
 // The newer screens are loaded the first time someone opens them, so the demo
 // starts as fast as it did without them.
 const CTX = {};
-const LAZY = { map: () => import('./map/p-map.js'), ai: () => import('./ai/p-team.js'), desk: () => import('./ai/p-desk.js'), shop: () => import('./shop/p-shop.js'), leads: () => import('./sales/p-leads.js'), outreach: () => import('./sales/p-outreach.js'), content: () => import('./sales/p-content.js'), bills: () => import('./ai/p-bills.js'), chase: () => import('./ai/p-chase.js') };
+const LAZY = { buy: () => import('./ai/p-buy.js'), map: () => import('./map/p-map.js'), ai: () => import('./ai/p-team.js'), desk: () => import('./ai/p-desk.js'), shop: () => import('./shop/p-shop.js'), leads: () => import('./sales/p-leads.js'), outreach: () => import('./sales/p-outreach.js'), content: () => import('./sales/p-content.js'), bills: () => import('./ai/p-bills.js'), chase: () => import('./ai/p-chase.js') };
 const loaded = {};
 export async function openPage(r) {
   if (!loaded[r]) { const m = await LAZY[r](); m.bind(CTX); loaded[r] = m; }

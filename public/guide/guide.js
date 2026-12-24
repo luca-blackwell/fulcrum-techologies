@@ -40,7 +40,7 @@ export const STEPS = [
   ['what', 'What this is'], ['problem', 'The problem'], ['does', 'What the system does'],
   ['decide', 'A person decides'], ['result', 'The result'], ['yours', 'Your turn'],
 ];
-const VOICE = 'emma';
+const VOICE = 'sophie';
 const SILENT_PACE = 0.8;   // subtitles without sound run at 80% speed
 const GAP = 450;           // a breath between lines
 

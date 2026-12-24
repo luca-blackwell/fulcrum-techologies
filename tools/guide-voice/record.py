@@ -2,12 +2,12 @@
 """Records the guide's voice from a demo's script.json.
 
     python3 -m venv .venv && .venv/bin/pip install -r tools/guide-voice/requirements.txt
-    .venv/bin/python tools/guide-voice/record.py public/corva/guide --voice bf_emma
+    .venv/bin/python tools/guide-voice/record.py public/corva/guide
 
 Needs ffmpeg. The first run downloads the Kokoro voice model (Apache 2.0,
 about 350 MB) to ~/.cache/guide-voice. Only lines whose text changed are
-recorded again. Each voice gets a folder with one MP3 per line and a
-voice.json: when each word starts, and how open the mouth is 20 times a second.
+recorded again. They go in a folder with the guide's name, sophie/, with one
+MP3 per line and a voice.json: when each word starts, and how open the mouth is 20 times a second.
 """
 import argparse
 import hashlib
@@ -23,8 +23,13 @@ CACHE = pathlib.Path.home() / ".cache/guide-voice"
 SPEED = 0.84       # about 155 words a minute: calm, and easy to read along with
 LOUDNESS = 0.085   # RMS of the spoken parts, the same for every line
 MOUTH_FPS = 20
+<<<<<<< HEAD
 # Names the voice gets wrong, written the way they sound. The subtitles keep the real spelling.
 SOUNDS = {"Fresnel": "Frenell", "Mahalanobis": "Maha-la-nohbis", "ArcFace": "Arkface"}
+=======
+VOICE = "bf_emma"   # the name Kokoro gives this voice, not the guide's name
+NAME = "sophie"     # the guide
+>>>>>>> origin/main
 FORMAT = "2"       # change it to force every line to be recorded again
 
 
@@ -50,6 +55,7 @@ def model():
     return Kokoro(str(timed), str(CACHE / "voices-v1.0.bin"))
 
 
+<<<<<<< HEAD
 def spoken(text):
     for name, sound in SOUNDS.items():
         text = text.replace(name, sound)
@@ -58,6 +64,10 @@ def spoken(text):
 
 def digest(text, voice):
     return hashlib.sha256(f"{FORMAT}|{voice}|{text}".encode()).hexdigest()[:12]
+=======
+def digest(text):
+    return hashlib.sha256(f"{FORMAT}|{VOICE}|{text}".encode()).hexdigest()[:12]
+>>>>>>> origin/main
 
 
 def word_starts(text, timings, phonemize):
@@ -101,24 +111,27 @@ def envelope(audio, rate):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder", type=pathlib.Path, help="folder with script.json")
-    ap.add_argument("--voice", default="bf_emma")
     a = ap.parse_args()
     script = json.loads((a.folder / "script.json").read_text())
     lines = {f"{s}-{i + 1}": t for s, step in script["steps"].items() for i, t in enumerate(step["lines"])}
-    out = a.folder / a.voice.split("_")[1]
+    out = a.folder / NAME
     out.mkdir(exist_ok=True)
     index = out / "voice.json"
     saved = json.loads(index.read_text()) if index.exists() else {}
     old = saved.get("lines", {})
-    keep = {k: old[k] for k, t in lines.items() if old.get(k, {}).get("hash") == digest(t, a.voice) and (out / f"{k}.mp3").exists()}
+    keep = {k: old[k] for k, t in lines.items() if old.get(k, {}).get("hash") == digest(t) and (out / f"{k}.mp3").exists()}
     todo = [k for k in lines if k not in keep]
     save = lambda: index.write_text(json.dumps({"speed": SPEED, "lines": {key: keep[key] for key in lines if key in keep}}, separators=(",", ":")) + "\n")
     if todo:
         k = model()
+<<<<<<< HEAD
         for key in todo:  # a name spoken as two words can't be lined up: say so before recording anything
             if len(k.tokenizer.phonemize(spoken(lines[key]), "en-gb").split()) > len(lines[key].split()):
                 raise SystemExit(f"Some word is spoken as two in: {lines[key]}\nReword the line, or add it to SOUNDS.")
         make = lambda text: k.create_timed(spoken(text), a.voice, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
+=======
+        make = lambda text: k.create_timed(text, VOICE, SPEED, "en-gb", sentence_pause=0.32, clause_pause=0.14)
+>>>>>>> origin/main
         for key in todo:
             audio, rate, timings = make(lines[key])
             loud = np.abs(audio) > 0.02
@@ -126,10 +139,16 @@ def main():
             audio = np.tanh(audio * 1.05) / 1.05  # no clipped peaks
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-",
                             "-b:a", "56k", str(out / f"{key}.mp3")], input=audio.astype("<f4").tobytes(), check=True)
+<<<<<<< HEAD
             keep[key] = {"hash": digest(lines[key], a.voice), "dur": round(len(audio) / rate, 2),
                          "words": word_starts(spoken(lines[key]), timings, k.tokenizer.phonemize), "mouth": envelope(audio, rate)}
             print(" ", key, keep[key]["dur"], "s", flush=True)
             save()
+=======
+            keep[key] = {"hash": digest(lines[key]), "dur": round(len(audio) / rate, 2),
+                         "words": word_starts(lines[key], timings, k.tokenizer.phonemize), "mouth": envelope(audio, rate)}
+            print(" ", key, keep[key]["dur"], "s")
+>>>>>>> origin/main
     for f in out.glob("*.mp3"):
         if f.stem not in lines:
             f.unlink()

@@ -29,17 +29,17 @@ for (const demo of demos) {
     assert.ok(words <= most, `${words} words is more than ${most}`);
   });
 
-  for (const voice of readdirSync(dir).filter((f) => statSync(new URL(f, dir)).isDirectory())) {
-    test(`${demo}: ${voice} was recorded from the current script`, () => {
-      const v = JSON.parse(readFileSync(new URL(`${voice}/voice.json`, dir))).lines;
+  for (const name of readdirSync(dir).filter((f) => statSync(new URL(f, dir)).isDirectory())) {
+    test(`${demo}: ${name} was recorded from the current script`, () => {
+      const v = JSON.parse(readFileSync(new URL(`${name}/voice.json`, dir))).lines;
       assert.deepEqual(Object.keys(v), lines.map(([k]) => k));
       for (const [k, t] of lines) {
         const { hash, words, dur, mouth } = v[k];
-        assert.equal(hash, createHash('sha256').update(`2|bf_${voice}|${t}`).digest('hex').slice(0, 12), `${k}: run tools/guide-voice/record.py`);
+        assert.equal(hash, createHash('sha256').update(`2|bf_emma|${t}`).digest('hex').slice(0, 12), `${k}: run tools/guide-voice/record.py`);
         assert.equal(words.length, t.split(' ').length, k);
         assert.ok(words.every((x, i) => x < dur && (!i || x >= words[i - 1])), `${k}: words in order`);
         assert.ok(Math.abs(mouth.length / 20 - dur) < 0.1, k);
-        assert.ok(statSync(new URL(`${voice}/${k}.mp3`, dir)).size > 5000, k);
+        assert.ok(statSync(new URL(`${name}/${k}.mp3`, dir)).size > 5000, k);
       }
     });
   }

@@ -212,7 +212,7 @@ export function alerts() {
 
 // ---------- spend limits ----------
 export const LIMITS = { owner: Infinity, finance: 2500, dispatcher: 500 };
-export const poTotal = (o) => o.lines.reduce((s, l) => s + (part(l.sku)?.cost || 0) * l.qty, 0);
+export const poTotal = (o) => o.agreed ?? o.lines.reduce((s, l) => s + (part(l.sku)?.cost || 0) * l.qty, 0);
 
 // ---------- quote options ----------
 // Good, better, best. The first option is the quote as the office wrote it.

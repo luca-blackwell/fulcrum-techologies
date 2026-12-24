@@ -24,7 +24,7 @@ The site counts daily totals and nothing about the visitor: no cookie, no id. `p
 
 `public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has its own fourteen), one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
 
-Her picture is a still, `public/guide/emma-glass.webp`.
+Her name is Sophie. Her picture is a still, `public/guide/sophie-glass.webp`.
 
 Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro) (Apache 2.0). After changing a line in `script.json`, run `tools/guide-voice/record.py`; only the changed lines are recorded again, and the tests fail if you forget. Add `?debug` to the URL to expose `window.__guide`.
 
@@ -35,6 +35,7 @@ Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro
 - `js/ai/`: the assistants. `brain.js` answers calls and chats, `kb.js` is what it may quote, `evals.js` the practice conversations it must pass, `team.js` the limits (`propose()` runs an action or stops it for a person), `predict.js` the forecasts, `reader.js` the supplier bills. Pages start with `p-` and load when opened.
 - `js/shop/`: Lineshaft inside Corva. `engine.js` simulates the workshop week and searches for plans, `w-shop.js` is the trained planner.
 - `js/sales/`: company search, emails, posts, promos and the sales video. The companies and data providers are made up and nothing is sent.
+- `js/ai/deal.js`: the negotiator (particle filter over hidden suppliers, then a search over ways to continue). `p-buy.js` is its page. `TUNE` was chosen on practice seeds 50000 and up; tests use other seeds.
 - `js/map/`: the live map. `net.js` holds the streets and shortest paths, `plan.js` the route planner, `clock.js` says where every van is at any minute, `scene.js` draws it, `p-map.js` is the page, `mini.js` the small map in the client portal. `map/*.gz` and `js/map/today.js`, `drives.js`, `js/places.js` are made by `tools/corva-map/`: `fetch.py` (Overture Maps), `build.py`, `places.py`, then `node tools/corva-map/day.mjs`, which plans the fixed day. Today's jobs in the seed come from the same day. The streets are from OpenStreetMap (ODbL), so keep the credit on the map.
 - `voice/`: recorded voices, made with `tools/corva-voice/record.py`.
 
@@ -42,7 +43,7 @@ The models run in the browser and never call an AI service. `tools/corva-models/
 
 ## Sentinel demo
 
-`public/sentinel/` is one night in a made-up coastal county, run by an AI from start to end. Visitors watch, they don't choose anything: Emma tells the story, the map shows it, and a card beside it shows how each part works (picture, live numbers, equation, code). Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step.
+`public/sentinel/` is one night in a made-up coastal county, run by an AI from start to end. Visitors watch, they don't choose anything: Sophie tells the story, the map shows it, and a card beside it shows how each part works (picture, live numbers, equation, code). Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step.
 
 - `js/main.js` plays the night along `guide/script.json`; `js/engine.js` works out the whole night in advance, always the same.
 - `js/how.js` holds the 35 cards. The code on a card is the real function (`fn.toString()`), so it can't drift from what runs. `js/tex.js` turns a small part of LaTeX into MathML. `how-its-built/` shows the same cards with the longer math and code from `deep.js`.
