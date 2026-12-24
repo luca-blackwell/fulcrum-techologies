@@ -1,11 +1,11 @@
-// Receptionist: the call at 2:14 AM, every call with its score, a place to
-// play the caller yourself, and the practice conversations it has to pass.
+// Receptionist: the call at 2:14 AM, every call with its score, more calls to
+// watch, and the practice conversations it has to pass.
 
 import { db, TODAY, DAY, rec, createRec, updateRec, nextId, svcByName, person, fmtTime, fmtDate, ago, esc, sandbox } from '../data.js';
 import { ic, toast } from '../ui.js';
 import { trace } from '../trace.js';
 import { agentFor, findTimes, addCustomer, serviceIn } from './brain.js';
-import { makeChat, MODEL, traceHtml, intentName } from './chat-ui.js';
+import { makeChat, traceHtml, intentName } from './chat-ui.js';
 import { propose } from './team.js';
 import { ready } from './actions.js';
 import { voices, playLines } from './player.js';
@@ -15,18 +15,18 @@ import { runTests, TESTS } from './evals.js';
 let X, V = { tab: 'night', open: null, tests: null }, N = null, chat = null, script = null;
 export const bind = (c) => { X = c; ready(); };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const TABS = [['night', '2:14 AM call'], ['calls', 'Calls and coaching'], ['try', 'Be the caller'], ['tests', 'Practice tests']];
+const TABS = [['night', '2:14 AM call'], ['calls', 'Calls and coaching'], ['try', 'Example calls'], ['tests', 'Practice tests']];
 
 export function page() {
   X.header('Receptionist', '<span class="muted">Answers when nobody else can</span>');
   const real = db.calls.filter((c) => !c.planned), late = real.filter((c) => c.ai), acts = db.acts.filter((a) => a.agent === 'AG-1'), human = acts.filter((a) => a.tool === 'hand_over').length;
   X.mb().innerHTML = `<div class="dash"><div class="kpis"><div class="kpi"><span>Answered by AI</span><b>${late.length + db.acts.filter((a) => a.kind === 'book_visit' && a.ref !== 'night').length}</b><small>calls and chats that ended in a booking</small></div><div class="kpi"><span>Picks up in</span><b>1 ring</b><small>day, night and weekends</small></div><div class="kpi"><span>Passed to a person</span><b>${human}</b><small>gas, refunds, discounts, or when asked</small></div><div class="kpi"><span>Practice tests</span><b>${V.tests ? `${V.tests.passed} / ${TESTS.length}` : TESTS.length}</b><small>${V.tests ? 'passed just now, on this device' : 'conversations it must pass'}</small></div></div>
     <div class="chips tabs" role="tablist">${TABS.map(([k, l]) => `<button class="chip ${V.tab === k ? 'on' : ''}" role="tab" aria-selected="${V.tab === k}" data-tab="${k}">${l}</button>`).join('')}</div><div id="dk"></div></div>`;
-  X.mb().querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { if (V.tab === 'night' && b.dataset.tab !== 'night') stopNight(); V.tab = b.dataset.tab; page(); }));
+  X.mb().querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { if (V.tab === 'night' && b.dataset.tab !== 'night') stopNight(); V.tab = b.dataset.tab; chat?.stop(); page(); }));
   ({ night, calls, try: tryIt, tests })[V.tab](X.mb().querySelector('#dk'));
 }
 export const hold = (e) => (V.tab === 'night' && N?.live) || (V.tab === 'try' && !!chat && e.type !== 'sync.log') || V.tab === 'tests' || (V.tab === 'night' && e.type === 'sync.log');
-export const leave = () => stopNight();
+export const leave = () => { stopNight(); chat?.stop(); };
 function stopNight() { N?.play?.stop(); if (N) { N.live = false; N.play = null; } }
 
 // ---------- the night call ----------
@@ -34,7 +34,7 @@ function stopNight() { N?.play?.stop(); if (N) { N.live = false; N.play = null; 
 // time, adding the customer and booking the visit happen live, as it plays.
 const BUDGET = [['Hear the end of the sentence', 350, '#94a3b8'], ['Understand and decide', 375, '#0d9488'], ['Start speaking', 100, '#3b5bfd'], ['Network', 60, '#cbd5e1']];
 async function night(el) {
-  if (!script) { el.innerHTML = '<div class="card"><div class="li muted">Loading the call…</div></div>'; try { await voices(); script = (await fetch('/corva/voice/script.json').then((r) => r.json())).night; } catch { el.innerHTML = '<div class="card"><div class="li">The recording did not load. You can still use "Be the caller".</div></div>'; return; } if (V.tab !== 'night' || !el.isConnected) return; }
+  if (!script) { el.innerHTML = '<div class="card"><div class="li muted">Loading the call…</div></div>'; try { await voices(); script = (await fetch('/corva/voice/script.json').then((r) => r.json())).night; } catch { el.innerHTML = '<div class="card"><div class="li">The recording did not load. The other tabs still work.</div></div>'; return; } if (V.tab !== 'night' || !el.isConnected) return; }
   N ||= { i: -1, t: 0, live: false, steps: [], done: false };
   el.innerHTML = `<div class="nightgrid"><div class="callbox"><div class="cb-top"><div><b id="n-state">${N.done ? 'Call ended' : 'Incoming call'}</b><small>(512) 555-0177 · 2:14 AM</small></div><span class="wave" id="n-wave">${'<i></i>'.repeat(26)}</span></div>
       <div class="cb-lines" id="n-lines"></div>
@@ -121,13 +121,13 @@ function calls(el) {
   el.querySelector('#fu').onclick = () => { updateRec('calls', c.id, { followed: true }, X.me().id, `sent the follow-up to ${c.who}`); toast(`Sent to ${esc(c.who)} (demo: nothing is really sent)`); };
 }
 
-// ---------- be the caller ----------
+// ---------- example calls ----------
 function tryIt(el) {
   chat ||= makeChat({ phone: true, on: { turn: () => side() } });
-  el.innerHTML = `<div class="split two"><div class="card chatcard"><h3>${ic('phone')}You are the caller<span class="sp"></span><button class="btn sm" id="again">Start over</button></h3><div class="chat" id="tc"></div></div><div class="card"><h3>How it decided</h3><div id="ts"></div><p class="muted note-r">It reads your sentence with a small network made for this demo: ${MODEL.params.toLocaleString('en-US')} weights, right on ${Math.round(MODEL.acc * MODEL.tested)} of ${MODEL.tested} sentences it had never seen. For a client, a large language model like Claude takes that seat, with the same tools, limits and checks. Here nothing you type leaves your browser.</p></div></div>`;
-  chat.mount(el.querySelector('#tc')); el.querySelector('#again').onclick = () => { chat = null; tryIt(el); }; side();
+  el.innerHTML = `<div class="split two"><div class="card chatcard"><h3>${ic('phone')}Calls to the receptionist</h3><div class="chat" id="tc"></div></div><div class="card"><h3>How it decided</h3><div id="ts"></div><p class="muted note-r">These are example calls. The free times, the prices and the bookings come from the live schedule of this demo. In a client's system, a large language model like Claude does the talking, with the same tools, limits and checks.</p></div></div>`;
+  chat.mount(el.querySelector('#tc')); side();
 }
-function side() { const b = document.getElementById('ts'), m = chat?.last(); if (b) b.innerHTML = m ? traceHtml(m.trace) : '<div class="li muted">Say something. Try a leak, a price, an objection, or ask it to break its rules.</div>'; }
+function side() { const b = document.getElementById('ts'), m = chat?.last(); if (b) b.innerHTML = m ? traceHtml(m.trace) : '<div class="li muted">Pick a call, and watch each decision here.</div>'; }
 
 // ---------- practice tests ----------
 function tests(el) {

@@ -194,7 +194,7 @@ async function story() {
     coach('#office .mbody .po', '14 · Stock reorders itself', used ? `${tech} used the last spare ${used.name.toLowerCase()}, so a purchase order to ${used.supplier} was drafted. Finance approves it with one click.` : 'Parts come off stock as the field app logs them, and low items get a purchase order drafted automatically.', 'left');
     await sleep(4800);
     route('audit'); await sleep(300);
-    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or call the AI receptionist.', 'right');
+    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or listen to the AI receptionist.', 'right');
     await sleep(6500);
   } catch { /* stopped */ }
   endCoach(); running = false; cancel = false;
@@ -237,8 +237,7 @@ const stageFor = {
   does: [
     { async enter({ first }) { night = (await open('desk')).deskApi; night.tab('night'); await wait('#n-play'); if (first) night.start({ muted: true }); toTop('#office .nightgrid'); }, point: () => inOffice('.callbox') },
     { async enter() { night = (await open('desk')).deskApi; night.tab('night'); await wait('#n-play'); if (!el('#n-skip')?.hidden) night.skip(); toTop('#office .nightgrid'); near('#n-side'); }, point: () => inOffice('#n-side') },
-    { async enter({ first, sleep }) { closeOverlay(); setView('portal'); portalApi.photo(false); if (first) portalApi.chat.fresh('visitor'); const c = await portalApi.chat.open('visitor'); await sleep(200); if (first) { await c?.say('We already have a company for this'); } }, point: () => portalApi.chat.el(),
-      async during({ first, sleep }) { if (!first) return; await sleep(2300); const c = await portalApi.chat.open('visitor'); await c?.say('That sounds expensive'); } },
+    { async enter({ first, sleep }) { closeOverlay(); setView('portal'); portalApi.photo(false); if (first) portalApi.chat.fresh('visitor'); const c = await portalApi.chat.open('visitor'); await sleep(200); if (first) c?.play('have'); }, point: () => portalApi.chat.el() },
     { async enter({ first, sleep }) { portalApi.chat.close(); setView('portal'); portalApi.ask(); await sleep(200); await portalApi.photo(true); await wait('.ph-pick,.ph-res'); if (first) { await sleep(300); el('.ph-pick [data-k]')?.click(); } await sleep(200); el('#phbox')?.scrollIntoView({ block: 'center' }); }, point: () => el('.ph-res') || el('#phbox') },
     { async enter({ first }) { portalApi.chat.close(); portalApi.photo(false); const m = (await open('map')).mapApi; await wait('#om-clock', 6000); if (first) m.show('crash'); }, point: () => inOffice('#om-right') },
     { async enter({ first }) { const m = (await open('map')).mapApi; await wait('#om-clock', 6000); if (first) m.show('urgent'); }, point: () => inOffice('#om-right') },

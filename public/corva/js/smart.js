@@ -253,7 +253,7 @@ export function dueFor(r) {
 const money = (s) => { const m = s.match(/\$?\s?(\d[\d,]*)(\.\d+)?\s*(k)?/i); if (!m) return null; let v = +m[1].replace(/,/g, ''); if (m[3]) v *= 1000; return v; };
 const dayWord = (s) => /tomorrow/.test(s) ? 1 : /yesterday/.test(s) ? -1 : /monday|tuesday|wednesday|thursday|friday|saturday/.test(s) ? ((['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].findIndex((d) => s.includes(d)) - TODAY.getDay() + 7) % 7 || 7) : 0;
 const hourWord = (s) => { const m = s.match(/\b(\d{1,2})(?::(\d\d))?\s*(am|pm)\b/); if (!m) return null; let h = +m[1] % 12; if (m[3] === 'pm') h += 12; return h + (+m[2] || 0) / 60; };
-export const EXAMPLES = ['Who owes us more than $1,000?', 'Who is free tomorrow at 2 PM?', 'Profit by service, last 90 days', 'Which jobs are running late?', `How did ${'Mike Reyes'.split(' ')[0]} do this week?`, 'What is low on stock?', 'Revenue this month vs last month'];
+export const EXAMPLES = ['Who owes us more than $1,000?', 'Who is free tomorrow at 2 PM?', 'Which jobs are running late?', 'What is low on stock?', 'How did Mike do this week?', 'Profit by service, last 90 days', 'Profit by customer, this year', 'Revenue this month vs last month', 'Which invoices are older than 30 days and unpaid?', 'Who can do a leak repair tomorrow morning?', 'Every job for Lakeside Hotels'];
 
 export function ask(raw) {
   const t0 = performance.now();

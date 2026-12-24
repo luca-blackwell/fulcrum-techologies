@@ -130,7 +130,7 @@ export function agentFor({ who = null, phone = false } = {}) {
   }
   function book(ctx, x) {
     if (!known() && !(S.me.name && S.me.phone)) { S.pick = x; S.want = 'name'; const need = !S.me.name ? 'your name, company, address and a phone number' : 'a phone number for the confirmation'; return { say: `${day(x.start)} at ${fmtTime(x.start)} is yours. Can I have ${need}?`, chips: known() ? [] : ['Priya Shah, Juniper Row Apartments, 2210 E 6th St, 512 555 0177'] }; }
-    if (!S.who) S.who = ctx.tool('add_customer', { name: S.me.name, company: S.me.company }, () => addCustomer(S.me));
+    if (!S.who) S.who = db.customers.find((c) => S.me.company && c.name === S.me.company && c.phone === S.me.phone)?.id || ctx.tool('add_customer', { name: S.me.name, company: S.me.company }, () => addCustomer(S.me));
     const s = svcByName(S.svc), value = Math.round((s.price[0] + s.price[1]) / 10) * 5, name = person(x.tech)?.name.split(' ')[0];
     const res = ctx.tool('book_visit', { customer: S.who, service: S.svc, start: x.start }, () => propose('desk', { kind: 'book_visit', tool: 'book_visit', what: `Booked ${S.svc.toLowerCase()} for ${customer(S.who).name}, ${fmtDate(x.start)} at ${fmtTime(x.start)}`, why: S.urgent ? 'Emergency, first person free with the right skills' : 'The customer picked this time from the open ones', value, conf: ctx.T.rank[0].p, data: { who: S.who, svc: S.svc, start: x.start, tech: x.tech, note: S.note || '' } }));
     S.want = null; S.slots = null; S.when = {}; S.urgent = false;
@@ -162,7 +162,7 @@ export function agentFor({ who = null, phone = false } = {}) {
       if (k === 'yes' && S.slots.length) return S.job ? moveTo(ctx, S.slots[0]) : book(ctx, S.slots[0]);
       if (x === null || (k === 'no' && p > 0.3) || 'day' in ctx.when || ctx.when.part) { if (x === null && !('day' in ctx.when)) { const d = new Date(S.slots.at(-1).start); S.when = { day: Math.round((new Date(d).setHours(0, 0, 0, 0) - TODAY) / DAY) + 1 }; } return offer(ctx); }
     }
-    if (S.want === 'name' && S.slots) { const x = choose(text); if (x) return book(ctx, x); if (x === null) { S.want = 'slot'; return decide(text, k, p, ctx); } }
+    if (S.want === 'name' && S.slots && k !== 'details') { const x = choose(text); if (x) return book(ctx, x); if (x === null) { S.want = 'slot'; return decide(text, k, p, ctx); } }
     if (S.want === 'name' && (k === 'details' || ((S.me.name || S.me.phone) && personIn(text).name))) return book(ctx, S.pick);
     if (S.want === 'svc' && S.svc) return offer(ctx);
     if (S.want === 'cancel') { S.want = null; if (k === 'yes') { const j = db.byId.get(S.job); tool('cancel_visit', { job: j.id }, () => propose('desk', { kind: 'cancel_visit', tool: 'cancel_visit', what: `Canceled ${j.title.toLowerCase()} for ${c.name}`, why: 'The customer asked and confirmed', data: { job: j.id } })); S.job = null; return { say: `Done, ${thing(j.title)} on ${day(j.start)} is canceled. There is no charge.`, chips: [] }; } S.job = null; return { say: 'Okay, I left it as it was.', chips: [] }; }
