@@ -24,7 +24,7 @@ The site counts daily totals and nothing about the visitor: no cookie, no id. `p
 
 `public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has its own thirteen), one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
 
-Her picture is a still, `public/guide/emma-glass.webp`.
+Her name is Sophie. Her picture is a still, `public/guide/sophie-glass.webp`.
 
 Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro) (Apache 2.0). After changing a line in `script.json`, run `tools/guide-voice/record.py`; only the changed lines are recorded again, and the tests fail if you forget. Add `?debug` to the URL to expose `window.__guide`.
 
@@ -43,7 +43,7 @@ The models run in the browser and never call an AI service. `tools/corva-models/
 
 ## Sentinel demo
 
-`public/sentinel/` is one night in a made-up coastal county, run by an AI from start to end. Visitors watch, they don't choose anything: Emma tells the story, the map shows it, and a card beside it shows how each part works (picture, live numbers, equation, code). Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step.
+`public/sentinel/` is one night in a made-up coastal county, run by an AI from start to end. Visitors watch, they don't choose anything: Sophie tells the story, the map shows it, and a card beside it shows how each part works (picture, live numbers, equation, code). Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step.
 
 - `js/main.js` plays the night along `guide/script.json`; `js/engine.js` works out the whole night in advance, always the same.
 - `js/how.js` holds the 24 cards. The code on a card is the real function (`fn.toString()`), so it can't drift from what runs. `js/tex.js` turns a small part of LaTeX into MathML. `how-its-built/` shows the same cards with the longer math and code from `deep.js`.
