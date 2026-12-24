@@ -14,7 +14,6 @@ import { rothermel, atFlame, stretch, speedToward, perimeter, IGNITE_T, IGNITION
 import { members, accumulate, runEnsemble, pineArrival } from './ensemble.js';
 import { hAt, SIZE, G as CELLS } from './terrain.js';
 import { SITE } from './sat.js';
-import { TRIALS, WINNER, WAITS, PROGRAMS, eta, waiting, leaveNow, DRIVE, PEOPLE as RESIDENTS } from './evac.js';
 import * as Wind from './windread.js';
 import * as Flicker from './flicker.js';
 import * as Sky from './sky.js';
@@ -91,7 +90,7 @@ export const roads = once(() => {
 });
 const NETS = once(() => [
   ['Radar', 'drone, bird or nothing', BLUE, n0(Flicker.size())], ['Satellite', 'a new fire, or a false flash', AMBER, n0(Sky.size())], ['Wind', 'read from the shape of the fire', GREEN, n0(Wind.size())], ['Face', 'staff, or not staff', PINK, n0(Faces.size())],
-  ['Code', 'fixes its own wind reading', INK, '6 lines'], ['Plan', 'writes the evacuation', INK, `${PROGRAMS.length} versions`],
+  ['Code', 'fixes its own wind reading', INK, '6 lines'],
 ]);
 const NET_SIZE = () => Flicker.size() + Sky.size() + Wind.size() + Faces.size();
 const canvas = () => { const c = document.createElement('canvas'); c.getContext('2d', { willReadFrequently: true }); return c; };
@@ -193,12 +192,12 @@ export function warmUp() {
 export const CARDS = {
   steps: {
     title: 'AI in every part', span: [1, 3], file: 'nn.js',
-    say: 'Each sense has its own small trained network, next to the physics. Together they see the drones, the fire, the wind and the face. The AI also writes code: the evacuation plan, and the fix for a broken sensor.',
+    say: 'Each sense has its own small trained network, next to the physics. Together they see the drones, the fire, the wind and the face. The AI also wrote the fix for a broken sensor.',
     draw({ now }) {
       const on = Math.floor(now / 1100) % NETS().length;
       NETS().forEach(([a, b, c, n], i, all) => { const hgt = 216 / all.length, y = 8 + i * hgt, lit = i === on; g.globalAlpha = lit ? 1 : 0.6; rect(14, y, W - 28, hgt - 6, lit ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.04)'); rect(14, y, 3, hgt - 6, c); text(a, 28, y + hgt / 2 + 1, INK, 12.5, 'left', true); text(b, 100, y + hgt / 2 + 1, GRAY, 12); text(n, W - 26, y + hgt / 2 + 1, c, 12, 'right'); g.globalAlpha = 1; });
     },
-    live: () => facts({ 'learned numbers in your browser': n0(NET_SIZE()), 'networks': NETS().length - 2, 'programs the AI wrote': PROGRAMS.length + 1 }),
+    live: () => facts({ 'learned numbers in your browser': n0(NET_SIZE()), 'networks': NETS().length - 1, 'programs the AI wrote': 1 }),
     math: 'y = σ ( W x + b )', key: 'One layer of a network. x goes in, W and b are the numbers it learned, and σ turns negative results into 0. Every network here is a few of these in a row.',
     code: () => source(dense),
     real: 'All of it runs on your own device, with no server. A full system runs bigger networks on the cameras, drones and radars themselves.',
@@ -495,58 +494,7 @@ export const CARDS = {
     real: 'Tested on 100 other simulated fires: the usual error of the arrival time fell from 8.8 to 1.7 minutes, and the 80% range held the truth 85 times. A real fire breaks more rules than a simulated one.',
   },
 
-  when: {
-    title: 'Evacuation: when to say go', span: [95, 97], file: 'evac.js',
-    say: 'Leaving at night has its own danger, so an order must be worth it. The AI asks what five more minutes of waiting would cost, against all 100 fires. When that is more than the drive itself, it says go.',
-    draw({ u }) {
-      if (!WAITS.length) return void text(`${runs} of 100 fires so far`, W / 2, 110, INK, 15, 'center', true);
-      const L = WAITS.slice(0, 6), hi = L.at(-1).people, n = Math.max(1, Math.ceil(Math.min(1, u * 1.5) * L.length));
-      L.slice(0, n).forEach((q, i) => { const h = q.people / hi * 142, x = 34 + i * 66; rect(x, 184 - h, 44, h, i ? 'rgba(255,90,78,.75)' : GREEN); text(n0(q.people), x + 22, 178 - h, i ? INK : GREEN, 13, 'center', true); text(i ? `+${i * 5} min` : 'now', x + 22, 200, i ? GRAY : GREEN, 11.5, 'center'); });
-      text('people in reach of the fire if the order comes then, average of 100 fires', 14, 226, GRAY, 10.5);
-    },
-    live() { const L = WAITS; return L.length ? facts({ 'five more minutes cost': `${n0(L[1].people - L[0].people)} people`, 'the drive itself, our estimate': `${DRIVE} people`, 'answer': leaveNow(L) ? 'leave now' : 'wait' }) : ''; },
-    math: '\\text{go~if} \\quad E [ C ( t + 5 ) ] - E [ C ( t ) ] \\gt c_{drive}', key: 'C(t) is how many people the fire reaches if the order comes at minute t. E is the average of all the simulated fires. c is the danger of the drive.',
-    code: () => `${source(waiting)}\n\nconst leaveNow = ${source(leaveNow)};`,
-    real: 'The number for the drive is a value choice, so a county sets it, in public, before any fire. The AI only does the math.',
-  },
 
-  power: {
-    title: 'Power: test it before it breaks', span: [96, 103], file: 'physics.js',
-    say: 'Nobody can tell electricity which way to go. It splits over every path, by how hard each one is. So the AI solves the grid for each option before it touches a switch.',
-    data: once(() => [['Now', ['L1', 'L2']], ['The fire takes the line', ['L2']], ['Switch closed first', ['L2', 'L3']]].map(([name, on]) => ({ name, on, ...P.powerFlow(on) }))),
-    draw({ now, u }) {
-      const pos = { gen: [22, 150], ssn: [54, 62], ssr: [118, 118] };
-      this.data().forEach((o, i) => {
-        const x = 8 + i * 144, at = n => [x + pos[n][0], pos[n][1]], lit = i === Math.min(2, Math.floor(u * 3.2)); g.globalAlpha = lit ? 1 : 0.5;
-        rect(x, 12, 136, 212, 'rgba(255,255,255,.035)'); text(o.name, x + 68, 32, INK, 11.5, 'center', true);
-        for (const [id, a, b] of [['L1', 'gen', 'ssr'], ['L2', 'gen', 'ssn'], ['L3', 'ssn', 'ssr']]) {
-          const mw = o.flow[id], A = at(a), B = at(b); line([A, B], mw ? BLUE : id === 'L1' ? 'rgba(255,90,78,.7)' : DIM, mw ? 1.5 + Math.abs(mw) / 9 : 1.5, mw ? [] : [4, 4]);
-          if (mw) { const v = (now / 1500 + i * 0.3) % 1; dot(A[0] + (B[0] - A[0]) * v, A[1] + (B[1] - A[1]) * v, 3, INK); }
-        }
-        dot(...at('gen'), 7, AMBER); dot(...at('ssn'), 6, GREEN); dot(...at('ssr'), 6, o.dark.includes('ssr') ? RED : GREEN);
-        text('Plant', at('gen')[0] - 8, 172, GRAY, 10.5); text('Hospital', x + 116, 138, GRAY, 10.5, 'center');
-        text(o.dark.length ? 'hospital goes dark' : 'hospital has power', x + 68, 208, o.dark.length ? RED : GREEN, 11.5, 'center'); g.globalAlpha = 1;
-      });
-    },
-    live() { const [a, , c] = this.data(); return facts({ 'the hospital\'s side uses': `${a.need.ssr.toFixed(1)} MW`, 'line 1 carries now': `${a.flow.L1.toFixed(1)} MW`, 'after the switch, by the north': `${c.flow.L3.toFixed(1)} MW` }); },
-    math: 'P_{mn} = \\frac{θ_m - θ_n}{x_{mn}}', key: 'The power on a line is the difference in angle between its ends, divided by its reactance x. One equation for each substation, solved together.',
-    code: () => source(P.powerFlow, /const M = free/, /const angle/),
-    real: 'Grid operators run the same test for every line, all day. It is called N-1: losing any one thing must not turn off the lights.',
-  },
-
-  road: {
-    title: 'Roads: the truck against the fire', span: [93, 100], file: 'physics.js',
-    say: 'Every road has two times: when the truck gets there, and when the fire does. The AI compares both on every road, and only uses roads where the crew stays at least 10 minutes ahead.',
-    draw({ u }) {
-      const R = roads(), max = 28, v = Math.min(1, u * 1.6);
-      R.forEach((r, i) => { const y = 50 + i * 88, bad = r.lead < 10; text(r.name, 20, y, INK, 13.5, 'left', true); text(`${r.km.toFixed(1)} km`, W - 20, y, GRAY, 12, 'right'); rect(20, y + 12, W - 40, 18, 'rgba(255,255,255,.06)'); rect(20, y + 12, (W - 40) * Math.min(1, r.lead / max) * v, 18, bad ? RED : GREEN); text(`${n0(r.lead)} minute${n0(r.lead) === '1' ? '' : 's'} ahead of the fire`, 20, y + 48, bad ? RED : GREEN, 12); });
-      const x = 20 + (W - 40) * 10 / max; line([[x, 56], [x, 178]], INK, 1.2, [4, 4]); text('10 minutes needed', x + 6, 220, GRAY, 11);
-    },
-    live() { const [a, b] = roads(); return facts({ 'short road': `${n0(a.lead)} min ahead`, 'long road': `${n0(b.lead)} min ahead`, 'the AI takes': b.name }); },
-    math: 't_{fire} ( e ) - t_{crew} ( e ) \\ge 10 \\, \\text{min}', key: 'Dijkstra\'s algorithm finds the fastest route, using only the roads e that pass this test.',
-    code: () => source(P.headStart),
-    real: 'The 10 minutes are a fixed rule, not something a network learned, so people can read it and test it.',
-  },
 
   watch: {
     title: 'Camera: adding up the evidence', span: [90, 91], file: 'watch.js',
@@ -614,21 +562,6 @@ export const CARDS = {
     math: '\\text{wind} = \\frac{m / s_m^2 + f / s_f^2}{1 / s_m^2 + 1 / s_f^2}', key: 'When both make sense, it takes an average of the sensor m and the fire f. The one that is usually less wrong, with a smaller s, counts more.',
     code: () => `// before\n${source(Wind.windBefore)}\n\n// after, written by the AI\n${source(Wind.windAfter)}`,
     real: 'Claude wrote this fix while we built the demo. The tests run in your browser now. In a full system the AI writes, tests and rolls back its own changes, and the safety rules are code it can\'t touch.',
-  },
-
-  leave: {
-    title: 'Evacuation: AI writes the plan', span: [95, 125], file: 'evac.js',
-    say: 'The plan is a small program: which door to knock on next, and which road each car takes. The AI writes one, drives all 916 cars through it against 100 fires, reads the score, and writes a better one.',
-    draw({ u }) {
-      if (!TRIALS.length) { text(`${runs} of 100 fires so far`, W / 2, 110, INK, 15, 'center', true); return; }
-      const n = Math.min(8, 1 + Math.floor(u * 11)), hi = Math.max(...TRIALS.map(t => t.people));
-      TRIALS.slice(0, n).forEach((t, i) => { const y = 10 + i * 25, last = t === WINNER, c = last ? GREEN : t.kept ? '#9fb8a9' : 'rgba(255,90,78,.75)'; text(`${i + 1}`, 14, y + 14, GRAY, 11); text(t.prog.name, 30, y + 14, t.kept ? INK : GRAY, 12, 'left', last); rect(240, y + 5, 130 * t.people / hi, 10, c); text(t.people.toFixed(1), 248 + 130 * t.people / hi, y + 15, c, 12, 'left', last); });
-      text('people the fire would reach, average of 100 fires. Red: thrown away.', 14, 226, GRAY, 11);
-    },
-    live() { return TRIALS.length ? facts({ 'people reached, first program': TRIALS[0].people.toFixed(1), 'best program': WINNER.people.toFixed(1), 'cars driven in the tests': n0(TRIALS.length * 916) }) : ''; },
-    math: 'π^\\ast = \\text{least} \\, \\frac{1}{N} \\sum_{k=1}^{N} \\text{reached} ( π , s_k )', key: 'π is a program, s one of the N = 100 fires. Keep the program that leaves the fewest people in reach of the fire.',
-    code: () => `// version 1\nknock = ${source(PROGRAMS[0].knock)}\nleave = ${source(PROGRAMS[0].leave)}\n\n// version ${PROGRAMS.indexOf(WINNER?.prog) + 1 || 8}, the best one\nknock = ${source((WINNER?.prog || PROGRAMS[7]).knock)}\nleave = ${source((WINNER?.prog || PROGRAMS[7]).leave)}\n\n// minutes to get out by a road\n${source(eta)}`,
-    real: `Claude wrote these eight programs; your browser drives them now. Google\'s AlphaEvolve works the same way and saves 0.7% of the computing power of all its data centers. ${n0(RESIDENTS)} people live here.`,
   },
 
   radio: {
