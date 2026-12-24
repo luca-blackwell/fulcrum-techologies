@@ -4,6 +4,7 @@
 // Everything here is worked out from the same jobs and records the rest of the
 // demo uses. Nothing is random and nothing calls a server or an AI model.
 
+import { MINS, SPOTS } from './map/drives.js';
 import { db, TODAY, DAY, IND, CATALOG, person, customer, site, sameDay, rec, fmtMoney, fmtTime } from './data.js';
 import { spot, YARD, jobCost, marginBy, weekStart, part } from './biz.js';
 import { order as routeOrder } from './route.js';
@@ -21,11 +22,13 @@ export const skillName = (svc) => { const r = skillFor(svc); return r ? r.source
 export const canDo = (tech, svc) => { const r = skillFor(svc); return !r || r.test(tech.skills || ''); };
 
 // ---------- driving ----------
-// The map is about 22 miles across. Roads are about 1.3 times longer than a
-// straight line, and the average speed across town is 28 mph.
+// Minutes between places come from the real streets of Austin (map/drives.js).
+// For anything else, roads are about 1.3 times longer than a straight line and
+// the average speed across town is 28 mph.
+const TABLE = Uint8Array.from(atob(MINS), (c) => c.charCodeAt(0)), PLACE = new Map(SPOTS.map((k, i) => [k, i]));
 const MILES = 22, ROAD = 1.3, MPH = 28;
 export function miles(a, b) { const dx = a.x - b.x, dy = (a.y - b.y) * 0.6; return Math.hypot(dx, dy) * MILES * ROAD; }
-export const driveMin = (a, b) => Math.round((miles(a, b) / MPH) * 60 + (miles(a, b) > 0.05 ? 4 : 0));
+export const driveMin = (a, b) => (PLACE.has(a.key) && PLACE.has(b.key) ? Math.round(TABLE[PLACE.get(a.key) * SPOTS.length + PLACE.get(b.key)] / 4) : null) ?? Math.round((miles(a, b) / MPH) * 60 + (miles(a, b) > 0.05 ? 4 : 0));
 const at = (j) => spot(site(j));
 const end = (j) => new Date(j.start).getTime() + j.hours * H;
 

@@ -90,7 +90,7 @@ const hint = document.getElementById('hint');
 const sizeHint = () => document.documentElement.style.setProperty('--hintH', hint.classList.contains('gone') || getComputedStyle(hint).display === 'none' ? '0px' : hint.offsetHeight + 'px');
 if (localStorage.getItem('corva-hint') === 'x') hint.classList.add('gone');
 document.getElementById('hintx').onclick = () => { hint.classList.add('gone'); localStorage.setItem('corva-hint', 'x'); sizeHint(); };
-sizeHint(); addEventListener('resize', sizeHint);
+new ResizeObserver(sizeHint).observe(hint); sizeHint();
 
 document.getElementById('reset').onclick = () => reset();
 document.getElementById('hinttext').innerHTML = `One system running all of ${esc(IND.company)}, a fictional company: the office, the workshop, the field, sales and the clients, with AI that works inside its limits. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/corva/how-its-built/">how it's built</a>.`;
@@ -240,6 +240,8 @@ const stageFor = {
     { async enter({ first, sleep }) { closeOverlay(); setView('portal'); portalApi.photo(false); if (first) portalApi.chat.fresh('visitor'); const c = await portalApi.chat.open('visitor'); await sleep(200); if (first) { await c?.say('We already have a company for this'); } }, point: () => portalApi.chat.el(),
       async during({ first, sleep }) { if (!first) return; await sleep(2300); const c = await portalApi.chat.open('visitor'); await c?.say('That sounds expensive'); } },
     { async enter({ first, sleep }) { portalApi.chat.close(); setView('portal'); portalApi.ask(); await sleep(200); await portalApi.photo(true); await wait('.ph-pick,.ph-res'); if (first) { await sleep(300); el('.ph-pick [data-k]')?.click(); } await sleep(200); el('#phbox')?.scrollIntoView({ block: 'center' }); }, point: () => el('.ph-res') || el('#phbox') },
+    { async enter({ first }) { portalApi.chat.close(); portalApi.photo(false); const m = (await open('map')).mapApi; await wait('#om-clock', 6000); if (first) m.show('crash'); }, point: () => inOffice('#om-right') },
+    { async enter({ first }) { const m = (await open('map')).mapApi; await wait('#om-clock', 6000); if (first) m.show('urgent'); }, point: () => inOffice('#om-right') },
     { async enter({ first }) { const s = (await open('shop')).shopApi; if (first) s.reset(); s.play(true); toTop('.floor'); }, point: () => inOffice('.floor') },
     { async enter({ first }) { const s = (await open('shop')).shopApi; s.play(false); if (first) { s.at(200); s.tell('The press brake is down for 3 hours'); } await wait('#office .pl3', 800); el('#office .mbody').scrollTop = 0; }, point: () => inOffice('.pl3') },
     { async enter({ first }) { const l = (await open('leads')).leadsApi; if (first) l.ask('Hotels with more than 50 people'); await wait('#office .ldr'); near('.funnel'); }, point: () => inOffice('.funnel'), async during({ first }) { if (first) (await openPage('leads')).leadsApi.look(); } },

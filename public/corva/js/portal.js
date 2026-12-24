@@ -31,7 +31,7 @@ function textFor(e) {
   if (e.type !== 'job.update') return null;
   const j = db.byId.get(e.jobId), p = e.patch, tech = person(j.techId)?.name.split(' ')[0] || 'Your ' + IND.worker;
   const co = IND.company.split(' ')[0];
-  if (p.enRoute) return `${co}: ${tech} is on the way for your ${j.title.toLowerCase()}. Arriving around ${fmtTime(p.enRoute.eta)}.`;
+  if (p.enRoute) return `${co}: ${tech} is on the way for your ${j.title.toLowerCase().replace(/^ac /, 'AC ')}. Arriving around ${fmtTime(p.enRoute.eta)}.`;
   if (p.status === 'in_progress' && p.checkin) return `${co}: ${tech} has arrived and checked in at ${fmtTime(p.checkin.t)}.`;
   if (p.status === 'done') return `${co}: ${j.title} is done. Photos and sign-off are in your portal.`;
   if (p.status === 'invoiced') return `${co}: Invoice ${j.invoiceNo} for ${fmtMoney(j.price)} is ready. Pay in your portal.`;
@@ -155,28 +155,29 @@ function book(text) {
   return e.jobId;
 }
 
-// Where the worker is on the way to you, and how long until they arrive.
+// Where the worker is on the way to you, on the real streets, and how long
+// until they arrive. The map code loads when the first van sets off.
 function trackPos(j) {
   const t0 = new Date(j.enRoute.t).getTime(), t1 = new Date(j.enRoute.eta).getTime();
-  const prev = db.jobs.filter((x) => x.techId === j.techId && x.id !== j.id && sameDay(x.start, TODAY) && new Date(x.start).getTime() + x.hours * 3600000 <= t0 + 60000).sort((a, b) => b.start.localeCompare(a.start))[0];
-  const a = prev ? spot(site(prev)) : YARD, b = spot(site(j));
-  const f = Math.min(1, Math.max(0, (Date.now() - t0) / Math.max(1, t1 - t0)));
-  return { a, b, f, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, left: Math.max(0, Math.ceil((t1 - Date.now()) / 60000)) };
+  return { f: Math.min(1, Math.max(0, (Date.now() - t0) / Math.max(1, t1 - t0))), left: Math.max(0, Math.ceil((t1 - Date.now()) / 60000)) };
 }
 function track(j) {
   const p = trackPos(j), n = person(j.techId).name.split(' ')[0];
-  const X = (v) => (v * 1000).toFixed(0), Y = (v) => (v * 600).toFixed(0);
-  return `<div class="track" data-tr="${j.id}"><svg viewBox="0 0 1000 600"><rect width="1000" height="600" fill="#eef0f3"/><path d="M0 200H1000M0 420H1000M300 0V600M700 0V600" stroke="#fff" stroke-width="18"/>
-    <line x1="${X(p.a.x)}" y1="${Y(p.a.y)}" x2="${X(p.b.x)}" y2="${Y(p.b.y)}" stroke="#3b5bfd" stroke-width="10" stroke-dasharray="4 22" stroke-linecap="round"/>
-    <circle cx="${X(p.b.x)}" cy="${Y(p.b.y)}" r="26" fill="#0b0b0c"/><circle cx="${X(p.b.x)}" cy="${Y(p.b.y)}" r="9" fill="#fff"/>
-    <circle class="me" cx="0" cy="0" r="30" fill="#3b5bfd" stroke="#fff" stroke-width="8" style="transform:translate(${X(p.x)}px,${Y(p.y)}px)"/></svg>
+  setTimeout(drawTrack);
+  return `<div class="track" data-tr="${j.id}"><canvas width="1000" height="600" role="img" aria-label="Map of the route to you"></canvas><i class="me"></i>
     <div class="eta"><b>${p.left ? `${p.left} min` : 'Arriving now'}</b><span>${esc(n)} is on the way · ${fmtTime(j.enRoute.eta)}</span></div></div>`;
+}
+function drawTrack() {
+  el?.querySelectorAll('[data-tr]').forEach(async (box) => {
+    const j = db.byId.get(box.dataset.tr), cv = box.querySelector('canvas'); if (!j?.enRoute || cv.dataset.on) return; cv.dataset.on = 1;
+    try { const { miniMap } = await import('./map/mini.js'), from = j.techId === 't1' ? spot({ id: 's2-0' }) : YARD; box.where = await miniMap(cv, from, spot(site(j))); tick(); } catch { cv.dataset.on = ''; } // the minutes still show without the map
+  });
 }
 function tick() {
   el?.querySelectorAll('[data-tr]').forEach((box) => {
     const j = db.byId.get(box.dataset.tr); if (!j?.enRoute) return;
     const p = trackPos(j), c = box.querySelector('.me');
-    c.style.transform = `translate(${(p.x * 1000).toFixed(1)}px,${(p.y * 600).toFixed(1)}px)`;
+    if (box.where) { const [x, y] = box.where(p.f); c.style.left = x / 10 + '%'; c.style.top = y / 6 + '%'; c.style.opacity = 1; }
     box.querySelector('.eta b').textContent = p.left ? `${p.left} min` : 'Arriving now';
   });
 }

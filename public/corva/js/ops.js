@@ -4,7 +4,7 @@
 
 import { db, TODAY, DAY, IND, SERVICES, CATALOG, LABOR_RATE, quoteLines, linesTotal, svcByName, createRec, updateRec, nextId, createJob, logSync, fmtMoney, fmtDate, fmtTime, ago, esc, customer, person, site, rec } from './data.js';
 import { safeImg } from './guard.js';
-import { jobCost, marginBy, timesheet, techs, weekStart, weekKey, cashForecast, OPENING_CASH, part, spot, whereIs, YARD, BURDEN } from './biz.js';
+import { jobCost, marginBy, timesheet, techs, weekStart, weekKey, cashForecast, OPENING_CASH, part, BURDEN } from './biz.js';
 import { ic, avatar, toast, openOverlay, closeOverlay } from './ui.js';
 import { downloadBlob } from './pdf.js';
 import { trace } from './trace.js';
@@ -256,38 +256,3 @@ export function costing(j) {
     <div class="tot"><span>Price ${fmtMoney(j.price)} − cost ${fmtMoney(c.total)}</span><b style="color:${c.margin < 0 ? 'var(--red)' : 'var(--green)'}">${c.margin < 0 ? '−' : ''}${fmtMoney(Math.abs(c.margin))} · ${pct(c.pct)}</b></div></div></div>`;
 }
 
-// ---------- live map ----------
-let mapTimer = null, mapSel = null;
-export function stopMap() { clearInterval(mapTimer); mapTimer = null; }
-export function map(box) {
-  const draw = () => {
-    if (!box.isConnected) return stopMap();
-    const ts = techs();
-    const pos = ts.map((t) => ({ t, ...whereIs(t.id, site) }));
-    const W = 1000, H = 600, P = (p) => [p.x * W, p.y * H];
-    const sel = pos.find((p) => p.t.id === mapSel);
-    const jobsToday = db.jobs.filter((j) => j.techId && new Date(j.start).toDateString() === TODAY.toDateString() && j.status !== 'cancelled');
-    const label = { site: 'On site', driving: 'Driving', idle: 'Between jobs', yard: 'At the yard', finished: 'Done for the day' };
-    box.innerHTML = `<div class="mapwrap"><svg viewBox="0 0 ${W} ${H}" class="map" role="img" aria-label="Map of ${IND.worker}s">
-      <rect width="${W}" height="${H}" fill="#f4f4f1"/>
-      <g stroke="#e6e6e1" stroke-width="1">${Array.from({ length: 24 }, (_, i) => `<line x1="${i * 44}" y1="0" x2="${i * 44 - 60}" y2="${H}"/>`).join('')}${Array.from({ length: 14 }, (_, i) => `<line x1="0" y1="${i * 46}" x2="${W}" y2="${i * 46 + 30}"/>`).join('')}</g>
-      <path d="M-20 395 C 120 360, 240 430, 380 392 S 600 330, 700 372 S 880 440, 1020 400" fill="none" stroke="#cfe0ec" stroke-width="26" stroke-linecap="round"/>
-      <text x="300" y="440" font-size="13" fill="#8aa6ba" font-style="italic">Lady Bird Lake</text>
-      <path d="M640 -10 C 630 150, 660 300, 640 420 S 600 560, 620 620" fill="none" stroke="#fff" stroke-width="9"/><path d="M640 -10 C 630 150, 660 300, 640 420 S 600 560, 620 620" fill="none" stroke="#e2d9c3" stroke-width="5"/>
-      <text x="652" y="70" font-size="11" fill="#9b927d" font-weight="600">I-35</text>
-      <path d="M330 -10 C 350 160, 300 300, 330 450 S 360 560, 340 620" fill="none" stroke="#fff" stroke-width="8"/><path d="M330 -10 C 350 160, 300 300, 330 450 S 360 560, 340 620" fill="none" stroke="#e2d9c3" stroke-width="4"/>
-      <text x="290" y="120" font-size="11" fill="#9b927d" font-weight="600">MoPac</text>
-      <path d="M-10 250 C 200 240, 500 270, 1010 230" fill="none" stroke="#fff" stroke-width="6"/>
-      <text x="540" y="345" font-size="12" fill="#a0a0a0" letter-spacing="2">DOWNTOWN</text>
-      ${sel ? `<polyline points="${[YARD, ...sel.route.map((j) => spot(site(j)))].map((p) => P(p).join(',')).join(' ')}" fill="none" stroke="#3b5bfd" stroke-width="2.5" stroke-dasharray="6 6" opacity=".7"/>` : ''}
-      ${jobsToday.map((j) => { const [x, y] = P(spot(site(j))); return `<g class="jp ${['done', 'invoiced', 'paid'].includes(j.status) ? 'dn' : ''}" data-job="${j.id}"><path d="M${x} ${y} l-6 -11 a7 7 0 1 1 12 0z"/><title>${esc(j.title)} · ${esc(customer(j.customerId).name)} · ${fmtTime(j.start)}</title></g>`; }).join('')}
-      <g><rect x="${P(YARD)[0] - 9}" y="${P(YARD)[1] - 9}" width="18" height="18" rx="4" fill="#0b0b0c"/><text x="${P(YARD)[0] + 14}" y="${P(YARD)[1] + 4}" font-size="11" font-weight="600">${esc(YARD.name)}</text></g>
-      ${pos.map((p) => { const [x, y] = P(p); return `<g class="tk st-${p.state} ${p.t.id === mapSel ? 'sel' : ''}" data-t="${p.t.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="15" class="halo"/><circle r="11"/><text y="4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${esc(p.t.name.split(' ').map((s) => s[0]).join(''))}</text><title>${esc(p.t.name)} · ${label[p.state]}</title></g>`; }).join('')}
-    </svg>
-    <div class="mapside">${pos.sort((a, b) => ['site', 'driving', 'idle', 'yard', 'finished'].indexOf(a.state) - ['site', 'driving', 'idle', 'yard', 'finished'].indexOf(b.state)).map((p) => `<button class="li ${p.t.id === mapSel ? 'on' : ''}" data-t="${p.t.id}">${avatar(p.t.name)}<div><b style="font-weight:500">${esc(p.t.name)}</b><div class="muted" style="font-size:11.5px">${p.state === 'site' ? `At ${esc(customer(p.job.customerId).name)} · ${esc(p.job.title)}` : p.state === 'driving' ? `To ${esc(customer(p.next.customerId).name)} · ETA ${fmtTime(new Date(p.eta).toISOString())}` : p.next ? `Next: ${fmtTime(p.next.start)} · ${esc(customer(p.next.customerId).name)}` : label[p.state]}</div></div><span class="sp"></span><i class="dot st-${p.state}"></i></button>`).join('')}</div></div>`;
-    box.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { mapSel = mapSel === b.dataset.t ? null : b.dataset.t; draw(); }));
-    box.querySelectorAll('[data-job]').forEach((b) => (b.onclick = () => X.openJob(b.dataset.job)));
-  };
-  stopMap(); draw();
-  mapTimer = setInterval(draw, 4000);
-}
