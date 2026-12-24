@@ -34,6 +34,10 @@ Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro
 
 `map.js` picks a graphics tier from the device and GPU name, then adapts the pixel ratio to measured frame times; add `?q=1`, `?q=2` or `?q=3` to force a tier when testing.
 
+## Hidden demos
+
+Lineshaft and Atlas are off the site since December 24, 2026, but nothing was deleted. `HIDDEN` in `src/address.js` sends their pages to the homepage. To bring one back: take it out of `HIDDEN`, put its card back on the homepage, its pages in `sitemap.xml` and, under `run_worker_first` in `wrangler.jsonc`, keep the lines for its pages.
+
 ## Atlas demo
 
 `public/atlas/` is another demo: a visitor puts a 40,000-seat stadium anywhere in central Atlanta, Denver or Chicago and sees what one game night does to the city: buildings that have to go, how fans travel, traffic hour by hour, who loses the most time, five fixes, the best of 100 or more places, and every single car around the stadium. `/atlas/report/#<code>` is the same night as a report to print or download. The report page is `noindex`. Streets, buildings, train stations, car parks and hospitals are real; traffic is simulated.

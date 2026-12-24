@@ -7,6 +7,14 @@
 // wrangler.jsonc: the pages. A new page needs a line there too.
 const WWW = 'www.fulcrum.contact';
 
+// Demos that are not on show for now. Their code stays in public/, their pages lead to
+// the demos on the homepage. To bring one back, take it out of this list and put its
+// card on the homepage and its pages in the sitemap again (see the README).
+const HIDDEN = /^\/(lineshaft|atlas)(\/(how-its-built|approve|report))?\/?(index\.html)?$/;
+
+/** The page to show instead of a hidden demo, or null. Temporary, so browsers must not remember it. */
+export const hidden = (url) => (HIDDEN.test(url.pathname) ? '/#work' : null);
+
 /** Where this request should go instead, or null when it is already right. */
 export function rightAddress(url) {
   const to = new URL(url), old = to.pathname.match(/^\/demo(\/.*)?$/);
