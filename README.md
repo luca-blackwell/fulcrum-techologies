@@ -28,6 +28,17 @@ Her picture is a still, `public/guide/emma-glass.webp`.
 
 Her voice is recorded in advance with [Kokoro](https://github.com/hexgrad/kokoro) (Apache 2.0). After changing a line in `script.json`, run `tools/guide-voice/record.py`; only the changed lines are recorded again, and the tests fail if you forget. Add `?debug` to the URL to expose `window.__guide`.
 
+## Corva demo
+
+`public/corva/` is one made-up company, Corva Facilities, with its office, workshop, field app and client portal. `js/company.js` holds its services, parts and customers, `js/data.js` the seed and the change log, `js/guard.js` the rules every change must pass (the server imports the same file), and `js/seed-more.js` the calls, leads, posts and bills it starts with.
+
+- `js/ai/`: the assistants. `brain.js` answers calls and chats, `kb.js` is what it may quote, `evals.js` the practice conversations it must pass, `team.js` the limits (`propose()` runs an action or stops it for a person), `predict.js` the forecasts, `reader.js` the supplier bills. Pages start with `p-` and load when opened.
+- `js/shop/`: Lineshaft inside Corva. `engine.js` simulates the workshop week and searches for plans, `w-shop.js` is the trained planner.
+- `js/sales/`: company search, emails, posts, promos and the sales video. The companies and data providers are made up and nothing is sent.
+- `voice/`: recorded voices, made with `tools/corva-voice/record.py`.
+
+The models run in the browser and never call an AI service. `tools/corva-models/` trains them: make the data with the `.mjs` files, then run the `train_` files (PyTorch, and Node for the workshop). They write the `w-*.js` files. Run `node --test "test/corva/*.test.mjs"` after changing any of this.
+
 ## Sentinel demo
 
 `public/sentinel/` is a second, standalone demo: a security and emergency operations center for a fictional coastal county. Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step. `data/elev.bin` is 512×512 Int16 elevation (decimetres) from public terrain tiles. `js/engine.js` re-runs the whole scenario from the action log, so every decision changes what follows; `fusion.js` (Kalman filter + Hungarian assignment), `tdoa.js` (radio multilateration), `sat.js` (Kepler + J2 orbits), `fire.js` + `ensemble.js`/`ensemble-worker.js` (fire model, 100-run ensemble on a Web Worker), `evac.js` (point-queue traffic model), `net.js` and `analysis.js` hold the computation. `intruder.js` is the person at the plant and the behavior score, `faces.js` the face check on drawn faces, `helpers.js` + `aipanels.js` the ten AI helpers, and `owncam.js` the optional check on the visitor's own camera (face-api, MIT, in `js/vendor/face/`; loaded only after a click, nothing is sent or saved). `story.js` is the guided chapter story. `public/_headers` allows `worker-src 'self'` for `/sentinel/*` only. Add `?debug` to the URL to expose `window.__sentinel` for tests.
