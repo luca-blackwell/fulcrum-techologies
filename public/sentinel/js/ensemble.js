@@ -59,6 +59,7 @@ export function accumulate(acc, arr, m) {
   for (let i = 0; i < arr.length; i++) if (arr[i] <= HORIZON) { hits[i]++; sum[i] += arr[i]; }
   pine.push({ ...m, min: pineArrival(arr) });
   town.push(TOWN.cut(arr));
+  if (acc.places) acc.said.push(acc.places.map(k => arr[k]));   // when this fire reaches the places a drone will look at
 }
 
 const PINE = place('pine').p;
@@ -79,7 +80,7 @@ export function summarize(acc, n, ms, how) {
   for (let i = 0; i < prob.length; i++) prob[i] = Math.round(acc.hits[i] / n * 255);
   const mins = acc.pine.map(p => p.min).sort((a, b) => a - b);
   const q = f => mins[Math.min(mins.length - 1, Math.floor(f * mins.length))];
-  return { prob, n, ms, how, pine: acc.pine, town: acc.town, p10: q(0.1), p50: q(0.5), p90: q(0.9), mins };
+  return { prob, n, ms, how, pine: acc.pine, town: acc.town, said: acc.said, p10: q(0.1), p50: q(0.5), p90: q(0.9), mins };
 }
 
 // How many runs reach the first homes before a given fire-minute.
@@ -87,14 +88,16 @@ export const reachBy = (ens, minute) => ens.mins.filter(v => v <= minute).length
 
 // `wind` is the AI's reading, not the broken mast's.
 // `order` is the minute the town is told to leave: the evacuation programs are then tried against all the fires.
-export function runEnsemble(onProgress, wind = WIND, order = 6) {
+// `places` are cells on the edge a drone will look at later, so the forecast can be checked against them.
+export function runEnsemble(onProgress, wind = WIND, order = 6, places = null) {
   if (ENS) return Promise.resolve(ENS);
   const ms = members(RUNS, 1043, wind);
   const t0 = performance.now();
   return new Promise(resolve => {
-    const done = async (e, trials) => {
+    const done = async (e, trials, waits) => {
       const evac = await import('./evac.js');
-      evac.useTrials(trials || evac.tryAll(e.town, order));
+      const T = trials || evac.tryAll(e.town, order);
+      evac.useTrials(T, waits || evac.waiting(T.findLast(t => t.kept).run, e.town, order));
       ENS = e; resolve(e);
     };
     let w = null;
@@ -102,7 +105,7 @@ export function runEnsemble(onProgress, wind = WIND, order = 6) {
     const fallback = async () => {
       if (w) { try { w.terminate(); } catch {} w = null; }
       const { arrivalMap } = await import('./fire.js');
-      const acc = { hits: new Uint16Array(G * G), sum: new Float32Array(G * G), pine: [], town: [] };
+      const acc = { hits: new Uint16Array(G * G), sum: new Float32Array(G * G), pine: [], town: [], said: [], places };
       let k = 0;
       const chunk = () => {
         const end = Math.min(ms.length, k + 4);
@@ -121,9 +124,9 @@ export function runEnsemble(onProgress, wind = WIND, order = 6) {
       if (d.type === 'progress') { started = true; onProgress && onProgress(d.k, d.n); }
       if (d.type === 'done') {
         clearTimeout(timer); w.terminate();
-        done(summarize({ hits: d.hits, sum: d.sum, pine: d.pine, town: d.town }, d.n, performance.now() - t0, 'background thread (Web Worker)'), d.trials);
+        done(summarize({ hits: d.hits, sum: d.sum, pine: d.pine, town: d.town, said: d.said }, d.n, performance.now() - t0, 'background thread (Web Worker)'), d.trials, d.waits);
       }
     };
-    w.postMessage({ gh: GH, members: ms, order });
+    w.postMessage({ gh: GH, members: ms, order, places });
   });
 }

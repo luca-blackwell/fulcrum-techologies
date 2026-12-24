@@ -1,6 +1,6 @@
 // Turns a small part of LaTeX into MathML, which browsers draw by themselves.
-// Enough for the formulas here: \frac \sqrt \text \hat, the signs below, _ ^ and { }.
-const SIGNS = { '\\sum': '∑', '\\prod': '∏', '\\cdot': '·', '\\le': '≤', '\\ge': '≥', '\\to': '→', '\\Vert': '‖', '\\;': ' ', '\\,': ' ', '\\ast': '∗', '\\int': '∫', '\\in': '∈', '\\approx': '≈', '\\min': 'min', '\\max': 'max', '\\ln': 'ln', '\\sin': 'sin', '\\cos': 'cos', '\\exp': 'exp', '\\times': '×', '\\quad': '\u2003' };
+// Enough for the formulas here: \frac \sqrt \text \hat \bar, the signs below, _ ^ and { }.
+const SIGNS = { '\\sum': '∑', '\\prod': '∏', '\\cdot': '·', '\\le': '≤', '\\ge': '≥', '\\to': '→', '\\Vert': '‖', '\\;': ' ', '\\,': ' ', '\\ast': '∗', '\\int': '∫', '\\in': '∈', '\\approx': '≈', '\\min': 'min', '\\max': 'max', '\\ln': 'ln', '\\sin': 'sin', '\\cos': 'cos', '\\exp': 'exp', '\\times': '×', '\\gt': '>', '\\quad': '\u2003' };
 export function tex(src) {
   const T = src.match(/\\[a-zA-Z]+|\\[;,]|\d+(?:[.,]\d+)*|[^\s]/g);
   let i = 0;
@@ -14,6 +14,7 @@ export function tex(src) {
     if (t === '\\text') { i++; let s = ''; while (T[i] !== '}') s += (s ? ' ' : '') + T[i++]; i++; return `<mtext>${s.replace(/(?<=[^\d.]) (?=[^\d(])/g, '').replace(/~/g, ' ')}</mtext>`; }
     if (t === '\\quad') return '<mspace width="1.6em"/>';
     if (t === '\\,') return '<mspace width="0.17em"/>';
+    if (t === '\\bar') return `<mover>${group()}<mo stretchy="false">¯</mo></mover>`;
     if (t === '\\hat') return `<mover>${group()}<mo stretchy="false">^</mo></mover>`;
     if (SIGNS[t]) return `<mo>${SIGNS[t]}</mo>`;
     if (/^\d/.test(t)) return `<mn>${t}</mn>`;
@@ -21,7 +22,7 @@ export function tex(src) {
     return `<mo${'()[]|'.includes(t) ? ' stretchy="false"' : ''}>${t === '-' ? '−' : t === '*' ? '×' : t}</mo>`;
   }
   function part() {
-    const big = T[i] === '\\sum' || T[i] === '\\prod', a = one();
+    const big = ['\\sum', '\\prod', '\\min', '\\max'].includes(T[i]), a = one();
     let lo, hi;
     while (T[i] === '_' || T[i] === '^') { if (T[i++] === '_') lo = group(); else hi = group(); }
     if (!lo && !hi) return a;
