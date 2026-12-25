@@ -36,3 +36,10 @@ test('tracks: each thing keeps its number, a new one gets a new number', () => {
   assert.equal(V.link(seen), 2);
   const [a, b] = seen[4].list; assert.notEqual(a.id, b.id); assert.equal(seen[6].list[0].id, b.id); assert.equal(seen[6].list[1].id, undefined);
 });
+
+test('a face becomes a list of 256 numbers, the same one every time', async () => {
+  const who = await E.namer('who'), face = Float32Array.from({ length: 112 * 112 * 3 }, (_, i) => 0.5 + 0.4 * Math.sin(i / 90));
+  const a = who.look(face).list, b = who.look(face).list, n = Math.hypot(...a);
+  assert.equal(who.size, V.SIZES.who); assert.equal(a.length, 256); assert.deepEqual(a, b);
+  assert.ok(Math.abs(V.alike(a, a) / n / n - 1) < 1e-6);
+});

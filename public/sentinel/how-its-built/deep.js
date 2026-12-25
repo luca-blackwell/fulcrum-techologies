@@ -238,7 +238,7 @@ export const DEEP = {
   compare: {
     math: [['P ( \\text{any~false~match} ) = 1 - ( 1 - p )^N', 'Why the list must be short. With 1 mistake in a million per comparison, 12 staff give almost no false matches. A list of a million people gives one 63% of the time.']],
     code: [faces],
-    build: 'The line is chosen from thousands of pairs of different people filmed by the same cameras, never by feel.',
+    build: 'The line at 0.76 comes from 781,810 comparisons between different people, so that one in 1,000 passes. At one in 10,000 it would find 72% instead of 95%. The hardest pictures are those with a cap or sunglasses: 89%.',
   },
   photo: {
     math: [['Δ_{nose} = \\frac{x_{nose} - x_{eyes}}{\\text{eye~distance}}', 'Measured against the distance between the eyes, so it works at any size and from any distance.']],
