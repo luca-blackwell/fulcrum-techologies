@@ -20,7 +20,7 @@ import { turnShift } from '../js/faces.js';
 import { traffic, inOrder } from '../js/bus.js';
 import { fft, burst, distanceSpeed, cfar, steer } from '../js/doppler.js';
 import { kelvin, fireTest, sizeUp } from '../js/pixels.js';
-import { addUp, manyNights } from '../js/watch.js';
+import { addUp, places } from '../js/watch.js';
 import { direction, pin, hidden } from '../js/geo.js';
 import { edgeCells, weigh, quantile, alive } from '../js/correct.js';
 import { legTime, sweep, around, mission } from '../js/survey.js';
@@ -77,8 +77,8 @@ export const DEEP = {
     build: 'By day the limits are different, and pixels with sun glint, bright roofs and coasts are removed first. A list of known hot places, such as steel works, stops the same alarm every night.',
   },
   watch: {
-    math: [['P = \\frac{1}{1 + e^{-L}}', 'From the evidence L back to a chance. L = 0 is 50%, L = 2.9 is 95%. The start, 1 in 10,000, is L = −9.2.']],
-    code: [addUp, manyNights],
+    math: [['P = \\frac{1}{1 + e^{-L}}', 'From the evidence L back to a chance. L = 0 is 50%, L = 2.9 is 95%. The start, about 1 in 50, is L = −4.']],
+    code: [addUp, places],
     build: 'The boxes a network draws first go through non-maximum suppression, so one smoke is not counted five times. Then each place on the horizon keeps its own evidence, day and night.',
   },
   geo: {

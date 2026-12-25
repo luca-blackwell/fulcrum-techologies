@@ -4,19 +4,19 @@
 // multiplication runs in a small WebAssembly file (tools/sentinel-models/engine).
 import { load } from './nn.js';
 
-let core;
+// Every network gets its own memory, so none can write over another's numbers.
+let compiled;
 async function engine() {
-  const memory = new WebAssembly.Memory({ initial: 1600 }); // 100 MB
-  const url = new URL('../data/eye.wasm', import.meta.url);
-  const { instance } = await WebAssembly.instantiate(await (await fetch(url)).arrayBuffer(), { env: { memory } });
+  compiled ||= fetch(new URL('../data/eye.wasm', import.meta.url)).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b));
+  const memory = new WebAssembly.Memory({ initial: 768 }); // 48 MB
+  const instance = await WebAssembly.instantiate(await compiled, { env: { memory } });
   return { x: instance.exports, memory, next: (instance.exports.heap() + 15) & ~15 };
 }
 
 // A trained network in memory, and the layers it is made of.
 async function open(name) {
-  core ||= engine();
-  const c = await core, raw = await load(name), at = {}, size = {}, x = c.x;
-  const room = n => { const p = c.next; c.next = (p + n * 4 + 15) & ~15; if (c.next > c.memory.buffer.byteLength) c.memory.grow(Math.ceil((c.next - c.memory.buffer.byteLength) / 65536)); return p; };
+  const c = await engine(), raw = await load(name), at = {}, size = {}, x = c.x;
+  const room = n => { const p = c.next; c.next = (p + n * 4 + 15) & ~15; if (c.next > c.memory.buffer.byteLength) throw new Error('out of memory'); return p; };
   const f32 = (p, n) => new Float32Array(c.memory.buffer, p, n);
   for (const [k, v] of Object.entries(raw)) if (k !== 'size') { at[k] = room(v.length); size[k] = v.length; f32(at[k], v.length).set(v); }
   const from = c.next;

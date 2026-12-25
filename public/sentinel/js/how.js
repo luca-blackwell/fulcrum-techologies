@@ -147,7 +147,7 @@ const NIGHT = once(() => {
   const f = Px.FIRES[0], k = f.y * Px.SIDE + f.x;
   return { A, B, found, pic: bitmap(A, Px.SIDE, Px.SIDE, v => heatColor(0.06 + (v - 256) / 88)), size: Px.sizeUp(A[k], B[k], Px.groundAt(B, f.x, f.y)) };
 });
-const EVIDENCE = once(() => ({ smoke: Watch.pictures('smoke', 5), fog: Watch.pictures('fog', 7), many: Watch.manyNights() }));
+const EVIDENCE = once(() => Watch.places(RIDGE.seen));
 // Where the smoke stands: the camera's line and the satellite's square together.
 const SPOT = once(() => {
   const d = DEVICES.find(q => q.id === 'C-12'), r = smoke(4), low = Math.max(...r.cells.map(c => c / H.GX | 0)), row = r.cells.filter(c => (c / H.GX | 0) === low).map(c => c % H.GX);
@@ -184,13 +184,13 @@ export const loadAI = () => Promise.all([Wind.loadWind(), Flicker.loadFlicker(),
 
 // Works out the slow answers one at a time while nobody is waiting for them.
 export function warmUp() {
-  const L = [BUS, roads, BURST, ECHOES, NIGHT, EVIDENCE, wind, ...tests, grain, weak, () => CARDS.sound.data(), () => smoke(4), SPOT, FLIGHT, ...GPS, ...CHASE, plantTree];
-  const next = () => { const f = L.shift(); if (!f) return; f(); setTimeout(next, 60); };
+  const L = [BUS, roads, BURST, ECHOES, NIGHT, wind, ...tests, grain, weak, () => CARDS.sound.data(), () => smoke(4), SPOT, FLIGHT, ...GPS, ...CHASE, plantTree];
+  const next = () => { const f = L.shift(); if (!f) { HEAT.start(); RIDGE.start(); FACES.start(); return; } f(); setTimeout(next, 60); };
   setTimeout(next, 400);
 }
 
 // The ridge camera's eight pictures, and the faces: three on staff, the stranger, the photo at the door.
-const RIDGE = Vision.tower('tower', 8), RIDGE_LINE = 0.3, FACES = Vision.faces('people', Faces.PEOPLE, 0.35);
+const RIDGE = Vision.tower('tower', 8), RIDGE_LINE = 0.5, FACES = Vision.faces('people', Faces.PEOPLE, 0.35);
 const EDGES = once(() => Array.from({ length: 8 }, (_, k) => { const v = Array.from({ length: 56 * 56 }, (_, i) => FACES.yard.edges[i * 32 + k * 4]), hi = Math.max(...v, 0.01); return bitmap(v, 56, 56, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); }));
 // The thermal clip: 48 pictures, 4.8 seconds of real video.
 const HEAT = Vision.clip('thermal', 48), KIND = [RED, BLUE, GREEN, PINK], VID = 236 / 256;
@@ -569,17 +569,18 @@ export const CARDS = {
 
   watch: {
     title: 'Camera: adding up the evidence', span: [90, 91], file: 'watch.js',
-    say: 'One picture is never an alarm. Every ten seconds the camera looks again, and the evidence is added up as logarithms of odds, starting from 1 in 10,000. Old evidence fades.',
+    say: 'One picture is never an alarm. The same places are looked at again in the next picture, and the evidence is added up as logarithms of odds. Real smoke keeps scoring high. A cloud doesn\'t.',
     draw({ u }) {
-      const E = EVIDENCE(), X = k => 30 + k * 6.6, Y = L => 120 - Math.max(-13, Math.min(13, L)) * 7.6, n = Math.max(1, Math.floor(Math.min(1, u * 1.4) * 60)), need = Math.log(0.95 / 0.05);
-      line([[30, Y(need)], [426, Y(need)]], GREEN, 1.2, [4, 4]); text('alarm: 95% sure', 426, Y(need) - 7, GREEN, 11, 'right'); line([[30, Y(0)], [426, Y(0)]], DIM, 1); text('50%', 24, Y(0) + 4, GRAY, 10, 'right'); text('10⁻⁴', 26, Y(Watch.START) + 4, GRAY, 10, 'right');
-      [[E.smoke, AMBER, 'smoke'], [E.fog, GRAY, 'fog bank']].forEach(([p, c, l]) => { const L = p.list.slice(0, n); line([[X(0) - 6, Y(Watch.START)], ...L.map((q, k) => [X(k), Y(q.L)])], c, 2); L.forEach((q, k) => { if (q.score != null) dot(X(k), Y(q.L), 2.4, c); }); const e = L.at(-1); text(l, Math.min(X(n - 1) + 8, 424), Y(e.L) + (c === AMBER ? 20 : -8), c, 12, n > 45 ? 'right' : 'left', true); });
-      text('pictures, one every 10 seconds. Dots: the network marked something.', 30, 230, GRAY, 10.5);
+      RIDGE.start(); const N = RIDGE.count; if (!RIDGE.done) return text(`the network has read ${RIDGE.seen.length} of ${N} pictures`, 14, 30, GRAY, 11.5);
+      const E = EVIDENCE(), top = Math.max(8, ...E[0].odds), X = k => 44 + k * 340 / N, Y = L => 196 - (Math.max(-9, L) + 9) / (top + 9) * 172, n = Math.max(1, Math.min(N, Math.ceil(u * 1.4 * N)));
+      line([[34, Y(Watch.ALARM)], [426, Y(Watch.ALARM)]], GREEN, 1.2, [4, 4]); text('alarm: 95% sure', 426, Y(Watch.ALARM) - 7, GREEN, 11, 'right'); line([[34, Y(0)], [426, Y(0)]], DIM, 1); text('50%', 28, Y(0) + 4, GRAY, 10, 'right');
+      E.slice(0, 5).reverse().forEach((p, i, all) => { const c = i === all.length - 1 ? AMBER : GRAY; line([[X(0), Y(Watch.START)], ...p.odds.slice(0, n).map((L, k) => [X(k + 1), Y(L)])], c, c === AMBER ? 2.4 : 1.4); p.odds.slice(0, n).forEach((L, k) => dot(X(k + 1), Y(L), 2.4, c)); if (c === AMBER) text('smoke', X(n) + 7, Y(p.odds[n - 1]) + 4, c, 12, 'left', true); });
+      text(`${N} real pictures, one after the other. Gray: other places it marked, mostly clouds and roofs.`, 14, 226, GRAY, 9.8);
     },
-    live() { const m = EVIDENCE().many; return facts({ 'half of real smokes confirmed within': `${m.half} s`, 'false marks a day, single pictures': n0(m.single), 'false alarms in 3 days, added up': m.added }); },
-    math: 'L_k = L_{k-1} + \\ln \\frac{P ( z_k | \\text{smoke} )}{P ( z_k | \\text{not~smoke} )}', key: 'L is the logarithm of the odds, z<sub>k</sub> what the camera marked in picture k. Adding logarithms is multiplying chances. Abraham Wald proved in 1945 that this is the fastest safe test.',
+    live() { const k = RIDGE.done ? EVIDENCE()[0].odds.findIndex(L => L > Watch.ALARM) : -1; return facts({ 'pictures until the alarm, here': k < 0 ? '…' : k + 1, 'series from new towers with the smoke found': '77 of 108', 'series with a false mark': '36 of 108' }); },
+    math: 'L_k = L_{k-1} + \\ln \\frac{P ( z_k | \\text{smoke} )}{P ( z_k | \\text{not~smoke} )}', key: 'L is the logarithm of the odds, z<sub>k</sub> what the network said about picture k. Adding logarithms is multiplying chances. Abraham Wald showed in 1945 that this needs the fewest pictures.',
     code: () => source(Watch.addUp),
-    real: 'The pictures here are simulated: smoke is marked in 55% of them, fog in 10%. On a real tower those two numbers are measured first, for every camera.',
+    real: 'Adding up helps against clouds that move, but not against a roof that looks like smoke in every picture. A real system also learns what each camera sees on a normal day.',
   },
 
   geo: {

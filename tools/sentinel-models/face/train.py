@@ -63,6 +63,7 @@ def main():
 
     torch.manual_seed(1); m, avg = Face(), Face(); avg.load_state_dict(m.state_dict())
     print(sum(p.numel() for p in m.parameters()), "learned numbers,", len(of), "people, test", len(set(who[TEST])), flush=True)
+    m = m.to(memory_format=torch.channels_last)  # a third faster on a processor
     head = nn.Parameter(torch.randn(len(of), 256) * .01)
     opt = torch.optim.AdamW([{"params": m.parameters()}, {"params": [head], "weight_decay": 1e-3}], 1.5e-3, weight_decay=.05)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, 1.5e-3, total_steps=STEPS, pct_start=.1)
@@ -71,7 +72,7 @@ def main():
     if keep.exists():
         c = torch.load(keep); m.load_state_dict(c["m"]); avg.load_state_dict(c["avg"]); head.data = c["head"]; opt.load_state_dict(c["opt"]); sched.load_state_dict(c["sched"]); begun, run = c["step"], c["run"]; print("resumed at", begun, flush=True)
     for step in range(begun + 1, STEPS + 1):
-        x, y = next(it); cos = F.linear(F.normalize(m(x)), F.normalize(head)).clamp(-.9999, .9999)
+        x, y = next(it); x = x.to(memory_format=torch.channels_last); cos = F.linear(F.normalize(m(x)), F.normalize(head)).clamp(-.9999, .9999)
         add = .4 * min(1, step / (STEPS * .3))  # the extra angle grows, or it never starts learning
         angle = cos.acos(); right = F.one_hot(y, len(of)).bool()
         l = F.cross_entropy(32 * torch.where(right, (angle + add).clamp(max=math.pi).cos(), cos), y)

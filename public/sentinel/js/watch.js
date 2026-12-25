@@ -1,36 +1,30 @@
-// One picture is never an alarm. Evidence for each place on the horizon is added
-// up picture by picture, as logarithms of odds, until it is strong enough
-// (Wald's sequential test, 1945). Old evidence slowly fades.
+// One picture is never an alarm. Evidence for each place in the picture is added
+// up, picture by picture, as logarithms of odds, until it is strong enough
+// (Wald's sequential test, 1945).
 
-import { rng } from './ensemble.js';
-
-export const EVERY = 10, START = Math.log(1e-4), FADE = 0.985;       // seconds between pictures; before looking: 1 in 10,000
-const SEEN = { smoke: 0.55, other: 0.1 };                            // how often the network marks smoke, and fog or dust
+export const START = -4, ALARM = Math.log(0.95 / 0.05); // before looking: about 1 in 50
 export const sure = L => 1 / (1 + Math.exp(-L));
 
-// One more picture. `score` is what the network said, or null if it saw nothing.
-export function addUp(L, score, grew) {
-  L = START + (L - START) * FADE;
-  if (score == null) return L + Math.log((1 - SEEN.smoke) / (1 - SEEN.other));
-  L += Math.log(SEEN.smoke / SEEN.other);
-  L += Math.max(-2, Math.min(2, Math.log(score / (1 - score))));     // a calibrated score counts as odds
-  return L + (grew ? 0.8 : -0.8);                                    // smoke grows, a cloud drifts
+// How much a mark is worth, measured on 888 pictures from towers the network
+// never saw: the logarithm of how often real smoke gets this score, against
+// how often a cloud or a roof does. Below 0.1, then 0.1 to 0.2, and so on.
+const WORTH = [-0.53, -0.97, -0.48, 0.64, 1.55, 2.76, 4.15];
+
+export function addUp(L, score) {
+  const step = score < 0.1 ? 0 : Math.min(6, Math.floor(score * 10));
+  return L + WORTH[step];
 }
 
-// Pictures of one place: real smoke, or a fog bank that fools the network now and then.
-export function pictures(kind, seed, n = 60) {
-  const r = rng(seed), out = []; let L = START, at = null;
-  for (let k = 0; k < n; k++) {
-    const smoke = kind === 'smoke', hit = r() < (smoke ? SEEN.smoke : SEEN.other), a = r(), b = r();
-    const score = hit ? Math.min(0.97, Math.max(0.05, smoke ? 0.35 + 0.6 * Math.max(a, b) : 0.15 + 0.7 * Math.min(a, b))) : null;
-    L = Math.max(-14, addUp(L, score, smoke ? r() < 0.9 : r() < 0.3));
-    out.push({ score, L }); if (at == null && sure(L) > 0.95) at = k;
-  }
-  return { list: out, at };
-}
-// Many nights: how fast smoke is confirmed, and what fog does in a day (8,640 pictures).
-export function manyNights(n = 200) {
-  const S = Array.from({ length: n }, (_, k) => pictures('smoke', 100 + k)), t = S.map(s => (s.at ?? 99) * EVERY).sort((a, b) => a - b);
-  let single = 0, added = 0; for (let d = 0; d < 3; d++) { const p = pictures('fog', 900 + d, 8640); single += p.list.filter(q => q.score > 0.5).length / 3; added += p.at == null ? 0 : 1; }
-  return { half: t[n >> 1], found: S.filter(s => s.at != null).length / n, single: Math.round(single), added };
+// Marks in the same place belong together, whichever picture they come from.
+export function places(pictures) {
+  const all = [];
+  pictures.forEach((marks, n) => {
+    for (const m of marks) {
+      let p = all.find(q => Math.abs(q.x - m.x) < 30 && Math.abs(q.y - m.y) < 30);
+      if (!p) all.push(p = { x: m.x, y: m.y, scores: Array(pictures.length).fill(0) });
+      p.scores[n] = Math.max(p.scores[n], m.p);
+    }
+  });
+  for (const p of all) { let L = START; p.odds = p.scores.map(s => (L = addUp(L, s))); }
+  return all.sort((a, b) => Math.max(...b.odds) - Math.max(...a.odds));
 }

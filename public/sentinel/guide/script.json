@@ -74,9 +74,10 @@
         "Somewhere under this storm there's young smoke, thirty pixels wide.",
         "So the network reads the picture in fifteen pieces, at full detail.",
         "Deep layers know what they see. Early layers know exactly where.",
-        "One frame proves nothing. So it adds up the log odds, frame by frame.",
+        "One picture proves nothing. So it adds up the log odds, picture by picture.",
         "That's Wald's sequential test. At ninety five percent, it raises the alarm.",
-        "Single frames gave two hundred false marks a day. Added up, not one alarm.",
+        "On towers it had never seen, it found the smoke in seven series out of ten.",
+        "But one in three had a false mark too. This is still a hard problem.",
         "Then the pixel becomes a ray: undo the lens, then the tilt, then the pan.",
         "The ray has no range, and the satellite has a rough one. So weigh both.",
         "Each counts by one over its variance. Together they put the fire on the map."
