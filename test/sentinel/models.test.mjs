@@ -91,7 +91,7 @@ test('waiting with the evacuation order costs people', async () => {
 });
 
 test('our own drones take off when the AI sends them', async () => {
-  const Faces = await at('faces.js'); await Faces.loadFaces();
+
   const { run, frameAt } = await at('engine.js'); run();
   const mode = (id, t) => frameAt(t).drones.find((d) => d.id === id).mode;
   assert.equal(mode('D-2', 32), 'escort'); assert.equal(mode('D-3', 118), 'map');
