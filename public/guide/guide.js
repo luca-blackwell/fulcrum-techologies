@@ -386,7 +386,7 @@ export function createGuide(cfg) {
     // The page behind is for looking at. Only the thing in the light can be
     // clicked, and only when she asks for it.
     const guard = (e) => {
-      if (!e.isTrusted || box.contains(e.target)) return;
+      if (!e.isTrusted || box.contains(e.target) || e.target.closest?.('[data-fg-free]')) return; // a demo can free a button of its own
       if (L()?.act.wait && !T.acting && target()?.contains(e.target)) return;
       e.preventDefault(); e.stopPropagation();
       if (e.type === 'click') { box.classList.remove('nudge'); void box.offsetWidth; box.classList.add('nudge'); }
