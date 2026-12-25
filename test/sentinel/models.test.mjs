@@ -34,9 +34,12 @@ test('the satellite test finds the fires a pixel can show, and sizes the big one
   near(s.kelvin, 1000, 60); near(s.m2, 900, 180);
 });
 
-test('evidence over time: smoke within minutes, no alarm from fog in three days', async () => {
-  const m = (await at('watch.js')).manyNights();
-  assert.ok(m.found > 0.98 && m.half <= 120 && m.single > 100 && m.added === 0, JSON.stringify(m));
+test('evidence for smoke adds up over pictures, a passing cloud does not', async () => {
+  const W = await at('watch.js'), run = (L) => L.reduce(W.addUp, W.START);
+  assert.ok(run([0.6, 0.6, 0.6]) > W.ALARM && run([0.6]) < W.ALARM);
+  assert.ok(run([0.46, 0.3, 0.45, 0, 0]) < W.ALARM);
+  const P = W.places([[{ x: 10, y: 10, p: 0.6 }], [{ x: 14, y: 12, p: 0.7 }, { x: 300, y: 10, p: 0.2 }]]);
+  assert.equal(P.length, 2); assert.deepEqual(P[0].scores, [0.6, 0.7]);
 });
 
 test('a camera line and a satellite pixel put the fire on the map', async () => {
@@ -88,7 +91,7 @@ test('waiting with the evacuation order costs people', async () => {
 });
 
 test('our own drones take off when the AI sends them', async () => {
-  const Faces = await at('faces.js'); await Faces.loadFaces();
+
   const { run, frameAt } = await at('engine.js'); run();
   const mode = (id, t) => frameAt(t).drones.find((d) => d.id === id).mode;
   assert.equal(mode('D-2', 32), 'escort'); assert.equal(mode('D-3', 118), 'map');

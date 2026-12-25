@@ -22,7 +22,7 @@ The site counts daily totals and nothing about the visitor: no cookie, no id. `p
 
 ## The guide
 
-`public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has its own fourteen), one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
+`public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has six of its own), one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
 
 Her name is Sophie. Her picture is a still, `public/guide/sophie-glass.webp`.
 
@@ -43,17 +43,18 @@ The models run in the browser and never call an AI service. `tools/corva-models/
 
 ## Sentinel demo
 
-`public/sentinel/` is one night in a made-up coastal county, run by an AI from start to end. Visitors watch, they don't choose anything: Sophie tells the story, the map shows it, and a card beside it shows how each part works (picture, live numbers, equation, code). Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step.
+`public/sentinel/` is one fixed night in a made-up coastal county, there to show how each technology works. It makes no decisions. Visitors watch, they don't choose anything: Sophie tells the story, the map shows it, and a card beside it shows how each part works (picture, live numbers, some code, how it is trained). Vanilla JS modules, three.js vendored in `js/vendor/` (no CDN, CSP-safe), no build step.
 
 - `js/main.js` plays the night along `guide/script.json`; `js/engine.js` works out the whole night in advance, always the same.
 - `js/how.js` holds the 35 cards. The code on a card is the real function (`fn.toString()`), so it can't drift from what runs. `js/tex.js` turns a small part of LaTeX into MathML. `how-its-built/` shows the same cards with the longer math and code from `deep.js`.
-- The computation: `physics.js` (radar, satellite heat, roads, power flow, fingerprints), `fusion.js` (Kalman filter and Hungarian assignment), `tdoa.js` (radio timing), `sat.js` (orbits), `fire.js` (Rothermel 1972 and minimum travel time), `ensemble.js` + `ensemble-worker.js` (100 forecasts on a Web Worker), `evac.js` (traffic, and the eight AI-written evacuation programs), `net.js` (radio over the hills), `intruder.js` (walking score), `faces.js` (face check on drawn faces) and `helpers.js` (rotor sound, smoke, camera choice, weakest way in).
+- The computation: `physics.js` (radar, satellite heat, roads, power flow, fingerprints), `fusion.js` (Kalman filter and Hungarian assignment), `tdoa.js` (radio timing), `sat.js` (orbits), `fire.js` (Rothermel 1972 and minimum travel time), `ensemble.js` + `ensemble-worker.js` (100 forecasts on a Web Worker), `evac.js` (traffic, and the eight AI-written evacuation programs), `net.js` (radio over the hills), `intruder.js` (walking score), `faces.js` (a real head or a photo) and `helpers.js` (rotor sound, smoke, camera choice, weakest way in).
 - The other models are small files of their own: `bus.js` (event time ordering), `doppler.js` (range, speed, CFAR, angle), `pixels.js` (NOAA's night fire test, Dozier), `watch.js` (evidence over time), `geo.js` (pixel to map), `correct.js` (particle filter on the forecast), `survey.js` (mapping flight and mission file), `hover.js` (Kalman filter for late GPS), `follow.js` (camera motor) and `merkle.js` (log proofs). `test/sentinel/models.test.mjs` checks what Sophie says about them.
-- Sentinel is the demo for engineers. Sophie says the equations and algorithms herself, so it has no "Under the hood" tab (`hood: false`).
-- Four small trained networks run in the browser: `flicker.js` (drone or bird, from a radar echo), `sky.js` (a new fire in real GOES-18 pictures), `windread.js` (the wind, from the shape of the fire, plus the AI's fix for a stuck sensor and its test) and `faces.js`. `nn.js` is the small engine that runs them. `tools/sentinel-models/` says how each was trained.
+- Sophie's film is under three minutes: what each part does, how it is built and the outcome, in easy words. The card beside the map is for developers: some code and how the network is trained, no equations. So it has no "Under the hood" tab (`hood: false`).
+- Three big trained networks read pictures: `eye.js` runs them on its own WebAssembly engine (`data/eye.wasm`, built from `tools/sentinel-models/engine/eye.c`), `vision-worker.js` keeps that off the page, and `vision.js` turns the answers into drones, smoke and faces. They learned from real thermal video, real watchtower pictures and computer-made people.
+- Three small ones: `flicker.js` (drone or bird, from a radar echo), `sky.js` (a new fire in real GOES-18 pictures), `windread.js` (the wind, from the shape of the fire, plus the AI's fix for a stuck sensor and its test). `nn.js` is the small engine that runs them. `tools/sentinel-models/` says how each was trained.
 - `data/elev.bin` is 512×512 Int16 elevation (decimeters) from public terrain tiles.
 
-`public/_headers` allows `worker-src 'self'` for `/sentinel/*`. Add `?debug` to the URL to expose `window.__sentinel` for tests.
+`public/_headers` allows `worker-src 'self'` and `'wasm-unsafe-eval'` for `/sentinel/*`. Add `?debug` to the URL to expose `window.__sentinel` for tests.
 
 `map.js` picks a graphics tier from the device and GPU name, then adapts the pixel ratio to measured frame times; add `?q=1`, `?q=2` or `?q=3` to force a tier when testing.
 

@@ -40,19 +40,18 @@ a{color:inherit;text-decoration:none}
 .card .live{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .card .live span{font-size:11.5px;line-height:1.35;color:var(--mute)}
 .card .live b{display:block;font-size:16px;font-weight:600;letter-spacing:-.015em;color:var(--ink);font-variant-numeric:tabular-nums;margin-bottom:1px}
-.card .math{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035)}
-.card math{font-size:19px;color:var(--ink);margin:2px 0 8px;overflow-x:auto;overflow-y:hidden;max-width:100%}
-.card mtext{font-family:Inter,system-ui,sans-serif;font-size:.88em}
-.card .math p{font-size:12.5px;line-height:1.45;color:var(--ink2)}
 .card .code{min-height:0;border-radius:12px;background:#050608;overflow:hidden;display:flex;flex-direction:column}
 .card .code span{padding:9px 14px 0;font:11px var(--mono);color:var(--mute)}
 .card pre{padding:8px 14px 12px;overflow:hidden;font:11.5px/1.55 var(--mono);color:#cdd2dc;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .card pre i{font-style:normal}
+.card .more{flex:none;font-size:13.5px;line-height:1.5;color:var(--ink2)}
+.card .more>b{display:block;margin-bottom:4px;font-size:14px;font-weight:600;color:var(--ink)}
+.card .more pre{margin-top:10px;border-radius:12px;background:#050608;padding:11px 14px 12px}
 .card pre .c{color:#7d8794}.card pre .k{color:#a9b6ff}.card pre .s{color:#8fe0b0}.card pre .n{color:#ffbf94}
 /* what the voice explains right now is bright, the rest steps back */
 #how>*{transition:opacity .35s}
-#how .see,#how .live,#how .math,#how .code{opacity:.6}
-#how[data-part=see] :is(.see,.live),#how[data-part=math] :is(.math,.live),#how[data-part=code] .code,#how[data-part=all]>*{opacity:1}
+#how .see,#how .live,#how .more,#how .code{opacity:.6}
+#how[data-part=see] :is(.see,.live),#how[data-part=code] .code,#how[data-part=more] .more,#how[data-part=all]>*{opacity:1}
 
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 
@@ -109,7 +108,7 @@ a{color:inherit;text-decoration:none}
 
 /* short screens: the card shows its picture and the part she explains */
 @media (max-height:860px),(max-width:819px){
-  #how[data-part=see] .code,#how[data-part=math] .code,#how[data-part=code] .math,#how[data-part=all] .code{display:none}
+  #how[data-part=more] .code,#how:not([data-part=more]) .more{display:none}
 }
 /* phones: the card on top, the map in the middle, the guide below */
 @media (max-width:819px){
@@ -118,10 +117,7 @@ a{color:inherit;text-decoration:none}
   #how h2{font-size:16px}
   #how .see{width:auto;height:min(178px,44%);aspect-ratio:440/236;align-self:center;flex:none}
   #how .live b{font-size:14px}#how .live span{font-size:10.5px}
-  #how math{font-size:17px;margin:0 0 5px}
-  #how .math{padding:8px 12px}#how .math p{font-size:12px}
-  #how pre{font-size:10px}
-  #how[data-part=see] .math{display:none}
+  #how pre{font-size:10px}#how .more{font-size:12.5px}
   #map{inset:min(400px,calc(100dvh - var(--top) - var(--guide-h,210px) - 120px)) 0 calc(var(--guide-h,210px) - 14px) 0}
   .fg-box{left:50%!important;width:calc(100vw - 16px)!important}
 }
@@ -132,7 +128,6 @@ a{color:inherit;text-decoration:none}
   #app{height:100dvh}
   #how{left:auto;right:0;top:0;bottom:0;width:var(--how);height:auto;padding:10px 12px;gap:8px;border-bottom:0}
   #how .see{height:46%}
-  #how[data-part=see] .math{display:none}
   #map{inset:0 var(--how) 0 0}
   .fg-step{font-size:0}.fg-step b{font-size:12px}
   .fg-box{left:calc((100vw - var(--how)) / 2)!important;width:calc(100vw - var(--how) - 16px)!important}

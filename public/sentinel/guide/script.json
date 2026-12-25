@@ -3,157 +3,53 @@
     "what": {
       "lines": [
         "Hi, I'll show you around. Sentinel watches a whole county with AI.",
-        "This is the engineer's version: sensors, equations, algorithms and code.",
-        "Four neural networks run next to the physics, right here in your browser.",
-        "First, time. Radar answers in sixty milliseconds, radio in three hundred.",
-        "So a watermark holds each message until every living sensor has passed it.",
-        "Two hundred of five hundred messages came out of order. After it, none."
+        "I'll show you what it does, how we build it, and what you get."
       ]
     },
     "find": {
       "lines": [
-        "The radar sends a chirp. Its frequency climbs a hundred and fifty megahertz.",
-        "The echo comes back late. Mix the two, and you get a beat frequency.",
-        "Range is the speed of light times the beat, over twice the slope.",
-        "An eight thousand point Fourier transform turns each beat into a peak.",
-        "Now speed. Stack a hundred and twenty eight chirps, and transform across them.",
-        "Each cell must stand out from its two hundred neighbors, not from a limit.",
-        "So noise fools it once in ten million cells, whatever the weather.",
-        "There are eight antennas, half a wave apart. Their phase gives the angle.",
-        "Bird or drone? Spinning blades smear the echo. That's micro Doppler.",
-        "A short time Fourier transform makes a picture. Three convolutions read it.",
-        "It's right ninety five percent of the time, with noise ten times the echo.",
-        "Microphones agree: a hundred and ninety hertz, and all eight harmonics."
+        "Three drones come in from the sea. Radar picks them up first.",
+        "An AI reads how each echo flickers, so it can tell a drone from a bird.",
+        "Then a thermal camera looks up, and a vision model marks what's flying.",
+        "We train it on hours of thermal video: drones, birds, planes, helicopters.",
+        "It's a transformer, like the AI in chatbots, but it reads pictures.",
+        "Radar, camera and sound go into one tracker, so each drone keeps its name.",
+        "With enough data and training, this can reach ninety nine percent accuracy.",
+        "Three antennas also hear the pilot's remote, and tiny delays show where it is."
       ]
     },
-    "track": {
+    "fire": {
       "lines": [
-        "The drones cross paths on purpose. So which blip belongs to which drone?",
-        "Each one gets a Kalman filter. Its state is position and velocity.",
-        "The surprise is divided by its covariance. That's the Mahalanobis distance.",
-        "Then the Hungarian algorithm finds the cheapest match for all blips at once.",
-        "The ellipse is that covariance: ninety five percent sure the drone is inside."
-      ]
-    },
-    "pilot": {
-      "lines": [
-        "Who's flying them? The remote is a radio. Three antennas hear the same burst.",
-        "Radio moves thirty centimeters in a nanosecond, so the clocks run on GPS.",
-        "Each time difference puts the pilot on a hyperbola. They cross at the pilot.",
-        "Gauss-Newton finds it: linearize, take a least squares step, repeat.",
-        "Our drone follows the car from a distance, and the Sheriff stops it."
-      ]
-    },
-    "heat": {
-      "lines": [
-        "Now a satellite passes. Its orbit is Kepler, plus the bulge of the Earth.",
-        "Planck's law: at four microns, fire outshines the ground eight thousand times.",
-        "So a small fire warms a pixel by thirty degrees, even one that wide.",
-        "Which pixel is a fire? Each one is compared with hundreds of its neighbors.",
-        "It must stand out by three mean deviations, and by at least nine degrees.",
-        "Two colors, two unknowns: how hot it is, and how big. That's Dozier's method.",
-        "These two clips are real. Both set off the official satellite alarm.",
-        "A network reads the jump over five and fifteen minutes. One is only a flash.",
-        "It drops ninety four percent of flashes, and keeps nine of ten real fires.",
-        "The ridge camera turns. Fog is a linear change: gain times before, plus haze.",
-        "A robust fit takes that out. What it can't explain, in one patch, is smoke.",
-        "One frame proves nothing. So it adds up the log odds, frame by frame.",
-        "That's Wald's sequential test. At ninety five percent, it raises the alarm.",
-        "Single frames gave two hundred false marks a day. Added up, not one alarm.",
-        "Then the pixel becomes a ray: undo the lens, then the tilt, then the pan.",
-        "The ray has no range, and the satellite has a rough one. So weigh both.",
-        "Each counts by one over its variance. Together they put the fire on the map."
-      ]
-    },
-    "wind": {
-      "lines": [
-        "The wind mast on the ridge is stuck. It says two miles an hour.",
-        "But wind shapes a fire. So solve it backwards: from the shape to the wind.",
-        "Four dense layers, trained on a hundred and seventy two thousand fires.",
-        "They say eighteen, and are usually within half a mile an hour.",
-        "The gap is over four sigma. So Claude wrote a patch. This is the change.",
-        "On two hundred test fires, the error falls from eighteen to under two.",
-        "Inverse variance again. It passes, so it goes live, with a way back."
+        "Next, a fire. A satellite sees the heat before anyone calls it in.",
+        "A model trained on real satellite pictures sorts fires from false flashes.",
+        "The ridge camera looks for smoke. Here it's only thirty pixels wide.",
+        "So the AI cuts the picture into pieces and reads each one at full detail.",
+        "We train it on smoke, and on clouds, dust and fog, so it isn't fooled."
       ]
     },
     "spread": {
       "lines": [
-        "Now the spread. Rothermel's equation is an energy balance.",
-        "Heat released, times the share that moves ahead, over the heat to ignite.",
-        "Tonight, wind multiplies it by forty. Slope adds its tangent, squared.",
-        "In every other direction it's an ellipse, stretched by the wind.",
-        "Then minimum travel time: Dijkstra over sixty five thousand cells of hills.",
-        "But the inputs are uncertain. So it burns a hundred fires, not one.",
-        "Latin hypercube sampling takes one from each slice of the bell curve.",
-        "Eight in ten reach the homes between twenty four and sixty five minutes."
-      ]
-    },
-    "update": {
-      "lines": [
-        "A forecast needs the truth. So a drone goes to map the edge of the fire.",
-        "Sweeping it all takes twelve minutes. Following the edge takes two.",
-        "Holding a line in crosswind costs speed: v squared minus w squared.",
-        "Up there, GPS is two hundred milliseconds old. That's over a meter off.",
-        "So a Kalman filter runs in the past, and replays the motion since then.",
-        "Beyond five sigma it's a reflection, and refused. Seventeen centimeters off.",
-        "Now the forecast corrects itself. Every simulated fire gets a weight.",
-        "The closer it is to the edge the drone saw, the more it counts.",
-        "That's a particle filter. About fourteen of the hundred fires survive.",
-        "The window shrinks from forty minutes to eight. And the truth is inside."
-      ]
-    },
-    "radio": {
-      "lines": [
-        "Then the radio tower burns. And radio needs more than a line of sight.",
-        "It needs the Fresnel zone: an oval of free air, here fifty meters wide.",
-        "A ridge that cuts into it costs decibels. That's knife edge diffraction.",
-        "Thirty seven are left, so messages hop from relay to relay over the hills."
-      ]
-    },
-    "notice": {
-      "lines": [
-        "Meanwhile, somebody is walking along the power plant's fence.",
-        "It scores movement: near the fence, standing still, turning back.",
-        "Every point can be read in the code. At sixty, it raises the alarm.",
-        "It ranks the cameras by distance, angle, and line of sight over the hills.",
-        "Is the feed live? Sensor noise is random, so two frames can't correlate.",
-        "This one scores almost zero. A replayed recording scores one.",
-        "To follow them it needs control. The picture is already three frames old.",
-        "A feedback loop corrects the error, and the speed is fed forward.",
-        "The miss falls from a hundred and sixty three pixels to forty six."
+        "The wind sensor is stuck, so an AI reads the wind from the fire's shape.",
+        "Where will it go? We burn a hundred simulated fires over the real hills.",
+        "Then a drone maps the edge of the fire, and the forecast corrects itself.",
+        "The outcome: you know when it reaches the homes, to within a few minutes."
       ]
     },
     "face": {
       "lines": [
-        "They climb over. The face goes through three convolution layers.",
-        "Edges first, then parts, then the structure of the whole face.",
-        "ArcFace trained it: the right person has to win by an extra angle.",
-        "Out comes a unit vector with a hundred and twenty eight dimensions.",
-        "One person, one direction. So it takes the cosine with everyone on staff.",
-        "A match needs zero point seven. The best one here is below zero.",
-        "It can't say who this is. It only knows they aren't staff.",
-        "At the door, they hold up a photo of someone on staff. That face matches.",
-        "But depth makes parallax: the shift is z times the sine of the turn.",
-        "A real nose moves thirty percent, and paper doesn't. The door stays locked."
-      ]
-    },
-    "proof": {
-      "lines": [
-        "Every step goes in a log. Each hash covers the entry and the hash before it.",
-        "Change one word, and every hash after it breaks.",
-        "To prove one entry without showing the rest, join the hashes in a tree.",
-        "That takes seven hashes here. For a million entries, only twenty.",
-        "Last, it attacks itself. It looks for the path the cameras are likely to miss.",
-        "Logarithms turn chances into a sum, so Dijkstra finds the least watched way.",
-        "Then it tries twenty four places for a new camera, and keeps the best."
+        "Meanwhile, someone walks along the power plant's fence.",
+        "The software scores how they move: waiting, turning back, staying close.",
+        "They climb over, and a camera sees the face. A computer made this one.",
+        "A neural network turns it into a list of numbers and compares it with staff.",
+        "We train it with many photos per person, in the dark, with caps and glasses.",
+        "Trained on enough people, this can reach ninety nine percent too.",
+        "They hold up a photo of staff. Paper is flat, so the door stays shut."
       ]
     },
     "end": {
       "lines": [
-        "The county, the people and most of the sensor data are made up.",
-        "The hills, the satellite clips, the equations and the code are real.",
-        "And all of it was calculated in your browser, just now.",
-        "Every function is on the page How it works. Thanks for watching."
+        "How accurate it gets depends on your data, the training time and the budget.",
+        "That was one simulated night. We can build the real thing for you."
       ]
     }
   }

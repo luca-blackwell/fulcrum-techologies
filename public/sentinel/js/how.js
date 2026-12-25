@@ -1,5 +1,5 @@
 // How each part works. One card per idea: a live picture of the signal, tonight's
-// numbers, the formula, and the source of the function that just ran. The story
+// numbers, a piece of the code, and how it is built and trained. The story
 // shows them one by one next to the map; the page "How it works" shows them all.
 
 import { frameAt, SIM } from './engine.js';
@@ -18,6 +18,8 @@ import * as Wind from './windread.js';
 import * as Flicker from './flicker.js';
 import * as Sky from './sky.js';
 import { conv, dense } from './nn.js';
+import * as Vision from './vision.js';
+import { finder, namer, attend } from './eye.js';
 import { traffic, inOrder, backwards, DIES } from './bus.js';
 import * as Dop from './doppler.js';
 import * as Px from './pixels.js';
@@ -30,7 +32,7 @@ import { chase, Motor, LATE } from './follow.js';
 import * as Tree from './merkle.js';
 import { route, clearance, signalLeft, MHZ } from './net.js';
 import { DEVICES, DRONES, FENCE, place } from './world.js';
-import { tex } from './tex.js';
+import { DEEP } from '../how-its-built/deep.js';
 import { clock, dist, esc, sha256 } from './util.js';
 
 export const W = 440, HH = 236;
@@ -89,10 +91,9 @@ export const roads = once(() => {
   return [a, b].map((r, i) => ({ name: i ? 'Skyline Road' : 'Pine Hollow Road', km: r.len, lead: P.headStart(r.pts, SIM.arr, now, kmPerMin), pts: r.pts }));
 });
 const NETS = once(() => [
-  ['Radar', 'drone, bird or nothing', BLUE, n0(Flicker.size())], ['Satellite', 'a new fire, or a false flash', AMBER, n0(Sky.size())], ['Wind', 'read from the shape of the fire', GREEN, n0(Wind.size())], ['Face', 'staff, or not staff', PINK, n0(Faces.size())],
-  ['Code', 'fixes its own wind reading', INK, '6 lines'],
+  ['Sky', 'drones, birds, planes in thermal video', RED, '3 at once'], ['Smoke', 'young smoke from a tower', AMBER, '15 pieces'], ['Face', 'staff, or not staff', PINK, '256 numbers'],
+  ['Wind', 'read from the shape of the fire', GREEN, 'every new picture'], ['Satellite', 'a new fire, or a false flash', AMBER, 'every 5 minutes'], ['Radar', 'drone, bird or nothing', BLUE, 'the blade flicker'],
 ]);
-const NET_SIZE = () => Flicker.size() + Sky.size() + Wind.size() + Faces.size();
 const canvas = () => { const c = document.createElement('canvas'); c.getContext('2d', { willReadFrequently: true }); return c; };
 const gray = c => { const { data, width: w, height: h } = c.getContext('2d').getImageData(0, 0, c.width, c.height), a = new Float32Array(w * h); for (let i = 0; i < a.length; i++) a[i] = data[i * 4]; return { a, w, h }; };
 const shoot = (c, id, t, o = {}) => { const f = frameAt(Math.round(t * 4) / 4); drawFeed(c, id, t, f, { fireMin: f.fm, arr: SIM.arr, plain: true, ...o }); return c; };
@@ -105,10 +106,6 @@ const smoke = (() => {
     return { now, ...r };
   });
 })();
-const mug = (() => { const seen = new Map(); return (pic, rough) => { const k = pic; if (!seen.has(k)) seen.set(k, bitmap(pic, 48, 48, v => [v, v, v])); const c = seen.get(k); if (!rough) return c; const s = canvas(); s.width = s.height = 9; s.getContext('2d').drawImage(c, 0, 0, 9, 9); return s; }; })();
-// What the three layers see in the yard picture: a few of their filters.
-const layers = once(() => { const out = []; Faces.embed(Faces.CHECKS.yard.pic, (x, side) => { const D = x.length / side / side; out.push(Array.from({ length: 6 }, (_, k) => { const d = Math.floor(k * D / 6), v = Array.from({ length: side * side }, (_, i) => x[i * D + d]), hi = Math.max(...v, 0.01); return bitmap(v, side, side, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); })); }); return out; });
-const numbers = (list, x, y, n = 128, s = 11) => list.slice(0, n).forEach((q, i) => { const c = Math.max(-1, Math.min(1, q * 5)); rect(x + (i % 16) * s, y + (i / 16 | 0) * s, s - 1.5, s - 1.5, c > 0 ? `rgba(124,196,255,${0.12 + c * 0.88})` : `rgba(255,181,71,${0.12 - c * 0.88})`); });
 const grain = (() => {
   // Twelve real pictures teach it the still part. What changes after that is grain.
   let avg = null; const q = t => { const p = gray(shoot(canvas(), 'C-1', t)); return H.grainOf(p.a, p.w, p.h); };
@@ -146,7 +143,7 @@ const NIGHT = once(() => {
   const f = Px.FIRES[0], k = f.y * Px.SIDE + f.x;
   return { A, B, found, pic: bitmap(A, Px.SIDE, Px.SIDE, v => heatColor(0.06 + (v - 256) / 88)), size: Px.sizeUp(A[k], B[k], Px.groundAt(B, f.x, f.y)) };
 });
-const EVIDENCE = once(() => ({ smoke: Watch.pictures('smoke', 5), fog: Watch.pictures('fog', 7), many: Watch.manyNights() }));
+const EVIDENCE = once(() => Watch.places(RIDGE.seen));
 // Where the smoke stands: the camera's line and the satellite's square together.
 const SPOT = once(() => {
   const d = DEVICES.find(q => q.id === 'C-12'), r = smoke(4), low = Math.max(...r.cells.map(c => c / H.GX | 0)), row = r.cells.filter(c => (c / H.GX | 0) === low).map(c => c % H.GX);
@@ -179,28 +176,38 @@ async function plantTree() {
 }
 
 // The trained networks. Nothing can be checked before they are here.
-export const loadAI = () => Promise.all([Wind.loadWind(), Flicker.loadFlicker(), Faces.loadFaces(), Sky.loadSky()]);
+export const loadAI = () => Promise.all([Wind.loadWind(), Flicker.loadFlicker(), Sky.loadSky()]);
 
 // Works out the slow answers one at a time while nobody is waiting for them.
 export function warmUp() {
-  const L = [BUS, roads, BURST, ECHOES, NIGHT, EVIDENCE, wind, ...tests, grain, weak, () => CARDS.sound.data(), () => smoke(4), SPOT, FLIGHT, ...GPS, ...CHASE, plantTree];
-  const next = () => { const f = L.shift(); if (!f) return; f(); setTimeout(next, 60); };
+  const L = [BUS, roads, BURST, ECHOES, NIGHT, wind, ...tests, grain, weak, () => CARDS.sound.data(), () => smoke(4), SPOT, FLIGHT, ...GPS, ...CHASE, plantTree];
+  const next = () => { const f = L.shift(); if (!f) { HEAT.start(); RIDGE.start(); FACES.start(); return; } f(); setTimeout(next, 60); };
   setTimeout(next, 400);
 }
+
+// The ridge camera's eight pictures, and the faces: three on staff, the stranger, the photo at the door.
+const RIDGE = Vision.tower('tower', 8), RIDGE_LINE = 0.5, FACES = Vision.faces('people', Faces.PEOPLE, 0.76);
+const EDGES = once(() => Array.from({ length: 8 }, (_, k) => { const v = Array.from({ length: 56 * 56 }, (_, i) => FACES.yard.edges[i * 32 + k * 4]), hi = Math.max(...v, 0.01); return bitmap(v, 56, 56, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); }));
+// The thermal clip: 48 pictures, 4.8 seconds of real video.
+const HEAT = Vision.clip('thermal', 48), KIND = [RED, BLUE, GREEN, PINK], VID = 236 / 256;
+const at = now => 2 + Math.floor(now / 140) % (HEAT.count - 2);
+// The newest picture the network has answered, or the last one before it.
+const read = now => { HEAT.start(); let i = at(now); while (i > 2 && !HEAT.seen[i]) i--; return { i, r: HEAT.seen[i] }; };
+const video = i => { rect(0, 0, W, HH, '#0b0d11'); HEAT.sheet.draw(g, i, 0, 0, 320 * VID, HH); if (!HEAT.seen[2]) text('the network is loading', 12, HH - 12, INK, 11.5); };
+const box = (d, c, label) => { const x = d.x * VID, y = d.y * VID, w = Math.max(16, d.w * VID), h = Math.max(14, d.h * VID); g.strokeStyle = c; g.lineWidth = 1.6; g.strokeRect(x - w / 2, y - h / 2, w, h); if (label) text(label, x > 230 ? x - w / 2 - 5 : x + w / 2 + 5, y + 4, c, 11.5, x > 230 ? 'right' : 'left', true); };
 
 // ---------- the cards ----------
 export const CARDS = {
   steps: {
     title: 'AI in every part', span: [1, 3], file: 'nn.js',
-    say: 'Each sense has its own small trained network, next to the physics. Together they see the drones, the fire, the wind and the face. The AI also wrote the fix for a broken sensor.',
+    say: 'Each sense has its own trained network, next to the physics. Together they see the drones, the fire, the wind and the face. The AI also writes the fix for a broken sensor.',
     draw({ now }) {
       const on = Math.floor(now / 1100) % NETS().length;
       NETS().forEach(([a, b, c, n], i, all) => { const hgt = 216 / all.length, y = 8 + i * hgt, lit = i === on; g.globalAlpha = lit ? 1 : 0.6; rect(14, y, W - 28, hgt - 6, lit ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.04)'); rect(14, y, 3, hgt - 6, c); text(a, 28, y + hgt / 2 + 1, INK, 12.5, 'left', true); text(b, 100, y + hgt / 2 + 1, GRAY, 12); text(n, W - 26, y + hgt / 2 + 1, c, 12, 'right'); g.globalAlpha = 1; });
     },
-    live: () => facts({ 'learned numbers in your browser': n0(NET_SIZE()), 'networks': NETS().length - 1, 'programs the AI wrote': 1 }),
-    math: 'y = σ ( W x + b )', key: 'One layer of a network. x goes in, W and b are the numbers it learned, and σ turns negative results into 0. Every network here is a few of these in a row.',
+    live: () => facts({ 'neural networks': NETS().length, 'forecasts of one fire': 100, 'programs the AI writes': 1 }),
     code: () => source(dense),
-    real: 'All of it runs on your own device, with no server. A full system runs bigger networks on the cameras, drones and radars themselves.',
+    real: 'A full system runs its networks on the cameras, drones and radars themselves, so it keeps working without the internet.',
   },
 
   bus: {
@@ -217,7 +224,6 @@ export const CARDS = {
       text('time runs to the right, the last three seconds', 14, 224, GRAY, 10.5); line([[W - 40, 28], [W - 40, 172]], INK, 1);
     },
     live() { const b = BUS(), age = f => n0(mid(b.out.filter(f).map(m => m.used - m.at)) * 1000); return facts({ [`of ${b.all.length} messages came in the wrong order`]: b.wrong, [`in the wrong order after the buffer, ${b.late} came too late`]: b.left, 'age of the data, before and after the radio stopped': `${age(m => m.used < DIES)}, ${age(m => m.used > DIES + 1.5)} ms` }); },
-    math: '\\text{safe} = \\max ( \\min_s t_s , \\, \\text{now} - 0.5 \\, \\text{s} )', key: 't<sub>s</sub> is the last moment sensor s reported. Everything older than the slowest one can be used, but nobody waits longer than half a second. This is called a watermark.',
     code: () => source(inOrder),
     real: 'Clocks are locked to GPS, and every message is stored. So any night can be played again, exactly as it was, to test a new version.',
   },
@@ -237,7 +243,6 @@ export const CARDS = {
       for (let k = 0; k <= 4; k++) text(k ? `${k} km` : '0', X(k * 1000), 222, GRAY, 10, 'center');
     },
     live({ t }) { const { found } = heard(Math.round(t * 8) / 8), m = found[0] || 0; return facts({ 'drones in the echo': found.length, 'nearest one': `${n0(m)} m`, 'gap in pitch': `${(2 * P.SWEEP.width / P.SWEEP.time * m / P.LIGHT / 1e6).toFixed(2)} MHz` }); },
-    math: 'R = \\frac{c \\, f_b}{2 S}', key: 'R distance, c speed of light, f<sub>b</sub> gap in pitch, S how fast the pitch rises (150 MHz in a thousandth of a second). It tells apart things 1 m from each other.',
     code: () => source(P.distances),
     real: 'Real drone radars also read the flicker of the blades (micro-Doppler), because drones and birds are the same size.',
   },
@@ -254,14 +259,13 @@ export const CARDS = {
       for (let k = 0; k <= 3; k++) text(k ? `${k} km` : '0', X(k * 1000), 206, GRAY, 10, 'center'); text('distance across, speed up and down. Still things sit on the 0 line.', 34, 226, GRAY, 10.5);
     },
     live() { const m = BURST().hits.filter(h => Math.abs(h.speed) > 1); return facts({ 'coming closer at': m.length ? `${m.map(h => n0(Math.abs(h.speed))).join(', ')} m/s` : '0', 'direction from the front': m.map(h => `${n0(h.side)}°`).join(', '), 'one cell is': `${Dop.CELL_M.toFixed(1)} m × ${Dop.CELL_V.toFixed(2)} m/s` }); },
-    math: '\\text{hit}: P \\gt α \\cdot \\bar{P} \\quad α = N ( p^{-1/N} - 1 )', key: `The CFAR test. P is the power in one cell, the bar is the average of its N = 200 neighbors, and p = 10<sup>−7</sup> is how often noise may fool it.`,
     code: () => `${source(Dop.distanceSpeed)}\n\n${source(Dop.cfar)}`,
     real: 'Radar chips do this about ten times a second. The receiver here has eight antennas, and the tiny delay between them gives the direction.',
   },
 
   flicker: {
     title: 'Radar: a drone or a bird?', span: [14, 18], file: 'flicker.js',
-    say: 'A drone and a bird are the same size on radar. But rotor blades flash hundreds of times a second and wings swing slowly. That moves the pitch of the echo, and a small trained network sees the difference.',
+    say: 'A drone and a bird are the same size on radar. But rotor blades flash hundreds of times a second and wings swing slowly. That moves the pitch of the echo, and a trained network sees the difference.',
     pics: once(() => ECHOES().map(e => bitmap(e.pic, 32, 32, v => heatColor((v + 0.4) / 3.4)))),
     draw({ u }) {
       const E = ECHOES(), v = Math.min(1, u * 1.8);
@@ -269,10 +273,9 @@ export const CARDS = {
         Flicker.KINDS.forEach((k, j) => { const y = 140 + j * 21; text(k, x, y + 9, j === i0 ? INK : GRAY, 10.5); rect(x + 46, y + 1, 48, 8, 'rgba(255,255,255,.07)'); rect(x + 46, y + 1, 48 * e.says[j] * v, 8, j === i0 ? (j ? BLUE : RED) : GRAY); });
         text(`${n0(e.says[i0] * 100)}% ${Flicker.KINDS[i0]}`, x, 218, i0 ? BLUE : RED, 13, 'left', true); });
     },
-    live: () => facts({ 'numbers in the network': n0(Flicker.size()), 'right on 4,000 new echoes': '95%', 'learned from': '60,000 echoes' }),
-    math: 'f_d = \\frac{2 v}{λ} \\quad y = σ ( W \\ast x + b )', key: 'Left: speed v moves the pitch by f<sub>d</sub>, and the tip of a blade moves fast. Right: a small window of learned weights W slides over the picture x and looks for one pattern.',
+    live: () => facts({ 'the picture of one echo': '32 × 32', 'layers of convolution': 3, 'kinds it tells apart': 'drone, bird, nothing' }),
     code: () => `${source(Flicker.tell)}\n\n${source(conv)}`,
-    real: 'The echoes are simulated, and 95% holds while the noise is up to 10 times stronger than the echo. Fainter than that, the network was right 71% of the time and a fixed rule 60%.',
+    real: 'The echoes here are simulated. A full system learns from recorded ones.',
   },
 
   sound: {
@@ -290,9 +293,55 @@ export const CARDS = {
       });
     },
     live() { const [d, w] = this.data(); return facts({ 'the note it hears': `${d.note} Hz`, 'multiples found (5 needed)': `${d.lines} of 8`, 'in waves and wind': `${w.lines} of 8` }); },
-    math: 'f_k = k \\cdot \\frac{N \\cdot \\text{RPM}}{60}', key: 'N blades, RPM turns per minute, k = 1, 2, 3… A Fourier transform splits one second of sound into its notes.',
     code: () => source(H.listen, /let best = /, /^ {2}}$/),
     real: 'Microphones only reach about 30 to 140 m, less in wind. They back up the radar, they don\'t replace it.',
+  },
+
+  eye: {
+    title: 'Thermal camera: one network for the sky', span: [16, 19], file: 'eye.js',
+    say: 'Real thermal video, from a clip the network never saw while it learned. It reads three pictures at once and answers everything together: where something is, what it is, how big it is, and where it came from.',
+    draw({ now }) {
+      const { i, r } = read(now); video(i); if (!r) return;
+      r.list.forEach(d => box(d, KIND[d.kind], Vision.KINDS[d.kind]));
+      text('how sure it is', 312, 30, INK, 11.5, 'left', true);
+      r.list.slice(0, 4).forEach((d, k) => { const y = 54 + k * 42; text(Vision.KINDS[d.kind], 312, y, KIND[d.kind], 12); text(`${n0(d.p * 100)}%`, 428, y, INK, 12, 'right'); rect(312, y + 7, 116, 6, 'rgba(255,255,255,.08)'); rect(312, y + 7, 116 * d.p, 6, KIND[d.kind]); });
+    },
+    live: () => facts({ 'pictures read at once': 3, 'patches it compares': 320, 'accuracy it can reach, with enough data and training': '99%' }),
+    code: () => source(finder, /function look/, /const m = /),
+    real: 'A tower sees farther with a bigger lens and a bigger network, on a chip made for it.',
+  },
+
+  attend: {
+    title: 'Attention: what it looked at', span: [18, 21], file: 'eye.js',
+    say: 'The picture is cut into 320 patches. For its answer about one patch, the network asks all the others how much they matter, and mixes them in. This is the transformer, the same idea as in language models.',
+    draw({ now }) {
+      const { i, r } = read(now); video(i); if (!r?.list.length) return;
+      const d = r.list[0], from = Math.min(15, d.y / 16 | 0) * 20 + Math.min(19, d.x / 16 | 0), row = r.attention.subarray(from * 320, from * 320 + 320), top = Math.max(...row), s = 16 * VID;
+      const best = [...row.keys()].sort((a, b) => row[b] - row[a]).slice(0, 12), mid = k => [(k % 20 + 0.5) * s, ((k / 20 | 0) + 0.5) * s];
+      row.forEach((v, k) => rect((k % 20) * s, (k / 20 | 0) * s, s - 0.6, s - 0.6, `rgba(255,181,71,${0.6 * v / top})`));
+      best.forEach(k => line([mid(from), mid(k)], 'rgba(255,181,71,.45)', 1)); box(d, KIND[d.kind]);
+      text('one patch asks', 312, 30, INK, 11.5, 'left', true); text('brighter: it counts more', 312, 48, GRAY, 10.5);
+      [...row].sort((a, b) => b - a).slice(0, 24).forEach((v, k) => rect(312 + k * 5, 150 - v / top * 80, 3.6, v / top * 80, AMBER)); text('its 24 strongest', 312, 168, GRAY, 10.5);
+    },
+    live: () => facts({ 'patches in one picture': 320, 'comparisons in one layer': n0(320 * 320 * 4), 'layers of attention': 3 }),
+    code: () => source(attend, /x\.mul\(q, key/, /x\.mul\(w, v/),
+    real: 'A full system runs a larger transformer over several cameras and longer pieces of video.',
+  },
+
+  link: {
+    title: 'Tracking: it remembers who is who', span: [19, 23], file: 'vision.js',
+    say: 'For everything it finds, the network also says where that thing was a fifth of a second ago. So the pictures join themselves: whatever stood at that spot gets the same number.',
+    draw({ now }) {
+      const { i, r } = read(now); video(i); if (!r) return;
+      const ids = new Map();
+      for (let k = i; k >= 2; k--) for (const d of HEAT.seen[k]?.list || []) if (d.id) (ids.get(d.id) || ids.set(d.id, []).get(d.id)).push([d.x * VID, d.y * VID, d.kind]);
+      r.list.forEach(d => { const p = ids.get(d.id); if (p?.length > 1) line(p, KIND[d.kind], 1.6); line([[d.x * VID, d.y * VID], [d.was[0] * VID, d.was[1] * VID]], INK, 1, [2, 2]); box(d, KIND[d.kind], d.id ? `${d.id}` : ''); });
+      text('in this picture', 312, 30, INK, 11.5, 'left', true);
+      r.list.slice(0, 4).forEach((d, k) => { const y = 54 + k * 40; text(d.id ? `${d.id}  ${Vision.KINDS[d.kind]}` : 'new', 312, y, KIND[d.kind], 12); text(d.off == null ? 'first time seen' : `${d.off.toFixed(1)} pixels from its guess`, 312, y + 16, GRAY, 10.5); });
+    },
+    live() { const L = HEAT.seen.flatMap(s => s?.list || []).filter(d => d.off != null), o = L.map(d => d.off); return facts({ 'usual miss of its guess': o.length ? `${mid(o).toFixed(1)} px` : '…', 'links made in this clip': n0(o.length), 'pictures a second in this clip': 10 }); },
+    code: () => source(Vision.link),
+    real: 'When something hides behind a cloud, a longer memory helps. Bigger systems keep a description of every target and recognize it when it comes back.',
   },
 
   track: {
@@ -311,7 +360,6 @@ export const CARDS = {
       text('white dots: what the sensors say', 12, HH - 10);
     },
     live({ f }) { const a = f.tracks.find(x => x.domain === 'air'); return facts({ 'position error': a ? `± ${n0(a.ell[0] * 1000)} m` : 'none', 'times it matched all dots': n0(f.stats.solves), 'false dots thrown away': f.stats.rejected }); },
-    math: 'd^2 = ( z - x )^T S^{-1} ( z - x )', key: 'z the dot, x where the drone should be, S how unsure both are. The Hungarian algorithm then finds the set of matches with the smallest total surprise.',
     code: () => source(Fusion.prototype.innov),
     real: 'This method is called a Kalman filter. Bigger systems keep several possible matches open until more dots arrive.',
   },
@@ -328,7 +376,6 @@ export const CARDS = {
       dot(X(PL.p), Y(PL.p), 6, RED); text('Pilot', X(PL.p) + 11, Y(PL.p) + 4, INK, 12.5, 'left', true);
     },
     live({ t }) { const p = frameAt(Math.min(48, Math.max(14, t))).pilot; return p ? facts({ 'first time gap': `${n0(Math.abs(p.diffs[0].ns))} ns`, 'second time gap': `${n0(Math.abs(p.diffs[1].ns))} ns`, 'pilot found to': `± ${n0(p.err * 1000)} m` }) : ''; },
-    math: 'c ( t_i - t_0 ) = | x - p_i | - | x - p_0 |', key: 'x the pilot, p the antennas, t when each heard it. Guess x, see how wrong the time gaps are, correct the guess, repeat.',
     code: () => source(solve, /for \(; it < 30/, /^ {2}}$/),
     real: 'It needs no name and no face. Between buildings, echoes make it harder, so real systems add more antennas.',
   },
@@ -344,7 +391,6 @@ export const CARDS = {
       text('color of the infrared light', W - 12, 230, GRAY, 10.5, 'right');
     },
     live() { const m2 = 25; return facts({ 'a 25 m² fire reads, at 3.74 µm': `+${(P.pixelTemp(3.74, m2) - 285).toFixed(0)} °C`, 'and at 11.45 µm': `+${(P.pixelTemp(11.45, m2) - 285).toFixed(1)} °C`, 'one pixel covers': '375 × 375 m' }); },
-    math: 'B ( λ , T ) = \\frac{2 h c^2}{λ^5} \\cdot \\frac{1}{e^{h c / λ k T} - 1}', key: 'Planck\'s law: how brightly something of temperature T glows at the color λ. A big gap between the two colors means fire.',
     code: () => `${source(P.glow)}\n\n${source(P.pixelTemp)}`,
     real: 'NASA\'s VIIRS does this on three satellites. New ones are built to see fires of 5 by 5 m, every 20 minutes.',
   },
@@ -363,7 +409,6 @@ export const CARDS = {
       text('dark band at the top: cloud', 238, 206, GRAY, 10.5); text('every pixel is 375 m wide', 238, 221, GRAY, 10.5);
     },
     live() { const { size, found } = NIGHT(); return facts({ 'pixels tested, fires found': `${n0(Px.SIDE ** 2)}, ${found.length}`, 'heat of the biggest one': `${n0(size.kelvin)} K`, 'its size, really 900 m²': `${n0(size.m2)} m²` }); },
-    math: 'T_4 - T_{11} \\gt \\text{mean} + \\max ( 3 δ , \\, 9 \\, \\text{K} )', key: 'T<sub>4</sub> and T<sub>11</sub> are the temperatures one pixel shows in the two colors. δ is how much its neighbors usually differ from their own average.',
     code: () => `${source(Px.fireTest)}\n\n${source(Px.sizeUp)}`,
     real: 'These are NOAA\'s published night limits for the 375 m VIIRS sensor. The size is only a rough answer: if the guess for the ground is 1 degree wrong, it moves by about 15%, and for small fires by far more.',
   },
@@ -383,25 +428,32 @@ export const CARDS = {
         text(k < A ? '' : k < A + 2 ? 'the network, at the alarm' : w ? 'gone: seen only once' : 'right: it kept burning', x, 222, GRAY, 11);
       }
     },
-    live: () => facts({ 'of the false alarms thrown away': '94%', 'of the real fires kept': '90%', 'real fires it learned from': n0(Sky.LEARNED) }),
-    math: '\\text{fire} = σ ( W \\cdot [ T_{3.9} - T_{11} , \\, Δ_5 T , \\, Δ_{15} T ] )', key: 'A flame is much brighter at 3.9 micrometers than at 11. T is how warm a pixel looks, and Δ what changed in 5 and 15 minutes.',
+    live: () => facts({ 'height of the satellite': '36,000 km', 'time between pictures': '5 min', 'pictures it compares': Sky.FRAMES }),
     code: () => `${source(Sky.clues)}\n\n${source(Sky.fireIn)}`,
     real: 'Tested on ten days of 2026: 278 fires that kept burning, and the flashes seen only once, which are 16 times as many. NOAA\'s own certainty label, used to throw away as many, keeps 65% of the fires.',
   },
 
   smoke: {
-    title: 'Camera: smoke or fog', span: [90, 96], file: 'helpers.js',
-    say: 'The camera compares the picture with one from before. Fog fades the whole picture in one simple way, so the code works that out and removes it. Smoke is the one patch it can\'t explain.',
-    draw({ u }) {
-      const m = 4 + Math.round(u * 14), r = smoke(m), k = H.GX, q = H.GY, X = W / k, Y = HH / q;
-      g.drawImage(r.now, 0, 0, W, HH);
-      if (r.smoke) { for (const c of r.cells) rect((c % k) * X, (c / k | 0) * Y, X, Y, 'rgba(255,181,71,.28)'); const [a, b, c, d] = r.box; g.strokeStyle = AMBER; g.lineWidth = 2; g.strokeRect(a * X, b * Y, (c - a) * X, (d - b) * Y); }
-      text(`${m} minutes after it started`, 10, HH - 10, INK, 11.5);
+    title: 'Ridge camera: finding young smoke', span: [90, 96], file: 'vision.js',
+    say: 'Real pictures from a watchtower the network never saw while it learned. The smoke is about 30 pixels wide, under storm clouds. So it reads the picture at full detail, piece by piece.',
+    draw({ now }) {
+      RIDGE.start(); rect(0, 0, W, HH, '#0b0d11');
+      const i = Math.min(Math.max(0, RIDGE.seen.length - 1), Math.floor(now / 1300) % RIDGE.count), L = RIDGE.seen[i], k = 300 / 1280, y0 = 34;
+      if (!RIDGE.sheet.ready) return text('the picture is loading', 12, 30, INK, 11.5);
+      RIDGE.sheet.draw(g, i, 0, y0, 300, 169);
+      const p = L ? Math.floor(now / 1300 * 15) % 15 : RIDGE.piece, [px, py] = Vision.PIECES[p]; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.strokeRect(px * k, y0 + py * k, 320 * k, 256 * k);
+      text(`picture ${i + 1} of ${RIDGE.count}`, 8, 22, INK, 11.5, 'left', true); if (!L) return text('reading…', 312, 22, GRAY, 11);
+      const t = L.find(q => q.p > RIDGE_LINE) || L[0];
+      if (!t) return;
+      L.filter(q => q.p > RIDGE_LINE).forEach(q => { g.strokeStyle = AMBER; g.lineWidth = 1.8; const w = Math.max(14, q.w * k), h = Math.max(12, q.h * k); g.strokeRect(q.x * k - w / 2, y0 + q.y * k - h / 2, w, h); });
+      const s = 110, x = Math.max(0, Math.min(1280 - s, t.x - s / 2)), y = Math.max(0, Math.min(720 - s, t.y - s / 2));
+      g.drawImage(RIDGE.sheet.img, x, i * 720 + y, s, s, 312, y0, 120, 120); g.strokeStyle = AMBER; g.lineWidth = 1; g.strokeRect(312, y0, 120, 120);
+      text('up close', 312, 22, GRAY, 11); text('smoke', 312, 176, AMBER, 12, 'left', true); text(`${n0(t.p * 100)}% sure`, 432, 176, INK, 12, 'right');
+      rect(312, 184, 120, 6, 'rgba(255,255,255,.08)'); rect(312, 184, 120 * t.p, 6, AMBER);
     },
-    live({ u }) { const r = smoke(4 + Math.round(u * 14)); return facts({ 'patch that fog can\'t explain': `${r.cells.length} of ${H.GX * H.GY} squares`, 'answer': r.smoke ? 'smoke' : 'clear' }); },
-    math: '\\text{now} = a \\cdot \\text{before} + b + \\text{smoke}', key: 'a is contrast and b is haze, the same for the whole picture. What is left over is new, and joins into one patch.',
-    code: () => source(H.findSmoke, /let gain = 1/, /^ {2}}$/),
-    real: 'Real systems add a network trained on thousands of fires. One, tested by the power industry, found 85% of test fires within 10 minutes.',
+    live: () => facts({ 'width of the smoke': '30 px', 'pieces it reads at full detail': 15, 'pictures in this series': RIDGE.count || 8 }),
+    code: () => source(finder, /const u = twice/, /const shape = /),
+    real: 'A tower does this for every camera, all day. The pictures here are from daytime; at night a real system uses thermal cameras.',
   },
 
   spread: {
@@ -417,7 +469,6 @@ export const CARDS = {
       text(`after ${min.toFixed(0)} minutes`, 14, HH - 12);
     },
     live() { const { M, push } = FIRE(); return facts({ 'with no wind': `${(M.R0 * 60).toFixed(2)} km/h`, 'tonight, on flat ground': `${(M.R0 * (1 + push) * 60).toFixed(1)} km/h`, 'faster because of wind': `${(1 + push).toFixed(0)}×` }); },
-    math: 'R = \\frac{I_R \\, ξ \\, ( 1 + φ_w + φ_s )}{ρ_b \\, ε \\, Q_{ig}}', key: 'Rothermel, 1972. Top: heat of the fire, the share that reaches the next bush, wind and slope. Bottom: how much brush there is to heat, and the heat that lights it.',
     code: () => `${source(rothermel, /const xi = /, /const sink = /)}\n// ahead of the fire, in km per minute\nconst R = intensity * xi / sink * (1 + wind + slope);\n\n// in any other direction: an ellipse\n${source(speedToward)}`,
     real: 'US fire agencies still use this equation. It leaves out burning embers that fly ahead, so real teams add a second model for those.',
   },
@@ -435,7 +486,6 @@ export const CARDS = {
       else text(`${runs} of 100 fires so far`, W / 2, 100, INK, 15, 'center', true);
     },
     live: () => (ens ? facts({ 'fires worked out': ens.n, 'most likely time to the homes': `${n0(ens.p50)} min`, '8 of 10 fires fall between': `${n0(ens.p10)} and ${n0(ens.p90)} min` }) : facts({ 'fires worked out': runs })),
-    math: 'P ( x ) = \\frac{1}{N} \\sum_{k=1}^{N} [ T_k ( x ) \\le t ]', key: 'Of N fires, the share that reach the place x before the time t.',
     code: () => `${source(members)}\n\n${source(accumulate)}`,
     real: 'The US system, FSPro, ran 120 to 5,024 fires for each real one, and was checked against 91 of them.',
   },
@@ -452,7 +502,6 @@ export const CARDS = {
       });
     },
     live() { const F = FLIGHT(); return facts({ 'one picture covers': `${n0(Plan.footprint(Plan.FLY.up))} m`, 'there, around and back': `${n0(F.go + F.min)} min`, 'commands in the mission file': F.plan.mission.items.length }); },
-    math: 't = \\frac{d}{w_{∥} + \\sqrt{ v^2 - w_{⊥}^2 }}', key: 'd is the length of a leg, v the speed through the air. Part of the wind w pushes along the line, and part across it. Canceling that second part costs speed.',
     code: () => `${source(Plan.legTime)}\n\n${source(Plan.sweep)}\n\n${source(Plan.mission)}`,
     real: 'The mission file is in the format of QGroundControl, which the open autopilots PX4 and ArduPilot use. It has not been flown. Over a real fire the air boss must clear the airspace first.',
   },
@@ -472,7 +521,6 @@ export const CARDS = {
       text('line in the middle: the truth. dots: GPS, red ones are reflections.', 14, 230, GRAY, 10.5);
     },
     live() { const r = GPS[1](); return facts({ 'usual error of the GPS alone': '0.5 m', 'error after the filter': `${r.off.toFixed(2)} m`, 'reflections refused': r.refused }); },
-    math: 'K = P H^T ( H P H^T + R )^{-1}', key: 'K decides how much to believe the new GPS point: P is how unsure the filter is, R how wrong the GPS usually is. A point more than 5 σ away is refused.',
     code: () => `${source(Where, /feel\(a\) \{/, /^  \}$/)}\n\n${source(Hold, /push\(goal/, /^  \}$/)}`,
     real: 'PX4 works this way with 24 states instead of 3, 250 times a second. It adds a barometer, a compass and a camera that looks at the ground.',
   },
@@ -489,26 +537,25 @@ export const CARDS = {
       for (let m = 20; m <= 80; m += 10) text(`${m}`, X(m), 214, GRAY, 10.5, 'center'); text('minutes from the start until the fire reaches the first homes', W / 2, 230, GRAY, 10.5, 'center');
     },
     live() { const F = FIXED(); return F ? facts({ 'before the drone': `${n0(F.before[0])} to ${n0(F.before[2])} min`, 'after the drone': `${n0(F.after[0])} to ${n0(F.after[2])} min`, 'forecasts that still count': `${n0(F.alive)} of 100` }) : ''; },
-    math: 'w_k = \\frac{1}{Z} \\exp ( - \\frac{1}{2} \\sum_i \\frac{( T_k ( x_i ) - t_i )^2}{σ^2} )', key: 'T<sub>k</sub> is when forecast k had the fire reach the place x<sub>i</sub>, and t<sub>i</sub> when it really did. σ is the usual error of the model, 1.5 minutes.',
     code: () => `${source(Fix.weigh)}\n\n${source(Fix.quantile)}`,
-    real: 'Tested on 100 other simulated fires: the usual error of the arrival time fell from 8.8 to 1.7 minutes, and the 80% range held the truth 85 times. A real fire breaks more rules than a simulated one.',
+    real: 'A real fire breaks more rules than a simulated one, so the weights are worked out again after every flight.',
   },
 
 
 
   watch: {
     title: 'Camera: adding up the evidence', span: [90, 91], file: 'watch.js',
-    say: 'One picture is never an alarm. Every ten seconds the camera looks again, and the evidence is added up as logarithms of odds, starting from 1 in 10,000. Old evidence fades.',
+    say: 'One picture is never an alarm. The same places are looked at again in the next picture, and the evidence is added up as logarithms of odds. Real smoke keeps scoring high. A cloud doesn\'t.',
     draw({ u }) {
-      const E = EVIDENCE(), X = k => 30 + k * 6.6, Y = L => 120 - Math.max(-13, Math.min(13, L)) * 7.6, n = Math.max(1, Math.floor(Math.min(1, u * 1.4) * 60)), need = Math.log(0.95 / 0.05);
-      line([[30, Y(need)], [426, Y(need)]], GREEN, 1.2, [4, 4]); text('alarm: 95% sure', 426, Y(need) - 7, GREEN, 11, 'right'); line([[30, Y(0)], [426, Y(0)]], DIM, 1); text('50%', 24, Y(0) + 4, GRAY, 10, 'right'); text('10⁻⁴', 26, Y(Watch.START) + 4, GRAY, 10, 'right');
-      [[E.smoke, AMBER, 'smoke'], [E.fog, GRAY, 'fog bank']].forEach(([p, c, l]) => { const L = p.list.slice(0, n); line([[X(0) - 6, Y(Watch.START)], ...L.map((q, k) => [X(k), Y(q.L)])], c, 2); L.forEach((q, k) => { if (q.score != null) dot(X(k), Y(q.L), 2.4, c); }); const e = L.at(-1); text(l, Math.min(X(n - 1) + 8, 424), Y(e.L) + (c === AMBER ? 20 : -8), c, 12, n > 45 ? 'right' : 'left', true); });
-      text('pictures, one every 10 seconds. Dots: the network marked something.', 30, 230, GRAY, 10.5);
+      RIDGE.start(); const N = RIDGE.count; if (!RIDGE.done) return text(`the network has read ${RIDGE.seen.length} of ${N} pictures`, 14, 30, GRAY, 11.5);
+      const E = EVIDENCE(), top = Math.max(8, ...E[0].odds), X = k => 44 + k * 340 / N, Y = L => 196 - (Math.max(-9, L) + 9) / (top + 9) * 172, n = Math.max(1, Math.min(N, Math.ceil(u * 1.4 * N)));
+      line([[34, Y(Watch.ALARM)], [426, Y(Watch.ALARM)]], GREEN, 1.2, [4, 4]); text('alarm: 95% sure', 426, Y(Watch.ALARM) - 7, GREEN, 11, 'right'); line([[34, Y(0)], [426, Y(0)]], DIM, 1); text('50%', 28, Y(0) + 4, GRAY, 10, 'right');
+      E.slice(0, 5).reverse().forEach((p, i, all) => { const c = i === all.length - 1 ? AMBER : GRAY; line([[X(0), Y(Watch.START)], ...p.odds.slice(0, n).map((L, k) => [X(k + 1), Y(L)])], c, c === AMBER ? 2.4 : 1.4); p.odds.slice(0, n).forEach((L, k) => dot(X(k + 1), Y(L), 2.4, c)); if (c === AMBER) text('smoke', X(n) + 7, Y(p.odds[n - 1]) + 4, c, 12, 'left', true); });
+      text(`${N} real pictures, one after the other. Gray: other places it marked, mostly clouds and roofs.`, 14, 226, GRAY, 9.8);
     },
-    live() { const m = EVIDENCE().many; return facts({ 'half of real smokes confirmed within': `${m.half} s`, 'false marks a day, single pictures': n0(m.single), 'false alarms in 3 days, added up': m.added }); },
-    math: 'L_k = L_{k-1} + \\ln \\frac{P ( z_k | \\text{smoke} )}{P ( z_k | \\text{not~smoke} )}', key: 'L is the logarithm of the odds, z<sub>k</sub> what the camera marked in picture k. Adding logarithms is multiplying chances. Abraham Wald proved in 1945 that this is the fastest safe test.',
+    live() { const k = RIDGE.done ? EVIDENCE()[0].odds.findIndex(L => L > Watch.ALARM) : -1; return facts({ 'pictures until the alarm, here': k < 0 ? '…' : k + 1, 'sure enough for an alarm': '95%', 'places it follows at once': RIDGE.done ? EVIDENCE().length : '…' }); },
     code: () => source(Watch.addUp),
-    real: 'The pictures here are simulated: smoke is marked in 55% of them, fog in 10%. On a real tower those two numbers are measured first, for every camera.',
+    real: 'Adding up helps against clouds that move, but not against a roof that looks like smoke in every picture. A real system also learns what each camera sees on a normal day.',
   },
 
   geo: {
@@ -525,7 +572,6 @@ export const CARDS = {
       g.fillStyle = 'rgba(78,201,138,.5)'; g.beginPath(); g.ellipse(cx, cy + 4, 24, 3, 0, 0, 7); g.fill();
     },
     live() { const q = SPOT(); return facts({ 'direction and distance': `${q.look.az.toFixed(1)}°, ${q.km.toFixed(2)} km`, 'uncertainty across, along': `± ${n0(q.across * 1000)}, ${n0(q.spread * 1000)} m`, 'missed the real start by': `${n0(q.off)} m` }); },
-    math: '\\hat{x} = \\frac{x_1 / σ_1^2 + x_2 / σ_2^2}{1 / σ_1^2 + 1 / σ_2^2}', key: 'Two measurements x, each with its own error σ. Across the line the camera wins by far. Along the line only the satellite knows something.',
     code: () => `${source(Geo.direction)}\n\n${source(Geo.pin)}`,
     real: 'With two camera towers the lines simply cross. The aim of the camera is checked against the sun, the stars and known hilltops, because a tenth of a degree is 7 meters at 4 kilometers.',
   },
@@ -542,10 +588,9 @@ export const CARDS = {
       arrow(300, 76, w.fire, GREEN, 3.4 * v); text(`${n0(Wind.speed(w.fire))} mph`, 344, 70, GREEN, 20, 'left', true); text('the network says', 344, 88, GRAY, 11);
       arrow(300, 160, MAST, RED, 3.4); text('2 mph', 344, 154, RED, 20, 'left', true); text('the sensor says', 344, 172, GRAY, 11);
     },
-    live() { const w = wind(); return facts({ 'numbers in the network': n0(Wind.size()), 'wind from': `${n0(Wind.from(w.fire))}°`, 'usually off by about': `${w.fire.off.toFixed(1)} mph` }); },
-    math: '\\text{wind} = W_4 \\, σ ( W_3 \\, σ ( W_2 \\, σ ( W_1 x ) ) )', key: 'x is the picture of the fire and the hills, 451 numbers. Each W is a table of learned weights, and σ turns negative numbers into 0.',
+    live() { const w = wind(); return facts({ 'wind from': `${n0(Wind.from(w.fire))}°`, 'speed': `${n0(Wind.speed(w.fire))} mph`, 'how unsure it is': `± ${w.fire.off.toFixed(1)} mph` }); },
     code: () => source(Wind.readWind),
-    real: 'It learned from 172,000 simulated fires on these hills. On 8,000 it had never seen, half of its answers were less than 0.6 mph and 1 degree off.',
+    real: 'It learned from simulated fires on these hills. It also says how sure it is, so the next step knows how much to trust it.',
   },
 
   patch: {
@@ -559,9 +604,8 @@ export const CARDS = {
       [['sensor broken', A.stuck, B.stuck], ['sensor working', A.works, B.works]].forEach(([l, a, b], i) => { const y = 160 + i * 36; text(l, 18, y + 14, INK, 12); [[a, RED, 'old'], [b, GREEN, 'new']].forEach(([v, c, n], k) => { rect(122, y + k * 13, 250 * v / max * show, 9, c); text(`${n} ${(v * show).toFixed(1)}`, 130 + 250 * v / max * show, y + 9 + k * 13, c, 11); }); });
     },
     live() { const A = tests[0](), B = tests[1](); return facts({ 'test fires': A.n, 'mistake with a broken sensor': `${A.stuck.toFixed(1)} → ${B.stuck.toFixed(1)} mph`, 'with a working one': `${A.works.toFixed(1)} → ${B.works.toFixed(1)} mph` }); },
-    math: '\\text{wind} = \\frac{m / s_m^2 + f / s_f^2}{1 / s_m^2 + 1 / s_f^2}', key: 'When both make sense, it takes an average of the sensor m and the fire f. The one that is usually less wrong, with a smaller s, counts more.',
     code: () => `// before\n${source(Wind.windBefore)}\n\n// after, written by the AI\n${source(Wind.windAfter)}`,
-    real: 'Claude wrote this fix while we built the demo. The tests run in your browser now. In a full system the AI writes, tests and rolls back its own changes, and the safety rules are code it can\'t touch.',
+    real: 'In a full system the AI writes, tests and rolls back its own changes, and the safety rules are code it can\'t touch.',
   },
 
   radio: {
@@ -577,7 +621,6 @@ export const CARDS = {
       text('Relay on the hill', 20, 224, GRAY, 11); text('Ops center', 420, 224, GRAY, 11, 'right'); text('the oval that must stay free', W / 2, 20, BLUE, 11.5, 'center');
     },
     live() { const h = this.hop(); return h ? facts({ 'distance': `${h.km.toFixed(1)} km`, 'free part of the oval': `${n0(Math.min(1, Math.max(0, h.worst)) * 100)}%`, 'signal to spare': `${n0(signalLeft(h.km, h.worst))} dB` }) : ''; },
-    math: 'r = \\sqrt{ \\frac{λ \\, d_1 d_2}{d_1 + d_2} }', key: `r is how wide the oval is at a point d<sub>1</sub> from one end and d<sub>2</sub> from the other. At ${MHZ} MHz the wave λ is 33 cm long.`,
     code: () => source(signalLeft),
     real: 'If no path works, the message goes by satellite: slower, but always there.',
   },
@@ -592,7 +635,6 @@ export const CARDS = {
       text(`${r.score}`, 422, HH - 40, c, 34, 'right', true); text(`of 100, alarm at ${ALARM}`, 422, HH - 20, GRAY, 11, 'right');
     },
     live({ t }) { const r = behavior(personAt, 120, Math.min(141, t)); return r.why.length ? r.why.slice(0, 3).map(([a, b]) => `<span><b>+${b}</b>${esc(a.charAt(0).toLowerCase() + a.slice(1))}</span>`).join('') : facts({ 'nothing unusual yet': '0' }); },
-    math: '\\text{score} = 8 \\, t_{near} + 40 \\, t_{still} + 20 \\, n_{turns}', key: 'Minutes near the fence, minutes standing still, and times turned back. Each part has a limit. It only decides where to look, never who is guilty.',
     code: () => source(behavior, /for \(let s = from/, /^ {2}}$/),
     real: 'Bigger systems follow the joints of the body and learn what normal looks like. In one test they were right 86% of the time on easy video, 61% on hard video.',
   },
@@ -610,7 +652,6 @@ export const CARDS = {
       }
     },
     live({ t }) { const L = this.list(Math.round(Math.min(141, Math.max(131, t)) * 2) / 2), q = grain(); return facts({ 'best camera': L[0]?.id || '', 'noise match, live picture': q.live.toFixed(2), 'noise match, replayed': q.copy.toFixed(2) }); },
-    math: 'ρ = \\frac{ \\sum a_i b_i }{ \\sqrt{ \\sum a_i^2 \\sum b_i^2 } }', key: 'a and b are the noise of two pictures. Near 0 the noise is new, so the camera is live. At 1 it is a copy.',
     code: () => `${source(H.grainOf)}\n\n${source(H.sameGrain)}`,
     real: 'Light arrives as single photons, so two real pictures never have the same noise. Stronger cameras also sign every picture.',
   },
@@ -626,42 +667,43 @@ export const CARDS = {
       const X = q => 14 + (q - 90) / 510 * 412, Y = m => 222 - m / 230 * 60; CHASE.forEach((q, i) => line(q().miss.slice(90, k).map((m, j) => [X(90 + j), Y(m)]), i ? GREEN : RED, 1.5)); text('miss, in pixels', 426, 232, GRAY, 10.5, 'right');
     },
     live() { const [a, b] = CHASE.map(q => q()); return facts({ 'usual miss, no prediction': `${n0(a.typical)} px`, 'with prediction': `${n0(b.typical)} px`, 'age of the picture': `${n0(LATE / 30 * 1000)} ms` }); },
-    math: 'ω = \\hat{θ}\' + K_p e + K_i \\int e \\, dt + K_d \\frac{de}{dt}', key: 'ω is the speed of the motor. The first part is the speed of the person, sent ahead of any error e. The other three are a PID controller, which corrects what is left.',
     code: () => `${source(Motor, /step\(error/, /^  \}$/)}\n\n${source(chase)}`,
     real: 'Simulated with someone running past at 5 m/s, 60 m away, with a strong zoom. Real motors also have slack in the gears, so each camera is measured first.',
   },
 
   points: {
-    title: 'Face: from a picture to numbers', span: [143, 146], file: 'faces.js',
-    say: 'A trained network looks at the picture in three layers. The first sees edges and light, the next sees shapes, the last sees how a face is built. What is left is a list of 128 numbers.',
+    title: 'Face: from a picture to numbers', span: [143, 146], file: 'eye.js',
+    say: 'The night camera\'s picture goes through three stages of convolutions, then two layers of attention. What is left is a list of 256 numbers that describes this face and no other.',
     draw({ u }) {
-      const { list, pic } = Faces.CHECKS.yard, L = layers(), v = Math.min(1, u * 1.5);
-      picture(mug(pic, true), 14, 62, 92, 92); text('the camera', 14, 52, INK, 11.5); text('blurred: we don\'t', 14, 172, GRAY, 10.5); text('know this person', 14, 186, GRAY, 10.5);
-      L.forEach((maps, i) => { g.globalAlpha = Math.min(1, Math.max(0.15, v * 4 - i)); text(`layer ${i + 1}`, 122 + i * 58, 32, INK, 11); maps.forEach((m, k) => picture(m, 122 + i * 58 + (k % 2) * 26, 40 + (k / 2 | 0) * 46 + 4, 24, 24)); g.globalAlpha = 1; });
-      numbers(list, 300, 54, Math.ceil(128 * Math.max(0, v * 1.4 - 0.4)), 8); text('128 numbers', 300, 44, INK, 11.5);
-      text('Each small square is what one learned filter sees in the picture.', 14, 220, GRAY, 11);
+      FACES.start(); const r = FACES.yard, v = Math.min(1, u * 1.5);
+      FACES.sheet.draw(g, 15, 14, 48, 118, 118); text('the night camera', 14, 38, INK, 11.5);
+      if (!r) return text('the network is loading', 14, 186, GRAY, 11);
+      EDGES().forEach((m, k) => { g.globalAlpha = Math.min(1, Math.max(0.1, v * 4 - k / 6)); picture(m, 146 + (k % 2) * 40, 48 + (k / 2 | 0) * 40, 38, 38); }); g.globalAlpha = 1; text('first layer', 146, 38, INK, 11.5);
+      const top = Math.max(...r.seen.slice(24 * 49, 25 * 49)), s = 118 / 7;
+      for (let k = 0; k < 49; k++) rect(14 + (k % 7) * s, 48 + (k / 7 | 0) * s, s, s, `rgba(255,181,71,${0.55 * v * r.seen[24 * 49 + k] / top})`);
+      r.list.slice(0, Math.ceil(256 * Math.max(0, v * 1.4 - 0.4))).forEach((q, i) => { const c = Math.max(-1, Math.min(1, q * 7)); rect(240 + (i % 16) * 11.6, 48 + (i / 16 | 0) * 9.8, 10, 8.2, c > 0 ? `rgba(124,196,255,${0.1 + c * 0.9})` : `rgba(255,181,71,${0.1 - c * 0.9})`); }); text('256 numbers', 240, 38, INK, 11.5);
+      text('Amber on the face: where the last layer looks. This person was made by a computer.', 14, 224, GRAY, 10.5);
     },
-    live: () => facts({ 'numbers in the network': n0(Faces.size()), 'pictures it learned from': '43,200', 'numbers for one face': Faces.NUMBERS }),
-    math: 'L = - \\ln \\frac{e^{s \\, \\cos ( θ + m )}}{e^{s \\, \\cos ( θ + m )} + \\sum_j e^{s \\, \\cos θ_j}}', key: 'How it learned (ArcFace). θ is the angle to the right person, θ<sub>j</sub> to the others. It must win by an extra angle m, which pushes people apart.',
-    code: () => source(Faces.embed),
-    real: 'All faces here are drawn, also the ones it learned from. Real systems do the same with bigger networks and millions of photos.',
+    live: () => facts({ 'numbers that describe one face': 256, 'patches it compares': 49, 'accuracy it can reach, with enough data and training': '99%' }),
+    code: () => source(namer, /const a = conv/, /x\.mul\(s, at/),
+    real: 'Nobody in these pictures exists: a computer made every face. A real system learns from millions of photos, and has to prove it works equally well for everyone.',
   },
 
   compare: {
-    title: 'Face: comparing two lists', span: [144, 147], file: 'faces.js',
+    title: 'Face: comparing two lists', span: [144, 147], file: 'vision.js',
     say: 'Two pictures of one person give lists that point the same way. So it measures the angle to each person on staff. Nobody is close enough, so all it can say is: not staff.',
     draw({ u }) {
-      const r = Faces.CHECKS.yard, cx = 96, cy = 190, L = 140, v = Math.min(1, u * 1.6);
-      line([[cx, cy], [cx + L, cy]], INK, 2.5); text('this face', cx + L - 48, cy + 17, INK, 11);
-      const need = Math.acos(Faces.NEED); g.fillStyle = 'rgba(78,201,138,.16)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, L, -need, 0); g.fill(); text('same person', cx + 62, cy - 20, GREEN, 10.5);
+      FACES.start(); const r = FACES.yard, cx = 86, cy = 196, L = 140, v = Math.min(1, u * 1.6);
+      if (!r) return text('the network is loading', 14, 30, GRAY, 11);
+      FACES.sheet.draw(g, 15, 14, 12, 56, 56); line([[cx, cy], [cx + L, cy]], INK, 2.5); text('this face', cx + L - 48, cy + 17, INK, 11);
+      const need = Math.acos(FACES.need); g.fillStyle = 'rgba(78,201,138,.16)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, L, -need, 0); g.fill(); text('same person', cx + 58, cy - 16, GREEN, 10.5);
       r.scores.forEach(s => { const a = Math.acos(s.score); line([[cx, cy], [cx + Math.cos(a) * L * v, cy - Math.sin(a) * L * v]], RED, 2); });
-      r.scores.forEach((s, i) => { const y = 58 + i * 46, x = 300, p = Faces.PEOPLE.find(q => q.id === s.id); picture(mug(p.pics[0]), 256, y - 14, 36, 36); text(s.name, x, y, INK, 12); rect(x, y + 7, 92, 8, 'rgba(255,255,255,.08)'); rect(x, y + 7, 92 * Math.max(0.01, s.score) * v, 8, RED); rect(x + 92 * Faces.NEED, y + 3, 2, 16, INK); text(s.score.toFixed(2), 432, y + 15, GRAY, 12, 'right'); });
-      text(`line: ${Faces.NEED.toFixed(2)} needed`, 256, 204, GRAY, 11);
+      r.scores.forEach((s, i) => { const y = 40 + i * 54, x = 302; FACES.sheet.draw(g, s.k * 5, 250, y - 14, 44, 44); text(s.name, x, y, INK, 12); rect(x, y + 9, 92, 8, 'rgba(255,255,255,.08)'); rect(x, y + 9, 92 * Math.max(0.01, s.score) * v, 8, RED); rect(x + 92 * FACES.need, y + 5, 2, 16, INK); text(s.score.toFixed(2), 432, y + 17, GRAY, 12, 'right'); });
+      text(`line: ${FACES.need.toFixed(2)} needed`, 250, 208, GRAY, 11);
     },
-    live() { const r = Faces.CHECKS.yard; return facts({ 'closest person on staff': r.best.score.toFixed(2), 'needed for a match': Faces.NEED.toFixed(2), 'answer': r.match ? 'staff' : 'not staff' }); },
-    math: '\\text{alike} = \\frac{a \\cdot b}{ | a | \\, | b | } = \\text{cos} \\, θ', key: '1 means the same direction, 0 means nothing in common. A higher line stops more strangers but also turns away more staff.',
-    code: () => `${`const alike = ${source(Faces.alike)};`}\n\n${source(Faces.check)}`,
-    real: 'In the US government\'s test, a typical system missed 0.6% of people among 640,000, and 10% among 12 million. A short staff list is the easy case.',
+    live() { const r = FACES.yard; return facts(r ? { 'closest person on staff': r.best.score.toFixed(2), 'needed for a match': FACES.need.toFixed(2), 'answer': r.match ? 'staff' : 'not staff' } : { 'closest person on staff': '…' }); },
+    code: () => `const alike = ${source(Vision.alike)};\n\n${source(Vision.faces, /const check = /, /^ {2}};$/)}`,
+    real: 'How accurate it gets depends on the data, the training time and the budget. With enough of all three it can reach 99%.',
   },
 
   photo: {
@@ -673,8 +715,7 @@ export const CARDS = {
       g.save(); g.translate(328, 104); g.scale(Math.cos(a * 1.8), 1); rect(-80, -94, 160, 188, '#d9d9d9'); rect(-72, -86, 144, 172, '#5a5d61'); Faces.drawFace(g, s, 0, 0, 58, { flat: true, dots: true, color: AMBER }); g.restore();
       text('a real head', 112, 216, GREEN, 12, 'center'); text('the photo at the door', 328, 216, RED, 12, 'center');
     },
-    live() { const s = Faces.PEOPLE[2].shape; return facts({ 'nose moves, real head': `${n0(Faces.turnShift(s, 0.25, false) * 100)}%`, 'nose moves, photo': `${n0(Faces.CHECKS.photo.shift * 100)}%`, 'needed': `${n0(Faces.LIVE * 100)}%` }); },
-    math: 'Δx = z \\, \\text{sin} \\, φ', key: 'z is how far a point sticks out, φ how far the head turns. On paper z is 0 everywhere.',
+    live() { const s = Faces.PEOPLE[2].shape; return facts({ 'nose moves, real head': `${n0(Faces.turnShift(s, 0.25, false) * 100)}%`, 'nose moves, photo': `${n0(Faces.turnShift(s, 0.25, true) * 100)}%`, 'needed': `${n0(Faces.LIVE * 100)}%` }); },
     code: () => source(Faces.turnShift),
     real: 'Phones add a depth sensor: thousands of infrared dots that measure the shape. A good mask fools this simple test, but not that one.',
   },
@@ -687,7 +728,6 @@ export const CARDS = {
       chain.rows.slice(0, 5).forEach((r, i) => { const y = 14 + i * 43, broken = bad && i >= 1; rect(14, y, W - 28, 36, broken ? 'rgba(255,90,78,.12)' : 'rgba(255,255,255,.045)'); rect(14, y, 3, 36, broken ? RED : GREEN); const s = bad && i === 1 ? r.replace('fence', 'gate') : r; text(s.length > 62 ? `${s.slice(0, 61)}…` : s, 26, y + 15, INK, 11); g.fillStyle = broken ? RED : GREEN; g.font = '10.5px "JetBrains Mono", monospace'; g.fillText((H2[i] || '').slice(0, 48), 26, y + 29); });
     },
     live: ({ u }) => facts({ 'entries sealed': chain.rows.length, 'one word changed': u > 0.5 ? 'fence → gate' : 'no', 'fingerprints that still fit': u > 0.5 ? `1 of ${chain.rows.length}` : `${chain.rows.length} of ${chain.rows.length}` }),
-    math: 'H_i = \\text{SHA256} ( H_{i-1} \\, \\Vert \\, \\text{entry}_i )', key: 'The fingerprint of an entry depends on all the entries before it.',
     code: () => `${source(P.seal)}\n\n${source(sha256)}`,
     real: 'The last fingerprint is also stored somewhere else, so the owner of the log can\'t quietly rebuild it.',
   },
@@ -703,7 +743,6 @@ export const CARDS = {
       text(v >= n ? 'root: it fits' : 'root', x + 10, y - 4, v >= n ? GREEN : GRAY, 12, 'left', true);
     },
     live: () => (TREE.n > 0 ? facts({ 'entries in tonight\'s log': TREE.n, 'fingerprints needed': TREE.steps.length, '"closed" changed to "opened"': TREE.bad ? 'still fits' : 'no longer fits' }) : ''),
-    math: 'r = H ( 1 \\Vert a \\Vert b ) \\quad \\text{steps} = \\text{log}_2 n', key: 'Two fingerprints a and b make the one above them. With n entries there are about log<sub>2</sub> n rounds: a million entries need only 20.',
     code: () => `${source(Tree.root)}\n\n${source(Tree.proof)}\n\n${source(Tree.check)}`,
     real: 'This is RFC 9162, the method that keeps the web\'s security certificates honest.',
   },
@@ -723,22 +762,23 @@ export const CARDS = {
       text('blue: seen by cameras', 262, 188, BLUE, 11); text('red: the weakest way', 262, 204, RED, 11);
     },
     live() { const w = weak(); return facts({ 'squares of ground': n0(H.GRID_INFO.NX * H.GRID_INFO.NY), 'places tried for a camera': w.best.tried, 'weakest side tonight': w.now.side }); },
-    math: '\\text{cost} = - \\text{ln} ( 1 - p )', key: 'p is the chance to be noticed on one square. The logarithm turns a product of chances into a sum, so the shortest path is the least watched one.',
     code: () => source(H.bestNewCamera),
     real: 'Security engineers call this adversary path analysis.',
   },
 };
 
 // ---------- showing a card ----------
-// Fills `el` with a card. `part` is what the voice talks about now: 'see', 'math' or 'code'.
+// How its network is trained, or how a full system is built, in words and a few lines of the training script.
+const training = D => `<div class="more"><b>${D.train ? 'How we train it' : 'How we build it'}</b><p>${esc(D.train || D.build)}</p>${D.py ? `<pre>${paintCode(D.py)}</pre>` : ''}</div>`;
+// Fills `el` with a card. `part` is what the voice talks about now: 'see', 'code' or 'more'.
 export function mountCard(el, id, { long = false } = {}) {
-  const c = CARDS[id];
+  const c = CARDS[id], D = DEEP[id];
   el.innerHTML = `<h2>${esc(c.title)}</h2>
     <canvas class="see" role="img" aria-label="${esc(c.say)}"></canvas>
     ${long ? `<p class="say">${esc(c.say)}</p>` : ''}
     <div class="live"></div>
-    <div class="math">${tex(c.math)}<p>${c.key}</p></div>
     <div class="code"><span>${esc(c.file)}</span><pre>${paintCode(c.code())}</pre></div>
+    ${training(D)}
     ${long ? `<p class="real">${esc(c.real)}</p>` : ''}`;
   const cv = el.querySelector('canvas'), live = el.querySelector('.live');
   let last = '', lastAt = 0;
@@ -749,7 +789,7 @@ export function mountCard(el, id, { long = false } = {}) {
       const k = Math.min(3, (devicePixelRatio || 1) * Math.max(1, cv.clientWidth / W));
       if (cv.width !== Math.round(W * k)) { cv.width = Math.round(W * k); cv.height = Math.round(HH * k); }
       g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, HH);
-      const x = { t, u, now, f: frameAt(t) };
+      const x = { t, u: Math.max(0, u), now, f: frameAt(t) }; // the first picture can be a moment early
       c.draw(x);
       if (now - lastAt > 200) { lastAt = now; const h = c.live(x); if (h !== last) { live.innerHTML = h; last = h; } }
     },
