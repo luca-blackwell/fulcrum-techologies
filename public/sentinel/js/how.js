@@ -825,7 +825,7 @@ export function mountCard(el, id, { long = false } = {}) {
       const k = Math.min(3, (devicePixelRatio || 1) * Math.max(1, cv.clientWidth / W));
       if (cv.width !== Math.round(W * k)) { cv.width = Math.round(W * k); cv.height = Math.round(HH * k); }
       g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, HH);
-      const x = { t, u, now, f: frameAt(t) };
+      const x = { t, u: Math.max(0, u), now, f: frameAt(t) }; // the first picture can be a moment early
       c.draw(x);
       if (now - lastAt > 200) { lastAt = now; const h = c.live(x); if (h !== last) { live.innerHTML = h; last = h; } }
     },
