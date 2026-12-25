@@ -9,6 +9,8 @@ import { solve, arrivals } from '../js/tdoa.js';
 import { rothermel, arrivalMap, stretch } from '../js/fire.js';
 import { members, accumulate, summarize } from '../js/ensemble.js';
 import { load, conv, pool, dense } from '../js/nn.js';
+import { attend, things } from '../js/eye.js';
+import { link } from '../js/vision.js';
 import { stare, picture, tell } from '../js/flicker.js';
 import { clues, fireIn } from '../js/sky.js';
 import { seenFire, readWind, windAfter, testFix } from '../js/windread.js';
@@ -28,7 +30,7 @@ import { root, proof, check as checkProof } from '../js/merkle.js';
 
 export const GROUPS = [
   ['ai', 'AI in every part', ['steps', 'bus']],
-  ['drones', 'Three drones at night', ['radar', 'doppler', 'flicker', 'sound', 'track', 'pilot']],
+  ['drones', 'Three drones at night', ['radar', 'doppler', 'flicker', 'sound', 'eye', 'attend', 'link', 'track', 'pilot']],
   ['fire', 'A fire nobody has called in', ['heat', 'pixels', 'sky', 'smoke', 'watch', 'geo', 'mast', 'patch', 'spread', 'odds', 'survey', 'hover', 'correct']],
   ['radio', 'When the tower is gone', ['radio']],
   ['person', 'Someone at the fence', ['walk', 'view', 'follow', 'points', 'compare', 'photo']],
@@ -36,6 +38,22 @@ export const GROUPS = [
 ];
 
 export const DEEP = {
+  eye: {
+    math: [['y = x + W_2 \\, σ ( W_1 \\, \\text{depth}_{5 \\times 5} ( x ) )', 'One block. First each channel looks around by itself in a window of 5 by 5, then two layers mix the channels, and the result is added to what was there. Eight blocks like this do most of the seeing.'],
+      ['x = 4 ( c + Δx ) , \\quad w = 16 \\, e^{s}', 'The answer is a map of 80 by 64 squares. In each square: how sure it is of every kind, where inside the square the thing sits, and the logarithm of its size.']],
+    code: [things],
+    build: 'It learned from 297 clips of thermal video, with 68 other clips kept away for the test. While it learned, drones and birds from one clip were pasted into the sky of another, so it also knows crowded skies.',
+  },
+  attend: {
+    math: [['w_{ij} = \\frac{e^{q_i \\cdot k_j / \\sqrt{d}}}{\\sum_m e^{q_i \\cdot k_m / \\sqrt{d}}}', 'The share patch i takes from patch j. Four of these run side by side in each layer, and each one learns to look for something else.']],
+    code: [attend],
+    build: 'The multiplication is a small piece of WebAssembly, 6.5 kilobytes, that works on four numbers at a time. On a tower a graphics chip does the same work for 30 or more pictures a second.',
+  },
+  link: {
+    math: [['\\text{cost}_{ij} = | \\hat{x}_i - x_j |', 'The distance between where thing i says it was and where thing j really stood. The smallest one is linked first, and nothing farther than 14 pixels is ever linked.']],
+    code: [link],
+    build: 'The camera track and the radar track then go into the same filter as in the next card. The camera knows the direction very well, and the radar knows the distance.',
+  },
   bus: {
     math: [['\\text{age} = t_{used} - t_{measured}', 'The price of waiting. Every message is a little older when the tracker gets it, so the tracker also works out how far each thing has moved since then.']],
     code: [traffic, inOrder],

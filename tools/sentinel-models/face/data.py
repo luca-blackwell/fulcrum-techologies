@@ -3,10 +3,11 @@
 willalexm/synthetic-identity-faces, CC BY 4.0. Only the columns needed are read,
 2 GB instead of 36.
 """
-import concurrent.futures as cf
 import io
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 
 import cv2
@@ -17,11 +18,22 @@ BASE = "https://huggingface.co/datasets/willalexm/synthetic-identity-faces/resol
 FILES = [(s, i, n) for s, n in (("train", 18), ("validation", 2), ("test", 3)) for i in range(n)]
 
 
+def ask(url, a, b):
+    """Bytes a to b. When the server says it is too much, wait as long as it asks."""
+    for t in range(8):
+        try: return urllib.request.urlopen(urllib.request.Request(url, headers={"Range": f"bytes={a}-{b}"}), timeout=90)
+        except urllib.error.HTTPError as e:
+            if e.code != 429 and e.code < 500: raise
+            time.sleep(int(e.headers.get("Retry-After") or 0) or 20 * 2 ** t)
+        except OSError: time.sleep(5 * 2 ** t)
+    raise OSError("the server keeps refusing")
+
+
 class Far(io.RawIOBase):
     """A file on a server, read piece by piece."""
     def __init__(self, url):
-        r = urllib.request.urlopen(urllib.request.Request(url, headers={"Range": "bytes=0-0"}))
-        self.url, self.at, self.n = url, 0, int(r.headers["Content-Range"].split("/")[1])
+        r = ask(url, 0, 0)
+        self.url, self.at, self.n = r.geturl(), 0, int(r.headers["Content-Range"].split("/")[1])  # straight to the storage
 
     def seekable(self): return True
     def readable(self): return True
@@ -33,13 +45,7 @@ class Far(io.RawIOBase):
 
     def read(self, k=-1):
         k = self.n - self.at if k < 0 else k
-        if not k: return b""
-        for t in range(5):
-            try:
-                b = urllib.request.urlopen(urllib.request.Request(self.url, headers={"Range": f"bytes={self.at}-{self.at + k - 1}"}), timeout=60).read()
-                break
-            except OSError:
-                if t == 4: raise
+        b = ask(self.url, self.at, self.at + k - 1).read() if k else b""
         self.at += len(b)
         return b
 
@@ -56,8 +62,12 @@ def part(a):
 
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); X, R = [], []
-    with cf.ThreadPoolExecutor(4) as p:
-        for x, r in p.map(part, FILES): X += x; R += r; print(len(X), flush=True)
-    np.save(f"{out}/crops.npy", np.stack(X))
-    np.savez(f"{out}/rows.npz", split=[r[0] for r in R], who=[r[1] for r in R], var=[r[2] for r in R], marks=np.array([r[3] for r in R], np.float32))
-    print("done", np.stack(X[:1]).shape, len(set(r[1] for r in R)), "people")
+    for a in FILES:
+        f = f"{out}/{a[0]}-{a[1]}.npz"
+        if not os.path.exists(f):
+            x, r = part(a)
+            np.savez(f, x=np.stack(x), split=[q[0] for q in r], who=[q[1] for q in r], var=[q[2] for q in r], marks=np.array([q[3] for q in r], np.float32))
+        Z = np.load(f); X.append(Z["x"]); R.append([Z[k] for k in ("split", "who", "var", "marks")]); print(f, len(X[-1]), flush=True)
+    np.save(f"{out}/crops.npy", np.concatenate(X))
+    np.savez(f"{out}/rows.npz", **{k: np.concatenate([r[i] for r in R]) for i, k in enumerate(("split", "who", "var", "marks"))})
+    print("done", sum(map(len, X)))

@@ -90,7 +90,7 @@ export async function namer(name) {
 
 // Attention: every patch of the picture asks all the others a question,
 // and take most from the ones whose answer fits.
-function attend(x, f32, room, at, p, k, N, C, heads = 4) {
+export function attend(x, f32, room, at, p, k, N, C, heads = 4) {
   const norm = (from, w, b) => {
     const out = room(N * C), i = f32(from, N * C), o = f32(out, N * C), g = f32(w, C), s = f32(b, C);
     for (let n = 0; n < N; n++) {

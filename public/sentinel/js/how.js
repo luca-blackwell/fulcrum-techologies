@@ -18,6 +18,8 @@ import * as Wind from './windread.js';
 import * as Flicker from './flicker.js';
 import * as Sky from './sky.js';
 import { conv, dense } from './nn.js';
+import * as Vision from './vision.js';
+import { finder, attend, things } from './eye.js';
 import { traffic, inOrder, backwards, DIES } from './bus.js';
 import * as Dop from './doppler.js';
 import * as Px from './pixels.js';
@@ -93,6 +95,8 @@ const NETS = once(() => [
   ['Code', 'fixes its own wind reading', INK, '6 lines'],
 ]);
 const NET_SIZE = () => Flicker.size() + Sky.size() + Wind.size() + Faces.size();
+// What the thermal network learned from, and how it did on clips it never saw.
+const LEARNED = { pictures: 30989 };
 const canvas = () => { const c = document.createElement('canvas'); c.getContext('2d', { willReadFrequently: true }); return c; };
 const gray = c => { const { data, width: w, height: h } = c.getContext('2d').getImageData(0, 0, c.width, c.height), a = new Float32Array(w * h); for (let i = 0; i < a.length; i++) a[i] = data[i * 4]; return { a, w, h }; };
 const shoot = (c, id, t, o = {}) => { const f = frameAt(Math.round(t * 4) / 4); drawFeed(c, id, t, f, { fireMin: f.fm, arr: SIM.arr, plain: true, ...o }); return c; };
@@ -187,6 +191,14 @@ export function warmUp() {
   const next = () => { const f = L.shift(); if (!f) return; f(); setTimeout(next, 60); };
   setTimeout(next, 400);
 }
+
+// The thermal clip: 48 pictures, 4.8 seconds of real video.
+const HEAT = Vision.clip('thermal', 48), KIND = [RED, BLUE, GREEN, PINK], VID = 236 / 256;
+const at = now => 2 + Math.floor(now / 140) % (HEAT.count - 2);
+// The newest picture the network has answered, or the last one before it.
+const read = now => { HEAT.start(); let i = at(now); while (i > 2 && !HEAT.seen[i]) i--; return { i, r: HEAT.seen[i] }; };
+const video = i => { rect(0, 0, W, HH, '#0b0d11'); HEAT.sheet.draw(g, i, 0, 0, 320 * VID, HH); if (!HEAT.seen[2]) text('the network is loading', 12, HH - 12, INK, 11.5); };
+const box = (d, c, label) => { const x = d.x * VID, y = d.y * VID, w = Math.max(16, d.w * VID), h = Math.max(14, d.h * VID); g.strokeStyle = c; g.lineWidth = 1.6; g.strokeRect(x - w / 2, y - h / 2, w, h); if (label) text(label, x > 230 ? x - w / 2 - 5 : x + w / 2 + 5, y + 4, c, 11.5, x > 230 ? 'right' : 'left', true); };
 
 // ---------- the cards ----------
 export const CARDS = {
@@ -293,6 +305,56 @@ export const CARDS = {
     math: 'f_k = k \\cdot \\frac{N \\cdot \\text{RPM}}{60}', key: 'N blades, RPM turns per minute, k = 1, 2, 3… A Fourier transform splits one second of sound into its notes.',
     code: () => source(H.listen, /let best = /, /^ {2}}$/),
     real: 'Microphones only reach about 30 to 140 m, less in wind. They back up the radar, they don\'t replace it.',
+  },
+
+  eye: {
+    title: 'Thermal camera: one network for the sky', span: [16, 19], file: 'eye.js',
+    say: 'Real thermal video, from a clip the network never saw while it learned. It reads three pictures at once and answers everything together: where something is, what it is, how big it is, and where it came from.',
+    draw({ now }) {
+      const { i, r } = read(now); video(i); if (!r) return;
+      r.list.forEach(d => box(d, KIND[d.kind], Vision.KINDS[d.kind]));
+      text('how sure it is', 312, 30, INK, 11.5, 'left', true);
+      r.list.slice(0, 4).forEach((d, k) => { const y = 54 + k * 42; text(Vision.KINDS[d.kind], 312, y, KIND[d.kind], 12); text(`${n0(d.p * 100)}%`, 428, y, INK, 12, 'right'); rect(312, y + 7, 116, 6, 'rgba(255,255,255,.08)'); rect(312, y + 7, 116 * d.p, 6, KIND[d.kind]); });
+    },
+    live: () => facts({ 'learned numbers': HEAT.size ? n0(HEAT.size) : '…', 'for one answer, on your device': HEAT.ms ? `${n0(HEAT.ms)} ms` : '…', 'real thermal pictures it learned from': n0(LEARNED.pictures) }),
+    math: 'L = - \\sum ( 1 - p )^2 \\ln p', key: 'How it learned (focal loss). p is how sure it was of the right answer. A sky is 5,000 easy empty spots and one drone, so easy answers count for almost nothing.',
+    code: () => source(finder, /function look/, /const m = /),
+    real: 'A tower sees farther with a bigger lens and a bigger network, on a chip made for it. The method is the same.',
+  },
+
+  attend: {
+    title: 'Attention: what it looked at', span: [18, 21], file: 'eye.js',
+    say: 'The picture is cut into 320 patches. For its answer about one patch, the network asks all the others how much they matter, and mixes them in. This is the transformer, the same idea as in language models.',
+    draw({ now }) {
+      const { i, r } = read(now); video(i); if (!r?.list.length) return;
+      const d = r.list[0], from = Math.min(15, d.y / 16 | 0) * 20 + Math.min(19, d.x / 16 | 0), row = r.attention.subarray(from * 320, from * 320 + 320), top = Math.max(...row), s = 16 * VID;
+      const best = [...row.keys()].sort((a, b) => row[b] - row[a]).slice(0, 12), mid = k => [(k % 20 + 0.5) * s, ((k / 20 | 0) + 0.5) * s];
+      row.forEach((v, k) => rect((k % 20) * s, (k / 20 | 0) * s, s - 0.6, s - 0.6, `rgba(255,181,71,${0.6 * v / top})`));
+      best.forEach(k => line([mid(from), mid(k)], 'rgba(255,181,71,.45)', 1)); box(d, KIND[d.kind]);
+      text('one patch asks', 312, 30, INK, 11.5, 'left', true); text('brighter: it counts more', 312, 48, GRAY, 10.5);
+      [...row].sort((a, b) => b - a).slice(0, 24).forEach((v, k) => rect(312 + k * 5, 150 - v / top * 80, 3.6, v / top * 80, AMBER)); text('its 24 strongest', 312, 168, GRAY, 10.5);
+    },
+    live: () => facts({ 'patches in one picture': 320, 'comparisons in one layer': n0(320 * 320 * 4), 'layers of attention': 3 }),
+    math: 'A = \\text{softmax} ( \\frac{Q K^T}{\\sqrt{d}} ) V', key: 'Q is what a patch asks, K what every patch offers, V what it hands over. The softmax turns the fit into shares that add up to 1.',
+    code: () => source(attend, /x\.mul\(q, key/, /x\.mul\(w, v/),
+    real: 'A full system runs a larger transformer over several cameras and longer pieces of video.',
+  },
+
+  link: {
+    title: 'Tracking: it remembers who is who', span: [19, 23], file: 'vision.js',
+    say: 'For everything it finds, the network also says where that thing was a fifth of a second ago. So the pictures join themselves: whatever stood at that spot gets the same number.',
+    draw({ now }) {
+      const { i, r } = read(now); video(i); if (!r) return;
+      const ids = new Map();
+      for (let k = i; k >= 2; k--) for (const d of HEAT.seen[k]?.list || []) if (d.id) (ids.get(d.id) || ids.set(d.id, []).get(d.id)).push([d.x * VID, d.y * VID, d.kind]);
+      r.list.forEach(d => { const p = ids.get(d.id); if (p?.length > 1) line(p, KIND[d.kind], 1.6); line([[d.x * VID, d.y * VID], [d.was[0] * VID, d.was[1] * VID]], INK, 1, [2, 2]); box(d, KIND[d.kind], d.id ? `${d.id}` : ''); });
+      text('in this picture', 312, 30, INK, 11.5, 'left', true);
+      r.list.slice(0, 4).forEach((d, k) => { const y = 54 + k * 40; text(d.id ? `${d.id}  ${Vision.KINDS[d.kind]}` : 'new', 312, y, KIND[d.kind], 12); text(d.off == null ? 'first time seen' : `${d.off.toFixed(1)} pixels from its guess`, 312, y + 16, GRAY, 10.5); });
+    },
+    live() { const L = HEAT.seen.flatMap(s => s?.list || []).filter(d => d.off != null), o = L.map(d => d.off); return facts({ 'usual miss of its guess': o.length ? `${mid(o).toFixed(1)} px` : '…', 'links made in this clip': n0(o.length), 'pictures a second in this clip': 10 }); },
+    math: '\\hat{x}_{t-2} = x_t + Δ', key: 'x is where the thing is now, Δ the movement the network reads from the three pictures. The closest thing to that point is the same one.',
+    code: () => source(Vision.link),
+    real: 'When something hides behind a cloud, a longer memory helps. Bigger systems keep a description of every target and recognize it when it comes back.',
   },
 
   track: {
