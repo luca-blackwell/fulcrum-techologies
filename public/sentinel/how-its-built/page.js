@@ -3,8 +3,7 @@
 
 import { loadTerrain } from '../js/terrain.js';
 import { run } from '../js/engine.js';
-import { CARDS, mountCard, forecast, loadAI, sealTonight, paintCode, plain } from '../js/how.js';
-import { tex } from '../js/tex.js';
+import { CARDS, mountCard, forecast, loadAI, sealTonight, paintCode } from '../js/how.js';
 import { esc } from '../js/util.js';
 import { GROUPS, DEEP } from './deep.js';
 
@@ -17,9 +16,9 @@ for (const [id, title, cards] of GROUPS) {
   s.innerHTML = `<h2>${esc(title)}</h2>` + cards.map(c => {
     const D = DEEP[c];
     return `<article class="how" id="${c}"><div class="card" data-card="${c}"></div><div class="deep">
-      ${D.math.map(([m, p]) => `<div class="math">${tex(m)}<p>${esc(p)}</p></div>`).join('')}
-      ${D.code.length ? `<div class="code"><span>${esc(CARDS[c].file)}, running on this page</span><pre tabindex="0">${paintCode(D.code.map(plain).join('\n\n'))}</pre></div>` : ''}
-      <p class="build"><b>In a full system.</b> ${esc(D.build)} ${esc(CARDS[c].real)}</p>
+      <p class="build"><b>How we build it.</b> ${esc(D.build)} ${esc(CARDS[c].real)}</p>
+      ${D.train ? `<p class="build"><b>How we train it.</b> ${esc(D.train)}</p>` : ''}
+      ${D.py ? `<div class="code"><span>train.py</span><pre tabindex="0">${paintCode(D.py)}</pre></div>` : ''}
     </div></article>`;
   }).join('');
   document.getElementById('parts').append(s);

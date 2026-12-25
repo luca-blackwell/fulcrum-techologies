@@ -37,15 +37,13 @@ let dirty = true;
 
 // ---------------- the story ----------------
 const COUNTY = [-1.2, 0.2, 17, 0.75, -0.45];
-const PLANT = [-4.4, -1.6], CAR = [-3.73, -2.3], HOMES = [2.0, -2.8], RELAY = [2.2, -2.3];
+const CAR = [-3.73, -2.3], HOMES = [2.0, -2.8];
 const YARD = [-4.42, -1.93, 1.7, 0.75, -0.1], SEA = [-6.4, -1.0, 4.6, 0.8, -1.1], AREA = [-3.9, -1.5, 5.4, 0.6, -0.5];
 const FIRE = [3.6, -3.4, 7, 0.8, -0.3];
-const PASS = [1.6, -2.6, 13, 0.7, -0.35], SPREAD = [2.0, -3.0, 9, 0.8, -0.3], RIDGE = [3.7, -2.2, 9, 0.8, -0.3], EDGE = [4.3, -3.4, 4.2, 0.8, -0.3], FOLLOW = [-4.0, -1.0, 6, 0.8, -0.5], COMMS = [-0.8, -0.8, 11, 0.8, -0.2];
-const WX = DEVICES.find(d => d.id === 'WX-2').p;
+const PASS = [1.6, -2.6, 13, 0.7, -0.35], SPREAD = [2.0, -3.0, 9, 0.8, -0.3];
 const walker = f => f.person?.p;
 const middle = a => (a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a.reduce((s, x) => s + x.p[1], 0) / a.length] : null);
 const drones = f => middle(f.tracks.filter(x => x.domain === 'air'));
-const ours = f => { const d = f.drones.find(x => x.id === 'D-2'); return d.alt > 0 ? d.p : f.vehicle?.p; };
 const mapper = f => f.drones.find(x => x.id === 'D-3').p;
 
 // One line of the story: which card, which part of it, which minutes of the
@@ -61,172 +59,64 @@ function line(id, part, from, to, shot, spot, layers = {}) {
       card(id, part);
       const [x, y, d, tilt, az] = shot, off = small() ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
       M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, small() ? d * 1.15 : d, tilt, az);
-      await sleep(700); // let the camera arrive
+      await sleep(300); // let the camera arrive
     },
     tick: u => { S.u = u; S.t = from + (to - from) * u; dirty = true; },
   };
 }
 const shown = el => (el?.style.display === 'none' ? null : el);
-const ODDS = { odds: true }, RADIO = { comms: true };
+const ODDS = { odds: true };
 const stage = {
   what: [
     line('steps', 'see', 1, 2, COUNTY),
-    line('steps', 'see', 2, 3, COUNTY, () => PLANT),
-    line('steps', 'all', 3, 4, COUNTY),
-    line('bus', 'see', 4, 5, COUNTY),
-    line('bus', 'math', 5, 6, COUNTY),
-    line('bus', 'code', 6, 7, COUNTY),
+    line('steps', 'more', 2, 4, COUNTY),
   ],
   find: [
-    line('radar', 'see', 11.5, 12.4, SEA, drones),
-    line('radar', 'see', 12.4, 13.2, SEA, drones),
-    line('radar', 'math', 13.2, 14.2, SEA, drones),
-    line('radar', 'code', 14.2, 15, SEA, drones),
-    line('doppler', 'see', 15, 15.4, SEA, drones),
-    line('doppler', 'math', 15.4, 15.8, SEA, drones),
-    line('doppler', 'math', 15.8, 16.1, SEA, drones),
-    line('doppler', 'code', 16.1, 16.4, SEA, drones),
-    line('flicker', 'see', 16.4, 16.8, SEA, drones),
-    line('flicker', 'math', 16.8, 17.2, SEA, drones),
-    line('flicker', 'code', 17.2, 17.8, SEA, drones),
-    line('sound', 'see', 17.8, 18.4, SEA, drones),
+    line('doppler', 'see', 12, 14, SEA, drones),
+    line('flicker', 'code', 14, 16, SEA, drones),
+    line('eye', 'see', 16, 17, SEA, drones),
+    line('eye', 'more', 17, 17.6, SEA, drones),
+    line('attend', 'code', 17.6, 18.4, SEA, drones),
+    line('track', 'code', 18.4, 22, SEA, drones),
+    line('eye', 'see', 22, 23, SEA, drones),
+    line('pilot', 'see', 23, 27, AREA, () => CAR),
   ],
-  sky: [
-    line('eye', 'see', 16.4, 16.7, SEA, drones),
-    line('eye', 'see', 16.7, 17, SEA, drones),
-    line('eye', 'math', 17, 17.3, SEA, drones),
-    line('eye', 'code', 17.3, 17.6, SEA, drones),
-    line('attend', 'see', 17.6, 17.9, SEA, drones),
-    line('attend', 'see', 17.9, 18.2, SEA, drones),
-    line('attend', 'math', 18.2, 18.5, SEA, drones),
-    line('link', 'see', 18.5, 18.8, SEA, drones),
-    line('link', 'code', 18.8, 19.1, SEA, drones),
-    line('link', 'see', 19.1, 19.4, SEA, drones),
-    line('eye', 'see', 19.4, 19.7, SEA, drones),
-  ],
-  track: [
-    line('track', 'see', 17, 18.5, SEA, drones),
-    line('track', 'see', 18.5, 19.6, SEA, drones),
-    line('track', 'math', 19.6, 20.8, SEA, drones),
-    line('track', 'code', 20.8, 22, SEA, drones),
-    line('track', 'see', 22, 23.5, SEA, drones),
-  ],
-  pilot: [
-    line('pilot', 'see', 20, 21.5, AREA, () => CAR),
-    line('pilot', 'see', 21.5, 23, AREA, () => CAR),
-    line('pilot', 'math', 23, 25, AREA, () => CAR),
-    line('pilot', 'code', 25, 27, AREA, () => CAR),
-    line('pilot', 'see', 27, 64, FOLLOW, ours),
-  ],
-  heat: [
-    line('heat', 'see', 77, 79.5, PASS, () => IGNITION),
-    line('heat', 'math', 79.8, 80.4, PASS, () => IGNITION),
-    line('heat', 'code', 80.4, 81, PASS, () => IGNITION),
-    line('pixels', 'see', 81, 82, FIRE, () => IGNITION),
-    line('pixels', 'math', 82, 83, FIRE, () => IGNITION),
-    line('pixels', 'code', 83, 84, FIRE, () => IGNITION),
-    line('sky', 'see', 84, 85, FIRE, () => IGNITION),
-    line('sky', 'math', 85, 86, FIRE, () => IGNITION),
-    line('sky', 'code', 86, 88, FIRE, () => IGNITION),
-    line('smoke', 'see', 88, 88.6, FIRE, () => IGNITION),
-    line('smoke', 'see', 88.6, 89.2, FIRE, () => IGNITION),
-    line('smoke', 'see', 89.2, 89.6, FIRE, () => IGNITION),
-    line('smoke', 'code', 89.6, 90, FIRE, () => IGNITION),
-    line('watch', 'see', 90, 90.2, FIRE, () => IGNITION),
-    line('watch', 'math', 90.2, 90.3, FIRE, () => IGNITION),
-    line('watch', 'see', 90.3, 90.35, FIRE, () => IGNITION),
-    line('watch', 'code', 90.35, 90.4, FIRE, () => IGNITION),
-    line('geo', 'see', 90.4, 90.5, RIDGE, () => IGNITION),
-    line('geo', 'math', 90.5, 90.6, RIDGE, () => IGNITION),
-    line('geo', 'code', 90.6, 90.7, RIDGE, () => IGNITION),
-  ],
-  wind: [
-    line('mast', 'see', 90.7, 91.2, FIRE, () => WX),
-    line('mast', 'see', 91.2, 91.5, FIRE, () => IGNITION),
-    line('mast', 'math', 91.5, 91.8, FIRE, () => IGNITION),
-    line('mast', 'code', 91.8, 92.2, FIRE, () => IGNITION),
-    line('patch', 'code', 92.2, 92.4, FIRE),
-    line('patch', 'see', 92.4, 92.7, FIRE),
-    line('patch', 'math', 92.7, 93, FIRE),
+  fire: [
+    line('heat', 'see', 77, 81, PASS, () => IGNITION),
+    line('sky', 'code', 84, 88, FIRE, () => IGNITION),
+    line('smoke', 'see', 88, 89.2, FIRE, () => IGNITION),
+    line('smoke', 'code', 89.2, 90, FIRE, () => IGNITION),
+    line('smoke', 'more', 90, 90.2, FIRE, () => IGNITION),
   ],
   spread: [
-    line('spread', 'see', 92, 93, FIRE),
-    line('spread', 'math', 93, 93.8, FIRE),
-    line('spread', 'math', 93.8, 94.4, FIRE),
-    line('spread', 'code', 94.4, 95, FIRE),
-    line('spread', 'see', 95, 95.2, FIRE),
-    line('odds', 'see', 95.2, 95.4, SPREAD, null, ODDS),
-    line('odds', 'code', 95.4, 95.6, SPREAD, null, ODDS),
-    line('odds', 'math', 95.6, 95.8, SPREAD, () => HOMES, ODDS),
-  ],
-  update: [
-    line('survey', 'see', 108, 112, EDGE, mapper),
-    line('survey', 'code', 112, 114, EDGE, mapper),
-    line('survey', 'math', 114, 116, EDGE, mapper),
-    line('hover', 'see', 116, 117, EDGE, mapper),
-    line('hover', 'math', 117, 118, EDGE, mapper),
-    line('hover', 'code', 118, 119, EDGE, mapper),
-    line('correct', 'see', 119, 119.5, SPREAD, mapper),
-    line('correct', 'math', 119.5, 120, SPREAD, mapper),
-    line('correct', 'code', 120, 120.5, SPREAD, mapper),
+    line('mast', 'see', 91.2, 92, FIRE, () => IGNITION),
+    line('odds', 'see', 95.2, 95.6, SPREAD, null, ODDS),
+    line('correct', 'see', 119, 120.5, SPREAD, mapper),
     line('correct', 'see', 120.5, 121, SPREAD, () => HOMES),
   ],
-  radio: [
-    line('radio', 'see', 140, 142, COMMS, () => RELAY, RADIO),
-    line('radio', 'math', 142, 144, COMMS, () => RELAY, RADIO),
-    line('radio', 'code', 144, 146, COMMS, () => RELAY, RADIO),
-    line('radio', 'see', 146, 149, COMMS, () => RELAY, RADIO),
-  ],
-  notice: [
-    line('walk', 'see', 122, 126, YARD, walker),
-    line('walk', 'math', 126, 130, YARD, walker),
-    line('walk', 'code', 130, 134, YARD, walker),
-    line('view', 'see', 134, 135.5, YARD, walker),
-    line('view', 'math', 135.5, 137, YARD, walker),
-    line('view', 'code', 137, 138, YARD, walker),
-    line('follow', 'see', 138, 139, YARD, walker),
-    line('follow', 'math', 139, 140, YARD, walker),
-    line('follow', 'code', 140, 141, YARD, walker),
-  ],
   face: [
-    line('points', 'see', 141.5, 142.4, YARD, walker),
-    line('points', 'see', 142.4, 142.7, YARD, walker),
-    line('points', 'code', 142.7, 143, YARD, walker),
-    line('points', 'math', 143, 143.5, YARD, walker),
-    line('points', 'see', 143.5, 144, YARD, walker),
-    line('compare', 'see', 144, 144.6, YARD, walker),
-    line('compare', 'math', 144.6, 145, YARD, walker),
-    line('compare', 'see', 145, 145.4, YARD, walker),
-    line('compare', 'code', 145.4, 146.4, YARD, walker),
-    line('photo', 'see', 147, 149.4, YARD, walker),
-    line('photo', 'math', 149.4, 149.8, YARD, walker),
-    line('photo', 'code', 149.8, 156, YARD, walker),
-  ],
-  proof: [
-    line('seal', 'see', 160, 161.5, YARD, walker),
-    line('seal', 'code', 161.5, 163, YARD, walker),
-    line('merkle', 'see', 163, 164.5, YARD, walker),
-    line('merkle', 'math', 164.5, 166, YARD, walker),
-    line('gap', 'see', 178, 179, YARD),
-    line('gap', 'math', 179, 180, YARD),
-    line('gap', 'code', 180, 181, YARD),
+    line('walk', 'see', 122, 128, YARD, walker),
+    line('walk', 'code', 128, 137, YARD, walker),
+    line('points', 'see', 141.5, 143, YARD, walker),
+    line('compare', 'see', 143, 145, YARD, walker),
+    line('points', 'more', 145, 146, YARD, walker),
+    line('compare', 'code', 146, 147, YARD, walker),
+    line('photo', 'see', 147, 156, YARD, walker),
   ],
   end: [
-    line('steps', 'see', 181, 182, COUNTY),
-    line('steps', 'see', 182, 183, COUNTY),
-    line('steps', 'all', 183, 185, COUNTY),
-    line('steps', 'all', 185, 187, COUNTY),
+    line('steps', 'more', 181, 184, COUNTY),
+    line('steps', 'see', 184, 186, COUNTY),
   ],
 };
 const guide = createGuide({
   id: 'sentinel',
   base: '/sentinel/guide/',
   watch: true,
-  steps: [['what', 'What this is'], ['find', 'Finding the drones'], ['sky', 'Watching the sky'], ['track', 'Telling them apart'], ['pilot', 'Finding the pilot'], ['heat', 'Seeing the fire'], ['wind', 'Fixing its own code'], ['spread', 'Predicting the fire'], ['update', 'Correcting the forecast'], ['radio', 'Staying in touch'], ['notice', 'Noticing an intruder'], ['face', 'Checking the face'], ['proof', 'Proving it'], ['end', 'That was the night']],
+  steps: [['what', 'What this is'], ['find', 'Finding the drones'], ['fire', 'Finding the fire'], ['spread', 'Predicting the fire'], ['face', 'Checking the intruder'], ['end', 'That was the night']],
   kicker: 'Live demo · Built by Fulcrum · the county is made up',
-  sentence: '<b>Sentinel</b> watches a county with AI. Follow one night, and see how each technology works inside, with its equations and code.',
-  length: 'Eleven minutes, with sound and subtitles',
-  hood: false,   // she says the technical part herself
+  sentence: '<b>Sentinel</b> watches a county with AI. Follow one night, and see how each technology works inside, with some of its code and training.',
+  length: 'Three minutes, with sound and subtitles',
+  hood: false,   // the technical part is on the card beside the map
   stage,
   built: '/sentinel/how-its-built/',
   more: [{ href: '/sentinel/how-its-built/', label: 'How it works' }],

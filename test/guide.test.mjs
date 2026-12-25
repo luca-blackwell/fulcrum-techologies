@@ -6,9 +6,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 
 const STEPS = ['what', 'problem', 'does', 'decide', 'result', 'yours'];
-// Sentinel is a longer story in chapters of its own (cfg.steps in main.js).
-// It is the demo for engineers: she says the technical part, so it has no "Under the hood".
-const OWN = { sentinel: ['what', 'find', 'sky', 'track', 'pilot', 'heat', 'wind', 'spread', 'update', 'radio', 'notice', 'face', 'proof', 'end'] };
+// Sentinel is a short film in chapters of its own (cfg.steps in main.js).
+// Its technical part is on the card beside the map, so it has no "Under the hood".
+const OWN = { sentinel: ['what', 'find', 'fire', 'spread', 'face', 'end'] };
 const VOICE = 'bf_isabella:0.6+af_nicole:0.4@0.92'; // the same as VOICE in tools/guide-voice/record.py
 const root = new URL('../public/', import.meta.url);
 const demos = readdirSync(root).filter((d) => existsSync(new URL(`${d}/guide/script.json`, root)));
@@ -26,7 +26,7 @@ for (const demo of demos) {
     for (const s of order) assert.ok(steps[s].lines.length && (OWN[demo] || steps[s].hood), s);
     for (const [k, t] of lines) assert.ok(t.length <= 78, `${k} is ${t.length} characters`);
     const words = lines.reduce((n, [, t]) => n + t.split(' ').length, 0);
-    const most = OWN[demo] ? 1700 : 420;
+    const most = OWN[demo] ? 450 : 420;
     assert.ok(words <= most, `${words} words is more than ${most}`);
   });
 

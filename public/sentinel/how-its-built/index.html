@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How Sentinel works · Fulcrum Technologies</title>
-<meta name="description" content="How Sentinel finds a drone, a fire and an intruder: the sensor, the physics, the equations and the code behind each step, running live on the page.">
+<meta name="description" content="How Sentinel finds a drone, a fire and an intruder: the sensor, the physics, the AI and the engineering behind each step.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/img/icons/favicon-96x96.png" type="image/png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -17,7 +17,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fulcrum Technologies">
 <meta property="og:title" content="How Sentinel works · Fulcrum">
-<meta property="og:description" content="The sensor, the physics, the equations and the code behind each step, running live on the page.">
+<meta property="og:description" content="The sensor, the physics, the AI and the engineering behind each step.">
 <meta property="og:url" content="https://www.fulcrum.contact/sentinel/how-its-built/">
 <meta property="og:image" content="https://www.fulcrum.contact/img/og-sentinel.jpg">
 <meta property="og:image:width" content="1200">
@@ -29,7 +29,7 @@
 <nav class="bnav">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/fulcrum-icon.png" alt="" width="28" height="28"><b>Fulcrum</b><span>/ Sentinel</span></a>
-    <div class="toc" id="toc"><a href="#ai">AI</a><a href="#drones">Drones</a><a href="#fire">Fire</a><a href="#choices">Choices</a><a href="#person">Intruder</a><a href="#proof">Proof</a><a href="#honest">What's real</a></div>
+    <div class="toc" id="toc"><a href="#ai">AI</a><a href="#drones">Drones</a><a href="#fire">Fire</a><a href="#radio">Radio</a><a href="#person">Intruder</a><a href="#proof">Proof</a><a href="#honest">What's real</a></div>
     <span class="sp"></span>
     <a class="pillb" href="/sentinel/">Watch the night</a>
   </div>
@@ -38,7 +38,7 @@
 <main>
 <header class="hero wrap">
   <h1>How Sentinel works</h1>
-  <p class="lead">Saying "our system detects a fire" is easy. Here is how: the sensor, the physics, the AI, the equations and the code. Every picture below is being computed on this page right now, by the code next to it.</p>
+  <p class="lead">Saying "our system detects a fire" is easy. Here is how: the sensor, the physics, the AI, pieces of the code, and how we would train and build it for you. The night is simulated.</p>
 </header>
 <div id="parts"></div>
 
@@ -47,21 +47,18 @@
   <div class="two">
     <div class="note"><h3>Real</h3><ul>
       <li>The hills, from public elevation data</li>
-      <li>Every line of code on this page. It is the code that draws the pictures</li>
       <li>The tracking, the timing, the orbits, the fire model, all 100 forecasts and how they correct themselves, the radio links and the fingerprints</li>
-      <li>Six trained neural networks, running on your device: sky, smoke, face, wind, satellite and radar</li>
       <li>The thermal video of drones and birds, from the <a href="https://github.com/DroneDetectionThesis/Drone-detection-dataset">Drone Detection Dataset</a> by Svanström, Englund and Alonso-Fernandez</li>
       <li>The smoke pictures, from watchtowers in France: <a href="https://huggingface.co/datasets/pyronear/pyro-sdis">Pyro-SDIS</a> by Pyronear and the French fire services</li>
       <li>The satellite pictures, from NOAA's GOES-18, and the fires in them</li>
-      <li>The tests. When the AI's code gets a score, your browser has just worked it out</li>
     </ul></div>
     <div class="note"><h3>Made up</h3><ul>
       <li>The county, the people and the events of the night. The video and pictures are real recordings from other places, shown at the moment the story needs them</li>
-      <li>The sensor readings: the radar echo, the sound, the night picture with 375 m pixels, and the pictures of the yard are drawn or generated, then read by the real code</li>
+      <li>The sensor readings: the radar echo, the sound, the night picture with 375 m pixels, and the pictures of the yard are drawn or generated, then read by the networks</li>
       <li>The drone. Its position filter, camera motor and mission file are tested here in simulation, never in the air</li>
       <li>One kind of brush and one steady wind. Embers and fire in the treetops are left out</li>
-      <li>What three of the networks learned from: simulated echoes, simulated fires, and the faces of 1,538 people who don't exist. The faces are computer made, from <a href="https://huggingface.co/datasets/willalexm/synthetic-identity-faces">Synthetic Identity Faces</a> by willalexm (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), here cut into one sheet</li>
-      <li>The moment of writing. Claude, an AI, wrote the fix while we built this. A full system has the AI write it during the night</li>
+      <li>The faces. Nobody in them exists. They are computer made, from <a href="https://huggingface.co/datasets/willalexm/synthetic-identity-faces">Synthetic Identity Faces</a> by willalexm (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), here cut into one sheet</li>
+      <li>The moment of writing. Claude, an AI, wrote the fix for the wind beforehand. A full system has the AI write it during the night</li>
     </ul></div>
   </div>
 </section>

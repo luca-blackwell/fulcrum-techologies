@@ -1,4 +1,4 @@
-/* How Sentinel works: a live card on the left, the rest of the math and code beside it. */
+/* How Sentinel works: a live card on the left, how it is built and trained beside it. */
 .group{padding:70px 0 0;scroll-margin-top:60px}
 .group>h2,.bfoot h2{font-size:clamp(28px,3.6vw,46px);letter-spacing:-.035em;line-height:1.05;font-weight:600}
 .how{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:26px;align-items:start;padding:34px 0;border-bottom:1px solid var(--line);scroll-margin-top:70px}
@@ -10,10 +10,7 @@
 .card .live{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:50px}
 .card .live span{font-size:12px;line-height:1.35;color:var(--mute)}
 .card .live b{display:block;font-size:17px;font-weight:600;letter-spacing:-.015em;color:var(--ink);font-variant-numeric:tabular-nums}
-.card .code,.card .real{display:none} /* the whole code and the note are in the right column */
-.how .math{padding:14px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-.how math{font-size:21px;color:var(--ink);margin:2px 0 9px;max-width:100%;overflow-x:auto;overflow-y:hidden}
-.how .math p{font-size:14px;line-height:1.5;color:var(--ink2)}
+.card .more,.card .real{display:none} /* these are in the right column */
 .how .code{border-radius:12px;background:#050608;border:1px solid var(--line);overflow:hidden}
 .how .code span{display:block;padding:11px 16px 0;font:11.5px var(--mono);color:var(--mute)}
 .how pre{max-height:380px;overflow:auto;padding:10px 16px 16px;font:12px/1.6 var(--mono);color:#cdd2dc;white-space:pre;tab-size:2}
@@ -29,5 +26,4 @@
 .note li+li{margin-top:6px}
 .bfoot{padding:90px 0 80px}
 .bfoot .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
-@media(max-width:900px){.how,.two{grid-template-columns:minmax(0,1fr)}.how math{font-size:18px}.hero{padding:56px 0 10px}}
-.how mtext{font-family:var(--sans);font-size:.88em}
+@media(max-width:900px){.how,.two{grid-template-columns:minmax(0,1fr)}.hero{padding:56px 0 10px}}
