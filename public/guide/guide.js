@@ -43,6 +43,9 @@ export const STEPS = [
 const VOICE = 'sophie';
 const SILENT_PACE = 0.8;   // subtitles without sound run at 80% speed
 const GAP = 450;           // a breath between lines
+// The demo's own top bar. It always works, also while she talks: its links
+// leave the page, its buttons end the guide first.
+const BAR = 'header.top, .home, .fg-meet';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // The only place that writes HTML. Atlas allows no other (Trusted Types), and
@@ -103,17 +106,18 @@ export function createGuide(cfg) {
   // ---------- opening card ----------
   function open({ again = false } = {}) {
     if (card || run) return;
-    card = make('fg-cardwrap', `<div class="fg-card" role="dialog" aria-modal="true" aria-labelledby="fg-s">
+    card = make('fg-cardwrap', `<div class="fg-card" role="dialog" aria-labelledby="fg-s">
       <span class="fg-face big">${portrait()}</span><span class="fg-kick">${esc(cfg.kicker)}</span>
       <p id="fg-s">${again ? 'Ready when you are.' : cfg.sentence}</p>
       <button class="fg-go">${icon('play')}Show me around</button><small>${esc(cfg.length || 'One minute, with sound and subtitles')}</small>
       ${cfg.watch ? '' : '<button class="fg-alone">Explore alone</button>'}</div>`);
     document.body.append(card);
     bubble.hidden = true;
-    const close = () => { card?.remove(); card = null; removeEventListener('keydown', key); };
+    const close = () => { card?.remove(); card = null; removeEventListener('keydown', key); removeEventListener('click', bar, true); };
     const alone = () => { tally('alone'); close(); bubble.hidden = false; saw(); cfg.onSkip?.(); };
     const key = (e) => { if (e.key === 'Escape' && !cfg.watch) alone(); };
-    addEventListener('keydown', key);
+    const bar = (e) => { if (e.target.closest?.(BAR) && e.target.closest('button')) alone(); };
+    addEventListener('keydown', key); addEventListener('click', bar, true);
     card.querySelector('.fg-go').onclick = () => { close(); start(); };
     if (!cfg.watch) card.querySelector('.fg-alone').onclick = alone;
     card.querySelector('.fg-go').focus({ preventScroll: true, focusVisible: false });
@@ -383,11 +387,17 @@ export function createGuide(cfg) {
       else leave(c === 'more' ? b.dataset.k : c);
     };
 
-    // The page behind is for looking at. Only the thing in the light can be
-    // clicked, and only when she asks for it.
+    // The page behind is for looking at. Only the top bar can be clicked, and
+    // the thing in the light when she asks for it.
     const guard = (e) => {
       if (!e.isTrusted || box.contains(e.target) || e.target.closest?.('[data-fg-free]')) return; // a demo can free a button of its own
       if (L()?.act.wait && !T.acting && target()?.contains(e.target)) return;
+      if (e.target.closest?.(BAR)) {
+        const b = e.target.closest('a,button');
+        if (b?.tagName === 'A' || (b && e.type !== 'click')) return;
+        // The demo has to be back in order before the button does its work.
+        if (b) { e.preventDefault(); e.stopPropagation(); leave('exit').then(() => b.click()); return; }
+      }
       e.preventDefault(); e.stopPropagation();
       if (e.type === 'click') { box.classList.remove('nudge'); void box.offsetWidth; box.classList.add('nudge'); }
     };
