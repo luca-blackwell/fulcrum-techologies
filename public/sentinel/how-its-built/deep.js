@@ -9,14 +9,14 @@ import { solve, arrivals } from '../js/tdoa.js';
 import { rothermel, arrivalMap, stretch } from '../js/fire.js';
 import { members, accumulate, summarize } from '../js/ensemble.js';
 import { load, conv, pool, dense } from '../js/nn.js';
-import { attend, things } from '../js/eye.js';
-import { link } from '../js/vision.js';
+import { attend, things, namer } from '../js/eye.js';
+import { link, faces, tower } from '../js/vision.js';
 import { stare, picture, tell } from '../js/flicker.js';
 import { clues, fireIn } from '../js/sky.js';
 import { seenFire, readWind, windAfter, testFix } from '../js/windread.js';
 import { clearance, signalLeft, commsPath } from '../js/net.js';
 import { behavior } from '../js/intruder.js';
-import { embed, check, turnShift } from '../js/faces.js';
+import { turnShift } from '../js/faces.js';
 import { traffic, inOrder } from '../js/bus.js';
 import { fft, burst, distanceSpeed, cfar, steer } from '../js/doppler.js';
 import { kelvin, fireTest, sizeUp } from '../js/pixels.js';
@@ -194,9 +194,9 @@ export const DEEP = {
     build: 'Ground stations turn raw satellite data into fire points within minutes. Clouds are removed first, and by day the reflection of the sun is too.',
   },
   smoke: {
-    math: [['\\text{IoU} = \\frac{\\text{overlap}}{\\text{union}} \\quad L_k = L_{k-1} + \\ln \\frac{P ( \\text{seen} | \\text{smoke} )}{P ( \\text{seen} | \\text{not~smoke} )}', 'One picture is never an alarm. Boxes in the same place are joined, and the evidence L adds up picture by picture until it is strong enough.']],
-    code: [findSmoke],
-    build: 'A trained network (the YOLO family) runs on a small computer on the tower. What decides its quality is the training pictures: fog, dust and low clouds, from towers it has never seen in the test.',
+    math: [['L_{pixel} = - ( 1 - y )^4 \\, p^2 \\ln ( 1 - p )', 'What a wrong mark costs while it learns. y is close to 1 right next to real smoke, so a near miss is cheap, and a mark on a cloud is expensive.']],
+    code: [tower],
+    build: 'It started from the drone network and kept its sense for edges and texture. Then it learned from 11,124 tower pictures, 1,461 of them false alarms of an older system: clouds, dust, sun and fog. Fourteen sites were kept away for the test.',
   },
   spread: {
     math: [
@@ -232,12 +232,12 @@ export const DEEP = {
   },
   points: {
     math: [['e = \\frac{f ( x )}{| f ( x ) |}', 'The list always has length 1, so only its direction matters. That makes comparing two faces a single multiplication.']],
-    code: [embed],
+    code: [namer],
     build: 'The network runs on the camera\'s own computer. The picture stays there, and only the numbers of people who agreed to it are stored.',
   },
   compare: {
     math: [['P ( \\text{any~false~match} ) = 1 - ( 1 - p )^N', 'Why the list must be short. With 1 mistake in a million per comparison, 12 staff give almost no false matches. A list of a million people gives one 63% of the time.']],
-    code: [check],
+    code: [faces],
     build: 'The line is chosen from thousands of pairs of different people filmed by the same cameras, never by feel.',
   },
   photo: {

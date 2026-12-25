@@ -19,7 +19,7 @@ import * as Flicker from './flicker.js';
 import * as Sky from './sky.js';
 import { conv, dense } from './nn.js';
 import * as Vision from './vision.js';
-import { finder, attend, things } from './eye.js';
+import { finder, namer, attend } from './eye.js';
 import { traffic, inOrder, backwards, DIES } from './bus.js';
 import * as Dop from './doppler.js';
 import * as Px from './pixels.js';
@@ -90,13 +90,14 @@ export const roads = once(() => {
   const a = route(e.p, pine), b = route(e.p, pine, { fire: { arr: SIM.arr, nowMin: now, speed: 0.25, minPerSec: 0.25 } });
   return [a, b].map((r, i) => ({ name: i ? 'Skyline Road' : 'Pine Hollow Road', km: r.len, lead: P.headStart(r.pts, SIM.arr, now, kmPerMin), pts: r.pts }));
 });
+const SIZES = Vision.SIZES;
 const NETS = once(() => [
-  ['Radar', 'drone, bird or nothing', BLUE, n0(Flicker.size())], ['Satellite', 'a new fire, or a false flash', AMBER, n0(Sky.size())], ['Wind', 'read from the shape of the fire', GREEN, n0(Wind.size())], ['Face', 'staff, or not staff', PINK, n0(Faces.size())],
-  ['Code', 'fixes its own wind reading', INK, '6 lines'],
+  ['Sky', 'drones, birds, planes in thermal video', RED, n0(SIZES.eye)], ['Smoke', 'young smoke from a tower', AMBER, n0(SIZES.smoke)], ['Face', 'staff, or not staff', PINK, n0(SIZES.who)],
+  ['Wind', 'read from the shape of the fire', GREEN, n0(Wind.size())], ['Satellite', 'a new fire, or a false flash', AMBER, n0(Sky.size())], ['Radar', 'drone, bird or nothing', BLUE, n0(Flicker.size())],
 ]);
-const NET_SIZE = () => Flicker.size() + Sky.size() + Wind.size() + Faces.size();
+const NET_SIZE = () => SIZES.eye + SIZES.smoke + SIZES.who + Flicker.size() + Sky.size() + Wind.size();
 // What the thermal network learned from, and how it did on clips it never saw.
-const LEARNED = { pictures: 30989 };
+const LEARNED = { pictures: 30989, tower: 11124, faces: 42510 };
 const canvas = () => { const c = document.createElement('canvas'); c.getContext('2d', { willReadFrequently: true }); return c; };
 const gray = c => { const { data, width: w, height: h } = c.getContext('2d').getImageData(0, 0, c.width, c.height), a = new Float32Array(w * h); for (let i = 0; i < a.length; i++) a[i] = data[i * 4]; return { a, w, h }; };
 const shoot = (c, id, t, o = {}) => { const f = frameAt(Math.round(t * 4) / 4); drawFeed(c, id, t, f, { fireMin: f.fm, arr: SIM.arr, plain: true, ...o }); return c; };
@@ -109,10 +110,6 @@ const smoke = (() => {
     return { now, ...r };
   });
 })();
-const mug = (() => { const seen = new Map(); return (pic, rough) => { const k = pic; if (!seen.has(k)) seen.set(k, bitmap(pic, 48, 48, v => [v, v, v])); const c = seen.get(k); if (!rough) return c; const s = canvas(); s.width = s.height = 9; s.getContext('2d').drawImage(c, 0, 0, 9, 9); return s; }; })();
-// What the three layers see in the yard picture: a few of their filters.
-const layers = once(() => { const out = []; Faces.embed(Faces.CHECKS.yard.pic, (x, side) => { const D = x.length / side / side; out.push(Array.from({ length: 6 }, (_, k) => { const d = Math.floor(k * D / 6), v = Array.from({ length: side * side }, (_, i) => x[i * D + d]), hi = Math.max(...v, 0.01); return bitmap(v, side, side, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); })); }); return out; });
-const numbers = (list, x, y, n = 128, s = 11) => list.slice(0, n).forEach((q, i) => { const c = Math.max(-1, Math.min(1, q * 5)); rect(x + (i % 16) * s, y + (i / 16 | 0) * s, s - 1.5, s - 1.5, c > 0 ? `rgba(124,196,255,${0.12 + c * 0.88})` : `rgba(255,181,71,${0.12 - c * 0.88})`); });
 const grain = (() => {
   // Twelve real pictures teach it the still part. What changes after that is grain.
   let avg = null; const q = t => { const p = gray(shoot(canvas(), 'C-1', t)); return H.grainOf(p.a, p.w, p.h); };
@@ -183,7 +180,7 @@ async function plantTree() {
 }
 
 // The trained networks. Nothing can be checked before they are here.
-export const loadAI = () => Promise.all([Wind.loadWind(), Flicker.loadFlicker(), Faces.loadFaces(), Sky.loadSky()]);
+export const loadAI = () => Promise.all([Wind.loadWind(), Flicker.loadFlicker(), Sky.loadSky()]);
 
 // Works out the slow answers one at a time while nobody is waiting for them.
 export function warmUp() {
@@ -192,6 +189,9 @@ export function warmUp() {
   setTimeout(next, 400);
 }
 
+// The ridge camera's eight pictures, and the faces: three on staff, the stranger, the photo at the door.
+const RIDGE = Vision.tower('tower', 8), RIDGE_LINE = 0.3, FACES = Vision.faces('people', Faces.PEOPLE, 0.35);
+const EDGES = once(() => Array.from({ length: 8 }, (_, k) => { const v = Array.from({ length: 56 * 56 }, (_, i) => FACES.yard.edges[i * 32 + k * 4]), hi = Math.max(...v, 0.01); return bitmap(v, 56, 56, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); }));
 // The thermal clip: 48 pictures, 4.8 seconds of real video.
 const HEAT = Vision.clip('thermal', 48), KIND = [RED, BLUE, GREEN, PINK], VID = 236 / 256;
 const at = now => 2 + Math.floor(now / 140) % (HEAT.count - 2);
@@ -209,7 +209,7 @@ export const CARDS = {
       const on = Math.floor(now / 1100) % NETS().length;
       NETS().forEach(([a, b, c, n], i, all) => { const hgt = 216 / all.length, y = 8 + i * hgt, lit = i === on; g.globalAlpha = lit ? 1 : 0.6; rect(14, y, W - 28, hgt - 6, lit ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.04)'); rect(14, y, 3, hgt - 6, c); text(a, 28, y + hgt / 2 + 1, INK, 12.5, 'left', true); text(b, 100, y + hgt / 2 + 1, GRAY, 12); text(n, W - 26, y + hgt / 2 + 1, c, 12, 'right'); g.globalAlpha = 1; });
     },
-    live: () => facts({ 'learned numbers in your browser': n0(NET_SIZE()), 'networks': NETS().length - 1, 'programs the AI wrote': 1 }),
+    live: () => facts({ 'learned numbers in your browser': n0(NET_SIZE()), 'networks': NETS().length, 'programs the AI wrote': 1 }),
     math: 'y = σ ( W x + b )', key: 'One layer of a network. x goes in, W and b are the numbers it learned, and σ turns negative results into 0. Every network here is a few of these in a row.',
     code: () => source(dense),
     real: 'All of it runs on your own device, with no server. A full system runs bigger networks on the cameras, drones and radars themselves.',
@@ -452,18 +452,27 @@ export const CARDS = {
   },
 
   smoke: {
-    title: 'Camera: smoke or fog', span: [90, 96], file: 'helpers.js',
-    say: 'The camera compares the picture with one from before. Fog fades the whole picture in one simple way, so the code works that out and removes it. Smoke is the one patch it can\'t explain.',
-    draw({ u }) {
-      const m = 4 + Math.round(u * 14), r = smoke(m), k = H.GX, q = H.GY, X = W / k, Y = HH / q;
-      g.drawImage(r.now, 0, 0, W, HH);
-      if (r.smoke) { for (const c of r.cells) rect((c % k) * X, (c / k | 0) * Y, X, Y, 'rgba(255,181,71,.28)'); const [a, b, c, d] = r.box; g.strokeStyle = AMBER; g.lineWidth = 2; g.strokeRect(a * X, b * Y, (c - a) * X, (d - b) * Y); }
-      text(`${m} minutes after it started`, 10, HH - 10, INK, 11.5);
+    title: 'Ridge camera: finding young smoke', span: [90, 96], file: 'vision.js',
+    say: 'Real pictures from a watchtower the network never saw while it learned. The smoke is about 30 pixels wide, under storm clouds. So it reads the picture at full detail, piece by piece.',
+    draw({ now }) {
+      RIDGE.start(); rect(0, 0, W, HH, '#0b0d11');
+      const i = Math.min(Math.max(0, RIDGE.seen.length - 1), Math.floor(now / 1300) % RIDGE.count), L = RIDGE.seen[i], k = 300 / 1280, y0 = 34;
+      if (!RIDGE.sheet.ready) return text('the picture is loading', 12, 30, INK, 11.5);
+      RIDGE.sheet.draw(g, i, 0, y0, 300, 169);
+      const p = L ? Math.floor(now / 1300 * 15) % 15 : RIDGE.piece, [px, py] = Vision.PIECES[p]; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.strokeRect(px * k, y0 + py * k, 320 * k, 256 * k);
+      text(`picture ${i + 1} of ${RIDGE.count}`, 8, 22, INK, 11.5, 'left', true); if (!L) return text('reading…', 312, 22, GRAY, 11);
+      const t = L.find(q => q.p > RIDGE_LINE) || L[0];
+      if (!t) return;
+      L.filter(q => q.p > RIDGE_LINE).forEach(q => { g.strokeStyle = AMBER; g.lineWidth = 1.8; const w = Math.max(14, q.w * k), h = Math.max(12, q.h * k); g.strokeRect(q.x * k - w / 2, y0 + q.y * k - h / 2, w, h); });
+      const s = 110, x = Math.max(0, Math.min(1280 - s, t.x - s / 2)), y = Math.max(0, Math.min(720 - s, t.y - s / 2));
+      g.drawImage(RIDGE.sheet.img, x, i * 720 + y, s, s, 312, y0, 120, 120); g.strokeStyle = AMBER; g.lineWidth = 1; g.strokeRect(312, y0, 120, 120);
+      text('up close', 312, 22, GRAY, 11); text('smoke', 312, 176, AMBER, 12, 'left', true); text(`${n0(t.p * 100)}% sure`, 432, 176, INK, 12, 'right');
+      rect(312, 184, 120, 6, 'rgba(255,255,255,.08)'); rect(312, 184, 120 * t.p, 6, AMBER);
     },
-    live({ u }) { const r = smoke(4 + Math.round(u * 14)); return facts({ 'patch that fog can\'t explain': `${r.cells.length} of ${H.GX * H.GY} squares`, 'answer': r.smoke ? 'smoke' : 'clear' }); },
-    math: '\\text{now} = a \\cdot \\text{before} + b + \\text{smoke}', key: 'a is contrast and b is haze, the same for the whole picture. What is left over is new, and joins into one patch.',
-    code: () => source(H.findSmoke, /let gain = 1/, /^ {2}}$/),
-    real: 'Real systems add a network trained on thousands of fires. One, tested by the power industry, found 85% of test fires within 10 minutes.',
+    live: () => facts({ 'learned numbers': RIDGE.size ? n0(RIDGE.size) : '…', 'for all 15 pieces, on your device': RIDGE.ms ? `${(RIDGE.ms / 1000).toFixed(1)} s` : '…', 'tower pictures it learned from': n0(LEARNED.tower) }),
+    math: 'y = x + \\text{up} ( \\text{deep} )', key: 'Deep layers know what they see but not exactly where. So their answer is enlarged and added to the early layers, which still have every detail.',
+    code: () => source(finder, /const u = twice/, /const shape = /),
+    real: 'A tower does this for every camera, all day. The pictures here are from daytime; at night a real system uses thermal cameras.',
   },
 
   spread: {
@@ -694,35 +703,39 @@ export const CARDS = {
   },
 
   points: {
-    title: 'Face: from a picture to numbers', span: [143, 146], file: 'faces.js',
-    say: 'A trained network looks at the picture in three layers. The first sees edges and light, the next sees shapes, the last sees how a face is built. What is left is a list of 128 numbers.',
+    title: 'Face: from a picture to numbers', span: [143, 146], file: 'eye.js',
+    say: 'The night camera\'s picture goes through three stages of convolutions, then two layers of attention. What is left is a list of 256 numbers that describes this face and no other.',
     draw({ u }) {
-      const { list, pic } = Faces.CHECKS.yard, L = layers(), v = Math.min(1, u * 1.5);
-      picture(mug(pic, true), 14, 62, 92, 92); text('the camera', 14, 52, INK, 11.5); text('blurred: we don\'t', 14, 172, GRAY, 10.5); text('know this person', 14, 186, GRAY, 10.5);
-      L.forEach((maps, i) => { g.globalAlpha = Math.min(1, Math.max(0.15, v * 4 - i)); text(`layer ${i + 1}`, 122 + i * 58, 32, INK, 11); maps.forEach((m, k) => picture(m, 122 + i * 58 + (k % 2) * 26, 40 + (k / 2 | 0) * 46 + 4, 24, 24)); g.globalAlpha = 1; });
-      numbers(list, 300, 54, Math.ceil(128 * Math.max(0, v * 1.4 - 0.4)), 8); text('128 numbers', 300, 44, INK, 11.5);
-      text('Each small square is what one learned filter sees in the picture.', 14, 220, GRAY, 11);
+      FACES.start(); const r = FACES.yard, v = Math.min(1, u * 1.5);
+      FACES.sheet.draw(g, 15, 14, 48, 118, 118); text('the night camera', 14, 38, INK, 11.5);
+      if (!r) return text('the network is loading', 14, 186, GRAY, 11);
+      EDGES().forEach((m, k) => { g.globalAlpha = Math.min(1, Math.max(0.1, v * 4 - k / 6)); picture(m, 146 + (k % 2) * 40, 48 + (k / 2 | 0) * 40, 38, 38); }); g.globalAlpha = 1; text('first layer', 146, 38, INK, 11.5);
+      const top = Math.max(...r.seen.slice(24 * 49, 25 * 49)), s = 118 / 7;
+      for (let k = 0; k < 49; k++) rect(14 + (k % 7) * s, 48 + (k / 7 | 0) * s, s, s, `rgba(255,181,71,${0.55 * v * r.seen[24 * 49 + k] / top})`);
+      r.list.slice(0, Math.ceil(256 * Math.max(0, v * 1.4 - 0.4))).forEach((q, i) => { const c = Math.max(-1, Math.min(1, q * 7)); rect(240 + (i % 16) * 11.6, 48 + (i / 16 | 0) * 9.8, 10, 8.2, c > 0 ? `rgba(124,196,255,${0.1 + c * 0.9})` : `rgba(255,181,71,${0.1 - c * 0.9})`); }); text('256 numbers', 240, 38, INK, 11.5);
+      text('Amber on the face: where the last layer looks. This person was made by a computer.', 14, 224, GRAY, 10.5);
     },
-    live: () => facts({ 'numbers in the network': n0(Faces.size()), 'pictures it learned from': '43,200', 'numbers for one face': Faces.NUMBERS }),
+    live: () => facts({ 'learned numbers': FACES.size ? n0(FACES.size) : '…', 'for one picture, on your device': FACES.ms ? `${n0(FACES.ms)} ms` : '…', 'pictures it learned from': n0(LEARNED.faces) }),
     math: 'L = - \\ln \\frac{e^{s \\, \\cos ( θ + m )}}{e^{s \\, \\cos ( θ + m )} + \\sum_j e^{s \\, \\cos θ_j}}', key: 'How it learned (ArcFace). θ is the angle to the right person, θ<sub>j</sub> to the others. It must win by an extra angle m, which pushes people apart.',
-    code: () => source(Faces.embed),
-    real: 'All faces here are drawn, also the ones it learned from. Real systems do the same with bigger networks and millions of photos.',
+    code: () => source(namer, /const a = conv/, /x\.mul\(s, at/),
+    real: 'Nobody in these pictures exists: the faces it learned from and the ones shown are computer made. A real system learns from millions of photos, and has to prove it works equally well for everyone.',
   },
 
   compare: {
-    title: 'Face: comparing two lists', span: [144, 147], file: 'faces.js',
+    title: 'Face: comparing two lists', span: [144, 147], file: 'vision.js',
     say: 'Two pictures of one person give lists that point the same way. So it measures the angle to each person on staff. Nobody is close enough, so all it can say is: not staff.',
     draw({ u }) {
-      const r = Faces.CHECKS.yard, cx = 96, cy = 190, L = 140, v = Math.min(1, u * 1.6);
-      line([[cx, cy], [cx + L, cy]], INK, 2.5); text('this face', cx + L - 48, cy + 17, INK, 11);
-      const need = Math.acos(Faces.NEED); g.fillStyle = 'rgba(78,201,138,.16)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, L, -need, 0); g.fill(); text('same person', cx + 62, cy - 20, GREEN, 10.5);
+      FACES.start(); const r = FACES.yard, cx = 86, cy = 196, L = 140, v = Math.min(1, u * 1.6);
+      if (!r) return text('the network is loading', 14, 30, GRAY, 11);
+      FACES.sheet.draw(g, 15, 14, 12, 56, 56); line([[cx, cy], [cx + L, cy]], INK, 2.5); text('this face', cx + L - 48, cy + 17, INK, 11);
+      const need = Math.acos(FACES.need); g.fillStyle = 'rgba(78,201,138,.16)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, L, -need, 0); g.fill(); text('same person', cx + 58, cy - 16, GREEN, 10.5);
       r.scores.forEach(s => { const a = Math.acos(s.score); line([[cx, cy], [cx + Math.cos(a) * L * v, cy - Math.sin(a) * L * v]], RED, 2); });
-      r.scores.forEach((s, i) => { const y = 58 + i * 46, x = 300, p = Faces.PEOPLE.find(q => q.id === s.id); picture(mug(p.pics[0]), 256, y - 14, 36, 36); text(s.name, x, y, INK, 12); rect(x, y + 7, 92, 8, 'rgba(255,255,255,.08)'); rect(x, y + 7, 92 * Math.max(0.01, s.score) * v, 8, RED); rect(x + 92 * Faces.NEED, y + 3, 2, 16, INK); text(s.score.toFixed(2), 432, y + 15, GRAY, 12, 'right'); });
-      text(`line: ${Faces.NEED.toFixed(2)} needed`, 256, 204, GRAY, 11);
+      r.scores.forEach((s, i) => { const y = 40 + i * 54, x = 302; FACES.sheet.draw(g, s.k * 5, 250, y - 14, 44, 44); text(s.name, x, y, INK, 12); rect(x, y + 9, 92, 8, 'rgba(255,255,255,.08)'); rect(x, y + 9, 92 * Math.max(0.01, s.score) * v, 8, RED); rect(x + 92 * FACES.need, y + 5, 2, 16, INK); text(s.score.toFixed(2), 432, y + 17, GRAY, 12, 'right'); });
+      text(`line: ${FACES.need.toFixed(2)} needed`, 250, 208, GRAY, 11);
     },
-    live() { const r = Faces.CHECKS.yard; return facts({ 'closest person on staff': r.best.score.toFixed(2), 'needed for a match': Faces.NEED.toFixed(2), 'answer': r.match ? 'staff' : 'not staff' }); },
+    live() { const r = FACES.yard; return facts(r ? { 'closest person on staff': r.best.score.toFixed(2), 'needed for a match': FACES.need.toFixed(2), 'answer': r.match ? 'staff' : 'not staff' } : { 'closest person on staff': '…' }); },
     math: '\\text{alike} = \\frac{a \\cdot b}{ | a | \\, | b | } = \\text{cos} \\, θ', key: '1 means the same direction, 0 means nothing in common. A higher line stops more strangers but also turns away more staff.',
-    code: () => `${`const alike = ${source(Faces.alike)};`}\n\n${source(Faces.check)}`,
+    code: () => `const alike = ${source(Vision.alike)};\n\n${source(Vision.faces, /const check = /, /^ {2}};$/)}`,
     real: 'In the US government\'s test, a typical system missed 0.6% of people among 640,000, and 10% among 12 million. A short staff list is the easy case.',
   },
 
@@ -735,7 +748,7 @@ export const CARDS = {
       g.save(); g.translate(328, 104); g.scale(Math.cos(a * 1.8), 1); rect(-80, -94, 160, 188, '#d9d9d9'); rect(-72, -86, 144, 172, '#5a5d61'); Faces.drawFace(g, s, 0, 0, 58, { flat: true, dots: true, color: AMBER }); g.restore();
       text('a real head', 112, 216, GREEN, 12, 'center'); text('the photo at the door', 328, 216, RED, 12, 'center');
     },
-    live() { const s = Faces.PEOPLE[2].shape; return facts({ 'nose moves, real head': `${n0(Faces.turnShift(s, 0.25, false) * 100)}%`, 'nose moves, photo': `${n0(Faces.CHECKS.photo.shift * 100)}%`, 'needed': `${n0(Faces.LIVE * 100)}%` }); },
+    live() { const s = Faces.PEOPLE[2].shape; return facts({ 'nose moves, real head': `${n0(Faces.turnShift(s, 0.25, false) * 100)}%`, 'nose moves, photo': `${n0(Faces.turnShift(s, 0.25, true) * 100)}%`, 'needed': `${n0(Faces.LIVE * 100)}%` }); },
     math: 'Δx = z \\, \\text{sin} \\, φ', key: 'z is how far a point sticks out, φ how far the head turns. On paper z is 0 everywhere.',
     code: () => source(Faces.turnShift),
     real: 'Phones add a depth sensor: thousands of infrared dots that measure the shape. A good mask fools this simple test, but not that one.',

@@ -4,7 +4,7 @@
       "lines": [
         "Hi, I'll show you around. Sentinel watches a whole county with AI.",
         "This is the engineer's version: sensors, equations, algorithms and code.",
-        "Four neural networks run next to the physics, right here in your browser.",
+        "Six neural networks run in your browser, with almost four million numbers.",
         "First, time. Radar answers in sixty milliseconds, radio in three hundred.",
         "So a watermark holds each message until every living sensor has passed it.",
         "Two hundred of five hundred messages came out of order. After it, none."
@@ -24,6 +24,21 @@
         "A short time Fourier transform makes a picture. Three convolutions read it.",
         "It's right ninety five percent of the time, with noise ten times the echo.",
         "Microphones agree: a hundred and ninety hertz, and all eight harmonics."
+      ]
+    },
+    "sky": {
+      "lines": [
+        "Now a thermal camera looks up. This is real video, of a real drone.",
+        "The network never saw this clip before. It finds the drone, and a bird.",
+        "It learned from thirty one thousand pictures. Easy ones count for little.",
+        "Its layers find edges first, then shapes, at four different scales.",
+        "Then comes a transformer, the same idea that runs language models.",
+        "It cuts the picture into three hundred and twenty patches.",
+        "Each patch asks all the others: do you matter to me? That's attention.",
+        "It also says where each thing was, a fifth of a second ago.",
+        "So the pictures join into tracks, and every drone keeps its own number.",
+        "In seven hundred and seventy six test pictures, it never missed a drone.",
+        "Birds are harder. It names seven out of ten of them right."
       ]
     },
     "track": {
@@ -55,8 +70,10 @@
         "These two clips are real. Both set off the official satellite alarm.",
         "A network reads the jump over five and fifteen minutes. One is only a flash.",
         "It drops ninety four percent of flashes, and keeps nine of ten real fires.",
-        "The ridge camera turns. Fog is a linear change: gain times before, plus haze.",
-        "A robust fit takes that out. What it can't explain, in one patch, is smoke.",
+        "The ridge camera turns. These pictures come from a real watchtower.",
+        "Somewhere under this storm there's young smoke, thirty pixels wide.",
+        "So the network reads the picture in fifteen pieces, at full detail.",
+        "Deep layers know what they see. Early layers know exactly where.",
         "One frame proves nothing. So it adds up the log odds, frame by frame.",
         "That's Wald's sequential test. At ninety five percent, it raises the alarm.",
         "Single frames gave two hundred false marks a day. Added up, not one alarm.",
@@ -125,11 +142,11 @@
     },
     "face": {
       "lines": [
-        "They climb over. The face goes through three convolution layers.",
-        "Edges first, then parts, then the structure of the whole face.",
+        "They climb over. The night camera gets one picture of the face.",
+        "Nobody in these pictures exists. A computer made every face you see.",
+        "The picture goes through convolutions first, and then through attention.",
         "ArcFace trained it: the right person has to win by an extra angle.",
-        "Out comes a unit vector with a hundred and twenty eight dimensions.",
-        "One person, one direction. So it takes the cosine with everyone on staff.",
+        "Out comes a unit vector with two hundred and fifty six dimensions.",
         "A match needs zero point seven. The best one here is below zero.",
         "It can't say who this is. It only knows they aren't staff.",
         "At the door, they hold up a photo of someone on staff. That face matches.",
@@ -150,8 +167,8 @@
     },
     "end": {
       "lines": [
-        "The county, the people and most of the sensor data are made up.",
-        "The hills, the satellite clips, the equations and the code are real.",
+        "The county and the night are made up. So are all the faces.",
+        "The hills, the thermal video, the smoke and the satellite clips are real.",
         "And all of it was calculated in your browser, just now.",
         "Every function is on the page How it works. Thanks for watching."
       ]

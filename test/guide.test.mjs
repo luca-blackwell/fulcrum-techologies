@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 const STEPS = ['what', 'problem', 'does', 'decide', 'result', 'yours'];
 // Sentinel is a longer story in chapters of its own (cfg.steps in main.js).
 // It is the demo for engineers: she says the technical part, so it has no "Under the hood".
-const OWN = { sentinel: ['what', 'find', 'track', 'pilot', 'heat', 'wind', 'spread', 'update', 'radio', 'notice', 'face', 'proof', 'end'] };
+const OWN = { sentinel: ['what', 'find', 'sky', 'track', 'pilot', 'heat', 'wind', 'spread', 'update', 'radio', 'notice', 'face', 'proof', 'end'] };
 const VOICE = 'bf_isabella:0.6+af_nicole:0.4@0.92'; // the same as VOICE in tools/guide-voice/record.py
 const root = new URL('../public/', import.meta.url);
 const demos = readdirSync(root).filter((d) => existsSync(new URL(`${d}/guide/script.json`, root)));

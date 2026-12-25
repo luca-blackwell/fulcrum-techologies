@@ -10,7 +10,7 @@ const at = (f) => import(new URL(f, js));
 const { loadTerrain } = await at('terrain.js');
 await loadTerrain();
 const Fire = await at('fire.js'), Wind = await at('windread.js'), Radar = await at('flicker.js'), Faces = await at('faces.js'), Sky = await at('sky.js'), Many = await at('ensemble.js'), Evac = await at('evac.js');
-await Promise.all([Wind.loadWind(), Radar.loadFlicker(), Faces.loadFaces(), Sky.loadSky()]);
+await Promise.all([Wind.loadWind(), Radar.loadFlicker(), Sky.loadSky()]);
 const top = (p) => p.indexOf(Math.max(...p));
 
 test('a tiny change of wind changes the fire only a little', () => {
@@ -29,12 +29,6 @@ test('the radar tells drones from birds', () => {
   let right = 0;
   for (let s = 0; s < 40; s++) for (const k of ['drone', 'bird']) right += Radar.KINDS[top(Radar.tell(Radar.picture(Radar.stare(k, 0, 5000 + s))))] === k;
   assert.ok(right >= 76, `${right} of 80`);
-});
-
-test('the person is not staff, the photo looks like staff', () => {
-  assert.equal(Faces.CHECKS.yard.match, false); assert.ok(Faces.CHECKS.yard.best.score < 0.5);
-  assert.equal(Faces.CHECKS.photo.match, true); assert.equal(Faces.CHECKS.photo.best.id, Faces.PEOPLE[2].id);
-  assert.ok(Faces.CHECKS.photo.shift < Faces.LIVE);
 });
 
 test('of two official satellite alarms, the network picks the real fire', () => {

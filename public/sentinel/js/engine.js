@@ -11,7 +11,7 @@ import { hAt, los, isWater } from './terrain.js';
 import { route, commsPath, snap, SAFE_MIN } from './net.js';
 import { arrivalMap, arrivalAt, arrivalAlong, arrivalNear, perimeter, IGNITE_T, IGNITION, WIND, NONE } from './fire.js';
 import { personAt, behavior, ALARM, CLIMB, INSIDE, PHOTO } from './intruder.js';
-import { CHECKS } from './faces.js';
+import { PEOPLE } from './faces.js';
 import { dist, hash, noise, polyLength, alongPoly, SCALE, minutes, compass } from './util.js';
 
 export const END = 240, DT = 0.25;
@@ -289,10 +289,10 @@ export function run() {
       }
       if (t >= CLIMB) once('climb', () => { ev(t, 'crit', 'climb', 'The person climbed the south fence. Everyone else is busy with the fire.', { case: 'SEN-1044', cam: 'C-4', at: pp }); evid(t, 'SEN-1044', 'clip', 'Thermal clip · C-4 · climbing the south fence', 'C-4'); });
       if (t >= INSIDE) {
-        once('face', () => { ev(t, 'crit', 'face', `Face check: no match. The closest of the ${CHECKS.yard.scores.length} staff scores ${CHECKS.yard.best.score.toFixed(2)}, and a match needs ${CHECKS.yard.need.toFixed(2)}. The system knows this is not staff. It does not know who it is.`, { case: 'SEN-1044', cam: 'C-4' }); evid(t, 'SEN-1044', 'face', `Face check · no match (best ${CHECKS.yard.best.score.toFixed(2)}, needs ${CHECKS.yard.need.toFixed(2)})`, 'C-4'); });
+        once('face', () => { ev(t, 'crit', 'face', 'Face check: no match with anyone on staff. The system knows this is not staff. It does not know who it is.', { case: 'SEN-1044', cam: 'C-4' }); evid(t, 'SEN-1044', 'face', 'Face check · no match', 'C-4'); });
         offer('P9', t, 4);   // three more pictures have to agree
       }
-      if (t >= PHOTO) once('photo', () => { ev(t, 'crit', 'photo', `At the control building door they held up a photo of ${CHECKS.photo.best.name}. The face matches, but it is flat and never blinks, so the door stayed locked.`, { case: 'SEN-1044', cam: 'C-5' }); evid(t, 'SEN-1044', 'face', 'Photo held up to the door camera · refused', 'C-5'); });
+      if (t >= PHOTO) once('photo', () => { ev(t, 'crit', 'photo', `At the control building door they held up a photo of ${PEOPLE[2].name}. The face matches, but it is flat and never blinks, so the door stayed locked.`, { case: 'SEN-1044', cam: 'C-5' }); evid(t, 'SEN-1044', 'face', 'Photo held up to the door camera · refused', 'C-5'); });
     }
     if (!held && t > 168 && !personGone) {
       personGone = t;
