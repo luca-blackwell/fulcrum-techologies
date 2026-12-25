@@ -83,6 +83,10 @@
 .fg-meet{white-space:nowrap}
 @media(max-width:1279px),(max-height:500px){#tourb,.story#play{display:none!important}}
 
+/* The top bar stays bright and clickable while she talks: it is the way out. */
+.guiding header.top{z-index:81}
+body:has(.fg-cardwrap) header.top{z-index:96}
+
 /* where she waits when she isn't needed */
 .fg-bubble{position:fixed;z-index:40;right:var(--guide-right,16px);bottom:var(--guide-bottom,16px);display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:17px;font-size:13px;font-weight:600;color:#fff;background:#101018;box-shadow:0 16px 34px -14px rgba(10,10,30,.6),inset 0 1px 0 rgba(255,255,255,.14)}
 .fg-bubble:hover{background:#24242f}
@@ -120,6 +124,7 @@
   .fg-ctl,.fg-end{padding:2px 12px 8px 78px}
   .fg-ctl button,.fg-end button,.fg-end a{height:32px}
   .fg-x{top:4px}
+  .fg-cardwrap{padding:58px 16px 6px}   /* below the top bar */
   .fg-card{padding:16px 22px 12px}
   .fg-face.big{width:56px;height:56px;margin-bottom:8px}
   .fg-card p{font-size:16px;margin-bottom:12px}

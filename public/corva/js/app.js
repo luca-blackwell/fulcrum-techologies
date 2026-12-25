@@ -103,8 +103,17 @@ if (h.startsWith('job=')) openJob(h.slice(4));
 
 // ---------- the 60-second story ----------
 const play = document.getElementById('play');
-let running = false, cancel = false;
-const sleep = (ms) => new Promise((r, j) => setTimeout(() => (cancel ? j(new Error('stop')) : r()), ms));
+let running = false, cancel = false, wake = () => {};
+const sleep = (ms) => new Promise((ok, no) => {
+  const end = () => (cancel ? no(new Error('stop')) : ok()), t = setTimeout(end, ms);
+  wake = () => { clearTimeout(t); end(); };
+});
+const stopStory = () => { cancel = true; wake(); };
+// The top bar works during the story too: its buttons stop it first.
+document.querySelector('header.top').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (running && b && b !== play) { stopStory(); closeOverlay(); }
+}, true);
 const wide = () => matchMedia('(min-width: 1281px)').matches;
 const STORY_JOB = 'J-20481';
 
@@ -134,7 +143,7 @@ async function story() {
   if (j.status !== 'scheduled' || j.enRoute || F.outbox.length || !F.online) { sessionStorage.setItem('corva-story', '1'); reset(); return; }
   const T = IND.story, tech = db.staffById.get('t1').name.split(' ')[0], disp = db.staffById.get('u2').name.split(' ')[0], co = IND.company.split(' ')[0];
   running = true; cancel = false;
-  play.classList.add('running'); play.lastChild.textContent = 'Stop the story';
+  document.body.classList.add('storying'); play.classList.add('running'); play.lastChild.textContent = 'Stop the story';
   try {
     show('portal'); setRole('owner'); portalApi.ask(); await sleep(500);
     coach('#askf', '1 · A request comes in', `${T.Client} needs more work done and asks for it in the portal, instead of an email that gets lost.`, 'left');
@@ -198,7 +207,7 @@ async function story() {
     await sleep(6500);
   } catch { /* stopped */ }
   endCoach(); running = false; cancel = false;
-  play.classList.remove('running'); play.lastChild.textContent = 'Show me around';
+  document.body.classList.remove('storying'); play.classList.remove('running'); play.lastChild.textContent = 'Show me around';
 }
 const el = (s) => document.querySelector(s);
 
@@ -282,7 +291,7 @@ const guide = createGuide({
   // The newest change in the visitor's own copy, as it is stored.
   live: () => { const e = ownEvents().at(-1); return e ? `// latest change in your copy\n${JSON.stringify(e, (k, v) => (typeof v === 'string' && v.length > 60 ? `${v.slice(0, 40)}…` : v))}` : ''; },
   prepare: async () => {
-    if (running) { cancel = true; while (running) await new Promise((r) => setTimeout(r, 50)); }
+    if (running) { stopStory(); while (running) await new Promise((r) => setTimeout(r, 50)); }
     if (clean()) return true;
     sessionStorage.setItem('corva-guide', '1'); reset(); return false;
   },
@@ -293,7 +302,7 @@ const guide = createGuide({
   },
 });
 
-play.onclick = () => { if (running) { cancel = true; return; } guide.start(); };
+play.onclick = () => { if (running) { stopStory(); return; } guide.start(); };
 if (sessionStorage.getItem('corva-story')) { sessionStorage.removeItem('corva-story'); setTimeout(story, 600); }
 else if (sessionStorage.getItem('corva-guide')) { sessionStorage.removeItem('corva-guide'); setTimeout(() => guide.start({ fromTap: false }), 400); }
 else if (!CFG.phoneMode && !live.room() && !h.startsWith('job=')) setTimeout(() => guide.welcome(), 400);

@@ -564,6 +564,7 @@ textarea.note{width:100%;resize:vertical;min-height:60px;outline:none}
 .qt td.num{white-space:nowrap}
 
 /* guided tour */
+.storying .top{z-index:51}
 .guiding .hint{display:none}
 .guiding #stage{height:calc(100dvh - var(--top) - var(--guide-h,190px) - 4px)}
 .guiding #stage[data-view=portal] .portal{width:100%;max-width:780px;margin:0 auto}
