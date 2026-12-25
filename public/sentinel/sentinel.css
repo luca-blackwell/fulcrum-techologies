@@ -110,25 +110,36 @@ a{color:inherit;text-decoration:none}
 @media (max-height:860px),(max-width:819px){
   #how[data-part=more] .code,#how:not([data-part=more]) .more{display:none}
 }
-/* phones: the card on top, the map in the middle, the guide below */
+#codeb{display:none}
+/* phones: one thing at a time, the picture or the map. The code waits behind a small button. */
 @media (max-width:819px){
   .brand,.hib,.mk>.l small{display:none}
-  #how{left:0;bottom:auto;width:auto;height:min(400px,calc(100dvh - var(--top) - var(--guide-h,210px) - 120px));padding:10px 12px;gap:8px;border-left:0;border-bottom:1px solid var(--line)}
-  #how h2{font-size:16px}
-  #how .see{width:auto;height:min(178px,44%);aspect-ratio:440/236;align-self:center;flex:none}
-  #how .live b{font-size:14px}#how .live span{font-size:10.5px}
-  #how pre{font-size:10px}#how .more{font-size:12.5px}
-  #map{inset:min(400px,calc(100dvh - var(--top) - var(--guide-h,210px) - 120px)) 0 calc(var(--guide-h,210px) - 14px) 0}
   .fg-box{left:50%!important;width:calc(100vw - 16px)!important}
+}
+@media (max-width:819px) and (min-height:501px){
+  #map{inset:0 0 calc(var(--guide-h,210px) - 14px) 0}
+  #how,#how[data-part]{left:0;width:auto;bottom:calc(var(--guide-h,210px) - 14px);padding:14px 16px 48px;border:0;justify-content:center;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+  [data-view=picture] #how,.code #how{opacity:1;visibility:visible}
+  #how h2{font-size:20px}
+  #how>.see{opacity:1;flex:none}
+  #how :is(.live,.code,.more){display:none}
+  /* the code, when it is asked for */
+  .code #how{justify-content:flex-start;padding-bottom:60px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .code #how>*{opacity:1;flex:none}
+  .code #how .live{display:grid}.code #how .more{display:block}.code #how .code{display:flex}
+  #codeb{display:block;position:absolute;z-index:83;right:12px;bottom:calc(var(--guide-h,210px) + 8px);padding:9px 13px;border:1px solid var(--line2);border-radius:999px;background:rgba(16,18,24,.88);color:var(--ink2);font:500 12.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
+  #codeb::before{content:"";position:absolute;inset:-6px}
+  /* fewer labels, so none sit on top of each other */
+  .mk.dev,.mk.tent,.mk.surface,.mk.friend.idle{display:none}
 }
 /* a phone on its side */
 @media (max-height:500px){
   :root{--how:44vw}
   .top{display:none}
   #app{height:100dvh}
-  #how{left:auto;right:0;top:0;bottom:0;width:var(--how);height:auto;padding:10px 12px;gap:8px;border-bottom:0}
-  #how .see{height:46%}
-  #map{inset:0 var(--how) 0 0}
+  #how{padding:10px 12px;gap:8px}
+  #how :is(.code,.more){display:none!important}
+  #how :is(.see,.live){opacity:1!important}
   .fg-step{font-size:0}.fg-step b{font-size:12px}
   .fg-box{left:calc((100vw - var(--how)) / 2)!important;width:calc(100vw - var(--how) - 16px)!important}
 }

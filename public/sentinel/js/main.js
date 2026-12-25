@@ -17,7 +17,9 @@ import { createGuide } from '/guide/guide.js';
 const S = { t: 1, u: 0, spot: null, card: null, layers: {} };
 const LAYERS = { sensors: true, tracks: true, fire: true, odds: false, wind: true, grid: false, comms: false, contours: true };
 // Narrow screens and phones held sideways: the card sits above the map.
-const small = () => innerWidth < 820;
+const small = () => innerWidth < 820, phone = () => small() && innerHeight > 500;
+// On a phone there is room for one thing: these cards show their picture, all others the map.
+const PICTURE = new Set(['flicker', 'eye', 'attend', 'sky', 'smoke', 'points', 'compare', 'photo']);
 let dirty = true;
 
 (async function boot() {
@@ -52,12 +54,13 @@ function line(id, part, from, to, shot, spot, layers = {}) {
   return {
     // The light sits on the thing on the map, or on the part of the card she explains.
     round: spot ? 170 : 0,
-    point: () => (spot ? shown($('.mk.spot')) : null),
+    point: () => (spot && !(phone() && PICTURE.has(id)) ? shown($('.mk.spot')) : null),
     enter: async ({ sleep }) => {
       S.spot = spot; S.t = from; S.u = 0; dirty = true;
       Object.assign(S.layers, LAYERS, layers);
-      card(id, part);
-      const [x, y, d, tilt, az] = shot, off = small() ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
+      card(id, part); if ($('#app').classList.contains('code')) { stopped = false; code(false); }
+      let [x, y, d, tilt, az] = shot; const off = small() ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
+      const goal = phone() && spot?.(frameAt((from + to) / 2)); if (goal) [x, y] = goal; // a narrow map keeps the thing itself in the middle
       M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, small() ? d * 1.15 : d, tilt, az);
       await sleep(300); // let the camera arrive
     },
@@ -126,7 +129,18 @@ const guide = createGuide({
 function card(id, part) {
   if (S.card?.id !== id) S.card = mountCard($('#how'), id);
   S.card.part(part);
+  $('#app').dataset.view = PICTURE.has(id) ? 'picture' : 'map';
 }
+// On a phone the code waits behind a small button. The film pauses while it is open.
+let stopped = false;
+function code(open) {
+  $('#app').classList.toggle('code', open);
+  $('#codeb').textContent = open ? 'Close' : 'See the code'; $('#codeb').setAttribute('aria-expanded', open);
+  const p = $('.fg-box [data-c=pause]');
+  if (open) { $('#how').scrollTop = 0; stopped = p?.getAttribute('aria-label') === 'Pause'; }
+  if (stopped && p && p.getAttribute('aria-label') === (open ? 'Pause' : 'Play')) p.click();
+}
+$('#codeb').onclick = () => code(!$('#app').classList.contains('code'));
 const droneName = (tr, f) => `Drone ${f.tracks.filter(x => x.domain === 'air').findIndex(x => x.id === tr.id) + 1}`;
 
 // ---------------- the map ----------------
@@ -181,7 +195,7 @@ function mapUpdate(f) {
     for (const tr of f.tracks) {
       const cls = tr.domain === 'air' ? 'hostile pulse' : tr.domain;
       const label = tr.domain === 'air' ? droneName(tr, f)
-        : tr.domain === 'ground' ? `${tr.tag ? 'SUV ' + tr.tag : 'Vehicle'}<small>${Math.round(tr.conf * 100)}% sure · ${esc(tr.cls)}</small>` : `${esc(tr.tag)}<small>${esc(tr.cls.split(' · ')[0])}</small>`;
+        : tr.domain === 'ground' ? `${tr.tag ? 'SUV ' + tr.tag : 'Vehicle'}<small>${esc(tr.cls)}</small>` : `${esc(tr.tag)}<small>${esc(tr.cls.split(' · ')[0])}</small>`;
       M.mark('tr-' + tr.id, `<span class="g"></span><span class="l">${label}</span>`, cls);
       M.placeMark('tr-' + tr.id, tr.p[0], tr.p[1], tr.domain === 'air' ? tr.alt : 4);
       if (tr.hist.length > 1) M.dline('trail-' + tr.id, tr.hist.map(p => M.v3(p[0], p[1], tr.domain === 'air' ? tr.alt : 8)), tr.domain === 'air' ? 0xff5a4e : tr.domain === 'ground' ? 0xffb547 : 0x7cc4ff, 0.75, false, tr.id + tr.hist.length + tr.hist[tr.hist.length - 1][0].toFixed(3));

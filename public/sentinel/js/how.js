@@ -205,7 +205,7 @@ export const CARDS = {
       const on = Math.floor(now / 1100) % NETS().length;
       NETS().forEach(([a, b, c, n], i, all) => { const hgt = 216 / all.length, y = 8 + i * hgt, lit = i === on; g.globalAlpha = lit ? 1 : 0.6; rect(14, y, W - 28, hgt - 6, lit ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.04)'); rect(14, y, 3, hgt - 6, c); text(a, 28, y + hgt / 2 + 1, INK, 12.5, 'left', true); text(b, 100, y + hgt / 2 + 1, GRAY, 12); text(n, W - 26, y + hgt / 2 + 1, c, 12, 'right'); g.globalAlpha = 1; });
     },
-    live: () => facts({ 'neural networks': NETS().length, 'forecasts of one fire': 100, 'programs the AI writes': 1 }),
+    live: () => facts({ 'neural networks': NETS().length, 'forecasts of one fire': 100, 'sensors in the county': DEVICES.length }),
     code: () => source(dense),
     real: 'A full system runs its networks on the cameras, drones and radars themselves, so it keeps working without the internet.',
   },
@@ -298,13 +298,13 @@ export const CARDS = {
   },
 
   eye: {
-    title: 'Thermal camera: one network for the sky', span: [16, 19], file: 'eye.js',
+    title: 'Thermal camera: what is flying', span: [16, 19], file: 'eye.js',
     say: 'Real thermal video, from a clip the network never saw while it learned. It reads three pictures at once and answers everything together: where something is, what it is, how big it is, and where it came from.',
     draw({ now }) {
-      const { i, r } = read(now); video(i); if (!r) return;
-      r.list.forEach(d => box(d, KIND[d.kind], Vision.KINDS[d.kind]));
-      text('how sure it is', 312, 30, INK, 11.5, 'left', true);
-      r.list.slice(0, 4).forEach((d, k) => { const y = 54 + k * 42; text(Vision.KINDS[d.kind], 312, y, KIND[d.kind], 12); text(`${n0(d.p * 100)}%`, 428, y, INK, 12, 'right'); rect(312, y + 7, 116, 6, 'rgba(255,255,255,.08)'); rect(312, y + 7, 116 * d.p, 6, KIND[d.kind]); });
+      // The video fills the card. Its top and bottom edges are cut off.
+      const { i, r } = read(now), k = W / 320, up = 72; HEAT.sheet.draw(g, i, 0, -up, W, 256 * k);
+      if (!r) return text('the network is loading', 12, HH - 12, INK, 11.5);
+      r.list.forEach(d => { const x = d.x * k, y = d.y * k - up, w = Math.max(22, d.w * k), h = Math.max(18, d.h * k), left = x > W * 0.6, c = KIND[d.kind]; g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(x - w / 2, y - h / 2, w, h); text(Vision.KINDS[d.kind], left ? x - w / 2 - 7 : x + w / 2 + 7, y + 5, c, 14, left ? 'right' : 'left', true); });
     },
     live: () => facts({ 'pictures read at once': 3, 'patches it compares': 320, 'accuracy it can reach, with enough data and training': '99%' }),
     code: () => source(finder, /function look/, /const m = /),
@@ -430,7 +430,7 @@ export const CARDS = {
     },
     live: () => facts({ 'height of the satellite': '36,000 km', 'time between pictures': '5 min', 'pictures it compares': Sky.FRAMES }),
     code: () => `${source(Sky.clues)}\n\n${source(Sky.fireIn)}`,
-    real: 'Tested on ten days of 2026: 278 fires that kept burning, and the flashes seen only once, which are 16 times as many. NOAA\'s own certainty label, used to throw away as many, keeps 65% of the fires.',
+    real: 'The pictures come from GOES-18, which looks at the western US every five minutes. Lower satellites see smaller fires, but pass only a few times a day.',
   },
 
   smoke: {
@@ -448,8 +448,7 @@ export const CARDS = {
       L.filter(q => q.p > RIDGE_LINE).forEach(q => { g.strokeStyle = AMBER; g.lineWidth = 1.8; const w = Math.max(14, q.w * k), h = Math.max(12, q.h * k); g.strokeRect(q.x * k - w / 2, y0 + q.y * k - h / 2, w, h); });
       const s = 110, x = Math.max(0, Math.min(1280 - s, t.x - s / 2)), y = Math.max(0, Math.min(720 - s, t.y - s / 2));
       g.drawImage(RIDGE.sheet.img, x, i * 720 + y, s, s, 312, y0, 120, 120); g.strokeStyle = AMBER; g.lineWidth = 1; g.strokeRect(312, y0, 120, 120);
-      text('up close', 312, 22, GRAY, 11); text('smoke', 312, 176, AMBER, 12, 'left', true); text(`${n0(t.p * 100)}% sure`, 432, 176, INK, 12, 'right');
-      rect(312, 184, 120, 6, 'rgba(255,255,255,.08)'); rect(312, 184, 120 * t.p, 6, AMBER);
+      text('up close', 312, 22, GRAY, 11); text('smoke', 312, 176, AMBER, 12, 'left', true);
     },
     live: () => facts({ 'width of the smoke': '30 px', 'pieces it reads at full detail': 15, 'pictures in this series': RIDGE.count || 8 }),
     code: () => source(finder, /const u = twice/, /const shape = /),
