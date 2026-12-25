@@ -20,6 +20,10 @@ if face:
     from face import Face
 m = Face() if face else Eye(kinds=int(sys.argv[2]))
 m.load_state_dict(torch.load(src)); m.eval()
+if face:  # fold the last centering into the layer before it
+    k = (m.center.running_var + m.center.eps) ** -.5
+    m.out.weight.data *= k[:, None]; m.out.bias.data = (m.out.bias.data - m.center.running_mean) * k
+    m.center = torch.nn.Identity()
 P = []
 
 

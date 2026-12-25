@@ -224,7 +224,7 @@ const guide = createGuide({
   steps: [['what', 'What this is'], ['find', 'Finding the drones'], ['sky', 'Watching the sky'], ['track', 'Telling them apart'], ['pilot', 'Finding the pilot'], ['heat', 'Seeing the fire'], ['wind', 'Fixing its own code'], ['spread', 'Predicting the fire'], ['update', 'Correcting the forecast'], ['radio', 'Staying in touch'], ['notice', 'Noticing an intruder'], ['face', 'Checking the face'], ['proof', 'Proving it'], ['end', 'That was the night']],
   kicker: 'Live demo · Built by Fulcrum · the county is made up',
   sentence: '<b>Sentinel</b> watches a county with AI. Follow one night, and see how each technology works inside, with its equations and code.',
-  length: 'Nine minutes, with sound and subtitles',
+  length: 'Eleven minutes, with sound and subtitles',
   hood: false,   // she says the technical part herself
   stage,
   built: '/sentinel/how-its-built/',

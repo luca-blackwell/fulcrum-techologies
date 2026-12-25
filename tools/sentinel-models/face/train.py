@@ -67,21 +67,23 @@ def main():
     head = nn.Parameter(torch.randn(len(of), 256) * .01)
     opt = torch.optim.AdamW([{"params": m.parameters()}, {"params": [head], "weight_decay": 1e-3}], 1.5e-3, weight_decay=.05)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, 1.5e-3, total_steps=STEPS, pct_start=.1)
-    torch.set_num_threads(3); it = iter(torch.utils.data.DataLoader(Set(), 96, num_workers=2, prefetch_factor=4, generator=torch.Generator().manual_seed(int(time.time())))); t = time.time(); run = begun = 0
+    torch.set_num_threads(3); it = iter(torch.utils.data.DataLoader(Set(), 96, num_workers=2, prefetch_factor=4, generator=torch.Generator().manual_seed(int(time.time())))); t = time.time(); run = begun = 0; hits = 0
     keep = pathlib.Path(out) / "face-resume.pt"
+    if len(sys.argv) > 4: print(m.load_state_dict(torch.load(sys.argv[4]), strict=False)); avg.load_state_dict(m.state_dict())
     if keep.exists():
         c = torch.load(keep); m.load_state_dict(c["m"]); avg.load_state_dict(c["avg"]); head.data = c["head"]; opt.load_state_dict(c["opt"]); sched.load_state_dict(c["sched"]); begun, run = c["step"], c["run"]; print("resumed at", begun, flush=True)
     for step in range(begun + 1, STEPS + 1):
         x, y = next(it); x = x.to(memory_format=torch.channels_last); cos = F.linear(F.normalize(m(x)), F.normalize(head)).clamp(-.9999, .9999)
-        add = .4 * min(1, step / (STEPS * .3))  # the extra angle grows, or it never starts learning
+        add = .35 * min(1, max(0, step / STEPS - .3) / .3)  # first learn the people, then demand more and more distance
         angle = cos.acos(); right = F.one_hot(y, len(of)).bool()
         l = F.cross_entropy(32 * torch.where(right, (angle + add).clamp(max=math.pi).cos(), cos), y)
+        hits += float((cos.argmax(1) == y).float().mean())
         opt.zero_grad(); l.backward(); torch.nn.utils.clip_grad_norm_(m.parameters(), 5.); opt.step(); sched.step(); run = .98 * run + .02 * l.item() if run else l.item()
         with torch.no_grad():
             d = min(.998, step / (step + 20))
             for a, b in zip(avg.state_dict().values(), m.state_dict().values()): a.lerp_(b, 1 - d) if a.is_floating_point() else a.copy_(b)
         if step % 250 == 0: torch.save(dict(m=m.state_dict(), avg=avg.state_dict(), head=head.data, opt=opt.state_dict(), sched=sched.state_dict(), step=step, run=run), f"{keep}.part"); os.replace(f"{keep}.part", keep)
-        if step % 100 == 0: print(step, round(run, 3), int(time.time() - t), "s", flush=True)
+        if step % 100 == 0: print(step, round(run, 3), f"{hits:.1f}% right,", int(time.time() - t), "s", flush=True); hits = 0
         if step % 1000 == 0 or step == STEPS: torch.save(avg.state_dict(), f"{out}/face.pt"); print("TEST", test(avg), flush=True)
 
 

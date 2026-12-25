@@ -19,8 +19,9 @@ class Face(nn.Module):
         self.pos = nn.Parameter(torch.zeros(1, 49, c[3]))
         self.att = nn.ModuleList(Attend(c[3]) for _ in range(2))
         self.squeeze, self.out = nn.Linear(c[3], 32), nn.Linear(49 * 32, out)
+        self.center = nn.BatchNorm1d(out, affine=False)  # without it all faces point the same way
 
     def forward(self, x):
         x = self.d(self.c(self.b(self.a(x)))).flatten(2).transpose(1, 2) + self.pos
         for l in self.att: x = l(x)
-        return self.out(self.squeeze(x).flatten(1))
+        return self.center(self.out(self.squeeze(x).flatten(1)))
