@@ -1,56 +1,33 @@
 {
   "steps": {
-    "what": {
-      "lines": [
-        "Hi, I'll show you around. Sentinel watches a whole county with AI.",
-        "I'll show you what it does, how we build it, and what you get."
-      ]
-    },
-    "find": {
-      "lines": [
-        "Three drones come in from the sea. Radar picks them up first.",
-        "An AI reads how each echo flickers, so it can tell a drone from a bird.",
-        "Then a thermal camera looks up, and a vision model marks what's flying.",
-        "We train it on hours of thermal video: drones, birds, planes, helicopters.",
-        "It's a transformer, like the AI in chatbots, but it reads pictures.",
-        "Radar, camera and sound go into one tracker, so each drone keeps its name.",
-        "With enough data and training, this can reach ninety nine percent accuracy.",
-        "Three antennas also hear the pilot's remote, and tiny delays show where it is."
-      ]
-    },
-    "fire": {
-      "lines": [
-        "Next, a fire. A satellite sees the heat before anyone calls it in.",
-        "A model trained on real satellite pictures sorts fires from false flashes.",
-        "The ridge camera looks for smoke. Here it's only thirty pixels wide.",
-        "So the AI cuts the picture into pieces and reads each one at full detail.",
-        "We train it on smoke, and on clouds, dust and fog, so it isn't fooled."
-      ]
-    },
-    "spread": {
-      "lines": [
-        "The wind sensor is stuck, so an AI reads the wind from the fire's shape.",
-        "Where will it go? We burn a hundred simulated fires over the real hills.",
-        "Then a drone maps the edge of the fire, and the forecast corrects itself.",
-        "The outcome: you know when it reaches the homes, to within a few minutes."
-      ]
-    },
-    "face": {
-      "lines": [
-        "Meanwhile, someone walks along the power plant's fence.",
-        "The software scores how they move: waiting, turning back, staying close.",
-        "They climb over, and a camera sees the face. A computer made this one.",
-        "A neural network turns it into a list of numbers and compares it with staff.",
-        "We train it with many photos per person, in the dark, with caps and glasses.",
-        "Trained on enough people, this can reach ninety nine percent too.",
-        "They hold up a photo of staff. Paper is flat, so the door stays shut."
-      ]
-    },
-    "end": {
-      "lines": [
-        "How accurate it gets depends on your data, the training time and the budget.",
-        "That was one simulated night. We can build the real thing for you."
-      ]
-    }
+    "live": { "lines": [
+      "This is the United States right now. The storms are real.",
+      "This power company is made up. From here on it's an example night." ] },
+    "drones": { "lines": [
+      "Three drones come in from the sea. The radar tells them apart from birds.",
+      "A camera that sees heat finds each one and follows it.",
+      "Their radio signal gives the pilot away, parked beside the road.",
+      "The outcome: the guards know what is coming, and where the pilot is." ] },
+    "fire": { "lines": [
+      "Next, a fire. A satellite sees the heat before anyone calls it in.",
+      "The ridge camera looks for smoke. Here it's only thirty pixels wide.",
+      "Where will it go? We burn a hundred simulated fires over the real hills.",
+      "Then a drone maps the edge of the fire, and the forecast corrects itself.",
+      "The outcome: you know when it reaches your power line, and who depends on it." ] },
+    "fence": { "lines": [
+      "Meanwhile, someone walks along the fence, waits and turns back.",
+      "They climb over, and a camera sees the face. A computer made this one.",
+      "The software compares it with the staff. Nobody matches.",
+      "They hold up a photo of staff. Paper is flat, so the door stays shut." ] },
+    "flight": { "lines": [
+      "The site's own drone takes off and finds the person in the dark.",
+      "A laser measures everything around it, so it steers clear of trees and wires.",
+      "It follows from about thirty feet away. It only films.",
+      "The outcome: the guard sees the video live, and knows exactly where to go." ] },
+    "end": { "lines": [
+      "One night, three alarms, and one screen that shows what matters.",
+      "How accurate it gets depends on your data, the training time and the budget.",
+      "With enough of all three, it can reach ninety nine percent.",
+      "The night was simulated. We can build the real thing for you." ] }
   }
 }

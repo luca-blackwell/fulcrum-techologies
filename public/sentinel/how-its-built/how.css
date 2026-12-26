@@ -1,6 +1,6 @@
 /* How Sentinel works: a live card on the left, how it is built and trained beside it. */
 .group{padding:70px 0 0;scroll-margin-top:60px}
-.group>h2,.bfoot h2{font-size:clamp(28px,3.6vw,46px);letter-spacing:-.035em;line-height:1.05;font-weight:600}
+.group>h2{font-size:clamp(28px,3.6vw,46px);letter-spacing:-.035em;line-height:1.05;font-weight:600}
 .how{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:26px;align-items:start;padding:34px 0;border-bottom:1px solid var(--line);scroll-margin-top:70px}
 .how:last-child{border-bottom:0}
 .card,.deep{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -24,6 +24,19 @@
 .note ul{margin:10px 0 0 18px}
 .note li{font-size:15px;line-height:1.5;color:var(--ink2)}
 .note li+li{margin-top:6px}
-.bfoot{padding:90px 0 80px}
-.bfoot .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 @media(max-width:900px){.how,.two{grid-template-columns:minmax(0,1fr)}.hero{padding:56px 0 10px}}
+
+/* The end of the page: the night from the film, and two buttons nobody can miss. */
+.close{position:relative;isolation:isolate;margin-top:110px;min-height:min(820px,92vh);display:flex;align-items:flex-end;overflow:hidden}
+.close img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:46% 60%}
+.close::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to bottom,var(--bg) 0,rgba(7,8,11,.25) 22%,rgba(7,8,11,.08) 38%,rgba(7,8,11,.74) 60%,rgba(7,8,11,.90) 78%,var(--bg) 100%)}
+.close .wrap{padding:300px 0 84px;text-align:center}
+.close h2{font-size:clamp(36px,5.6vw,72px);font-weight:600;letter-spacing:-.04em;line-height:1.03;max-width:15em;margin:0 auto;text-wrap:balance}
+.go{display:flex;justify-content:center;gap:16px;margin-top:40px}
+.go a{display:flex;align-items:center;justify-content:center;min-width:250px;height:72px;padding:0 40px;border-radius:999px;background:#fff;color:#000;font-size:21px;font-weight:600;letter-spacing:-.015em;text-decoration:none;transition:transform .25s,background .25s}
+.go a:hover{transform:translateY(-2px)}.go a:active{transform:none}
+.go a:focus-visible{outline:3px solid var(--acc);outline-offset:4px}
+.go .glass{color:var(--ink);background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),inset 0 1px 0 rgba(255,255,255,.22)}
+.go .glass:hover{background:rgba(255,255,255,.18)}
+@media (max-width:640px){.close{margin-top:70px}.close .wrap{padding:230px 0 max(40px,env(safe-area-inset-bottom))}.go{flex-direction:column;gap:12px;margin-top:30px}.go a{width:100%;height:66px;font-size:20px}}
+@media (prefers-reduced-motion:reduce){.go a{transition:none}}

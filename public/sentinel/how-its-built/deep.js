@@ -3,15 +3,42 @@
 // script, shortened. The scripts themselves are in tools/sentinel-models.
 
 export const GROUPS = [
+  ['live', 'Real storms and hot spots', ['feeds', 'warn', 'near', 'dive']],
+  ['flight', 'The drone that follows', ['scan', 'steer', 'guard']],
   ['ai', 'AI in every part', ['steps', 'bus']],
   ['drones', 'Three drones at night', ['radar', 'doppler', 'flicker', 'sound', 'eye', 'attend', 'link', 'track', 'pilot']],
-  ['fire', 'A fire nobody has called in', ['heat', 'pixels', 'sky', 'smoke', 'watch', 'geo', 'mast', 'patch', 'spread', 'odds', 'survey', 'hover', 'correct']],
+  ['fire', 'A fire nobody has called in', ['heat', 'pixels', 'sky', 'smoke', 'watch', 'geo', 'mast', 'patch', 'spread', 'odds', 'survey', 'hover', 'correct', 'outcome']],
   ['radio', 'When the tower is gone', ['radio']],
   ['person', 'Someone at the fence', ['walk', 'view', 'follow', 'points', 'compare', 'photo']],
   ['proof', 'Proof, and the next night', ['seal', 'merkle', 'gap']],
 ];
 
 export const DEEP = {
+  feeds: {
+    build: "One small program at the edge of the network asks each source every few minutes and keeps the last good answer, with its time. Everyone who looks gets the same copy, so the sources are never flooded. Your own feeds join in the same way: outages, crews, work orders.",
+  },
+  warn: {
+    build: "The same check runs on your server every minute, for thousands of sites and lines. A new warning that reaches one of them becomes a message to the right person. A warning that reaches nobody stays silent.",
+  },
+  near: {
+    build: "In a full system the hot spots are first compared with a list of known hot places, such as steel works and gas flares. What is left is checked against wind and slope, so a fire that moves toward you counts as closer than one that moves away.",
+  },
+  dive: {
+    build: "For the real thing we load sharper pictures of every one of your sites, and the heights of the ground around them. Then you can go from the whole country to one gate in a few seconds, on a normal laptop.",
+  },
+  scan: {
+    build: "The laser and a motion sensor run on the drone itself. Each new sweep is matched with the last ones, so the drone knows where it is even without GPS. The map stays on board, so it also works when the radio is lost.",
+  },
+  steer: {
+    build: "The part that finds the person is a trained network. The part that keeps the distance is not: it is a short list of rules that anyone can read and test, and it always has the last word. We fly thousands of simulated nights before the first real one.",
+    train: "The person finder learns from thermal video of people walking, running, crouching and hiding, in rain, fog and summer heat, and from animals, so a deer doesn't start a chase.",
+  },
+  guard: {
+    build: "An app on the phones your guards already have. It opens by itself on the alarm, shows the video in under a second, and keeps the recording with its time and place.",
+  },
+  outcome: {
+    build: "It reads your own map of lines, switches and customers, so the answer names your line and your customers. Every new picture of the fire updates it, and the control room sees how sure the forecast is.",
+  },
   eye: {
     build: "On a tower the network runs on a small graphics chip next to the camera, 30 or more pictures a second. Only the answers leave the tower, not the video.",
     train: "With thermal video of drones, birds, planes and helicopters. Drones and birds from one clip are pasted into the sky of another, so it also learns crowded skies. Whole clips are kept away for the test. More hours of video, from more places, is what takes it toward 99%.",
