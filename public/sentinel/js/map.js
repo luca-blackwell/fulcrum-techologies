@@ -642,6 +642,12 @@ export function zoom(f) {
   fly = { t: 0, a: { p: camera.position.clone(), t: controls.target.clone() }, b: { p: controls.target.clone().add(off), t: controls.target.clone() } };
 }
 
+/** Puts the camera somewhere at once, without the flight. */
+export function put(x, y, distKm, tilt, az) { flyTo(x, y, distKm, tilt, az); camera.position.copy(fly.b.p); controls.target.copy(fly.b.t); fly = null; camera.lookAt(controls.target); }
+/** Something else to draw instead of the map: the globe, or the drone's screen. Null brings the map back. */
+let stage = null;
+export function setStage(f) { stage = f; }
+
 let last = performance.now();
 export function render(time) {
   const dt = Math.min(0.1, (time - last) / 1000); last = time;
@@ -654,10 +660,12 @@ export function render(time) {
   }
   moving = controls.update() || !!fly;
   // Idle: nothing playing, camera still. Redraw at ~20 fps to save battery.
-  if (!busy && !moving && time - lastDraw < 50) return;
+  if (!busy && !moving && !stage && time - lastDraw < 50) return;
   const ddt = Math.min(0.25, (time - lastDraw) / 1000); lastDraw = time;
   adapt(ddt);
   const ts = time / 1000;
+  marksEl.style.visibility = stage && !stage.marks ? 'hidden' : '';
+  if (stage && !stage.map) { stage.draw({ renderer, w: wrap.clientWidth, h: wrap.clientHeight, now: time, dt: ddt, small: Q.tier < 2, dpr: Q.dpr }); return; }
   mat.uniforms.uTime.value = ts;
   if (sky) { sky.material.uniforms.uTime.value = ts; sky.position.copy(camera.position); }
   if (bmat) bmat.uniforms.uTime.value = ts;
@@ -668,7 +676,9 @@ export function render(time) {
   stepWind(ddt);
   renderer.render(scene, camera);
   layoutMarks();
+  if (stage) stage.draw({ renderer, w: wrap.clientWidth, h: wrap.clientHeight, now: time, dt: ddt, small: Q.tier < 2, dpr: Q.dpr });
 }
 export const THREE_ = THREE;
 export const add = o => scene.add(o);
+export const canvas = () => renderer.domElement;
 export const cameraDistance = () => camera.position.distanceTo(controls.target);

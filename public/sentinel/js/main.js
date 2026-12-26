@@ -1,6 +1,8 @@
-// Sentinel: one night, run by the AI, shown as a story. Nothing here can be
-// changed by a visitor. The map plays the night, the card beside it shows how
-// each part works (how.js), and the shared guide tells it (guide/script.json).
+// Sentinel: a short film. It opens on the real Earth of this moment (globe.js),
+// dives to one made-up site, and plays an example night there. Nothing here can
+// be changed by a visitor. The big screen shows the story (map.js, screens.js), the
+// card beside it how each part works with its code (how.js), and the shared guide
+// tells it (guide/script.json).
 
 import { loadTerrain, G } from './terrain.js';
 import * as M from './map.js';
@@ -11,7 +13,11 @@ import { $, esc, clock, compass } from './util.js';
 import { ENS } from './ensemble.js';
 import { look, toLocal } from './sat.js';
 import { INSIDE } from './intruder.js';
-import { mountCard, forecast, warmUp, loadAI, wind, MAST } from './how.js';
+import { mountCard, forecast, warmUp, loadAI, wind, MAST, OUTCOME } from './how.js';
+import * as Globe from './globe.js';
+import * as Screen from './screens.js';
+import { load } from './live.js';
+import { COAST } from './sites.js';
 import { createGuide } from '/guide/guide.js';
 
 const S = { t: 1, u: 0, spot: null, card: null, layers: {} };
@@ -19,117 +25,140 @@ const LAYERS = { sensors: true, tracks: true, fire: true, odds: false, wind: tru
 // Narrow screens and phones held sideways: the card sits above the map.
 const small = () => innerWidth < 820, phone = () => small() && innerHeight > 500;
 // On a phone there is room for one thing: these cards show their picture, all others the map.
-const PICTURE = new Set(['flicker', 'eye', 'attend', 'sky', 'smoke', 'points', 'compare', 'photo']);
+const PICTURE = new Set(['flicker', 'sky', 'smoke', 'points', 'compare', 'photo']);
 let dirty = true;
 
 (async function boot() {
-  await Promise.all([loadTerrain(), loadAI()]);
+  const [, , world] = await Promise.all([loadTerrain(), loadAI(), load()]);
   M.init($('#map'));
   run();
   buildStatics();
+  await Globe.build(world); $('#map').append(Globe.pinsEl());
   $('#loading').classList.add('gone');
-  card('steps', 'see');
-  M.flyTo(...COUNTY);
+  opening();
   requestAnimationFrame(loop);
   guide.open();
   forecast().then(e => { M.setProb(e.prob); dirty = true; });
   warmUp();
-  if (new URLSearchParams(location.search).has('debug')) window.__sentinel = { S, SIM, M, frameAt, guide };
+  (function laser() { if (!Screen.warm()) setTimeout(laser, 30); })(); // the drone's laser map, a little at a time
+  if (new URLSearchParams(location.search).has('debug')) window.__sentinel = { S, SIM, M, frameAt, guide, stage, Globe, Screen };
 })();
 
 // ---------------- the story ----------------
-const COUNTY = [-1.2, 0.2, 17, 0.75, -0.45];
-const CAR = [-3.73, -2.3], HOMES = [2.0, -2.8];
-const YARD = [-4.42, -1.93, 1.7, 0.75, -0.1], SEA = [-6.4, -1.0, 4.6, 0.8, -1.1], AREA = [-3.9, -1.5, 5.4, 0.6, -0.5];
-const FIRE = [3.6, -3.4, 7, 0.8, -0.3];
-const PASS = [1.6, -2.6, 13, 0.7, -0.35], SPREAD = [2.0, -3.0, 9, 0.8, -0.3];
+const YARD = [-4.42, -1.93, 1.7, 0.75, -0.1], SEA = [-6.0, -1.15, 6.6, 0.75, -1.1], AREA = [-3.9, -1.7, 4.6, 0.65, -0.5];
+const FIRE = [3.6, -3.4, 7, 0.8, -0.3], PASS = [1.6, -2.6, 13, 0.7, -0.35], SPREAD = [2.0, -3.0, 9, 0.8, -0.3], LINES = [0.9, -2.2, 10.5, 0.62, -0.2];
+const CAR = [-3.73, -2.3];
 const walker = f => f.person?.p;
-const middle = a => (a.length ? [a.reduce((s, x) => s + x.p[0], 0) / a.length, a.reduce((s, x) => s + x.p[1], 0) / a.length] : null);
-const drones = f => middle(f.tracks.filter(x => x.domain === 'air'));
 const mapper = f => f.drones.find(x => x.id === 'D-3').p;
+// Over which place the globe is seen, how many miles up, and how far back the camera leans.
+const PLANET = { lat: 27, lon: -98, miles: 6400, lean: 8 }, COUNTRY = { lat: 37.5, lon: -100, miles: 2900, lean: 16 };
+const names = { all: null, risk: p => (p.r ? p.s.name : ''), near: p => (p.e.classList.contains('near') ? p.s.name : ''), coast: p => (p.s === COAST ? `${p.s.name}<small>${p.s.kind}</small>` : '') };
 
 // One line of the story: which card, which part of it, which minutes of the
 // night to play, and where the camera is.
-function line(id, part, from, to, shot, spot, layers = {}) {
+function line(id, part, from, to, shot, spot, layers = {}, o = {}) {
   return {
     // The light sits on the thing on the map, or on the part of the card she explains.
     round: spot ? 170 : 0,
     point: () => (spot && !(phone() && PICTURE.has(id)) ? shown($('.mk.spot')) : null),
     enter: async ({ sleep }) => {
+      Screen.show(o.sea ? 'sea' : 'map', o); S.lines = !!o.result; if (o.result) Screen.result(o.result);
       S.spot = spot; S.t = from; S.u = 0; dirty = true;
       Object.assign(S.layers, LAYERS, layers);
-      card(id, part); if ($('#app').classList.contains('code')) { stopped = false; code(false); }
-      let [x, y, d, tilt, az] = shot; const off = small() ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
+      card(id, part, o.sea);
+      let [x, y, d, tilt, az] = shot; const off = small() || o.sea ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
       const goal = phone() && spot?.(frameAt((from + to) / 2)); if (goal) [x, y] = goal; // a narrow map keeps the thing itself in the middle
       M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, small() ? d * 1.15 : d, tilt, az);
       await sleep(300); // let the camera arrive
     },
-    tick: u => { S.u = u; S.t = from + (to - from) * u; dirty = true; },
+    tick: u => { S.u = u; S.t = from + (to - from) * u; dirty = true; Screen.tick(S.t, u); },
   };
 }
+// One line over the live globe. `to` is where the camera goes, `o` what lights up.
+function world(id, part, to, seconds, o) {
+  return {
+    enter: () => { S.spot = null; S.u = 0; const far = Screen.current() === 'globe'; Screen.show('globe', o); Globe.fly(to, far ? seconds : 0); card(id, part, true); },
+    tick: u => { S.u = u; Screen.tick(0, u); },
+  };
+}
+// One line with the drone's own screen. `from` and `to` are seconds of its flight.
+function flight(id, part, from, to) {
+  return {
+    enter: () => { S.spot = null; S.t = from; S.u = 0; Screen.show('flight'); Screen.tick(from, 0); card(id, part, true); },
+    tick: u => { S.u = u; S.t = from + (to - from) * u; Screen.tick(S.t, u); },
+  };
+}
+const dive = { enter: () => { S.spot = null; S.u = 0; Screen.show('dive'); Screen.tick(0, 0); card('dive', 'code', true); }, tick: u => { S.u = u; Screen.tick(0, u); } };
 const shown = el => (el?.style.display === 'none' ? null : el);
 const ODDS = { odds: true };
+const sea = { sea: true };
 const stage = {
-  what: [
-    line('steps', 'see', 1, 2, COUNTY),
-    line('steps', 'more', 2, 4, COUNTY),
+  live: [
+    world('feeds', 'code', { ...COUNTRY, miles: 4200, lean: 10 }, 5, { warnings: 1, heat: 0, hud: 'all' }),
+    world('feeds', 'see', COUNTRY, 4, { warnings: 0.6, heat: 1, hud: 'all' }),
+    world('feeds', 'more', COUNTRY, 2, { warnings: 0.25, heat: 0.4, light: true, names: names.coast, hud: 'company' }),
   ],
-  find: [
-    line('doppler', 'see', 12, 14, SEA, drones),
-    line('flicker', 'code', 14, 16, SEA, drones),
-    line('eye', 'see', 16, 17, SEA, drones),
-    line('eye', 'more', 17, 17.6, SEA, drones),
-    line('attend', 'code', 17.6, 18.4, SEA, drones),
-    line('track', 'code', 18.4, 22, SEA, drones),
-    line('eye', 'see', 22, 23, SEA, drones),
-    line('pilot', 'see', 23, 27, AREA, () => CAR),
+  near: [
+    world('warn', 'code', COUNTRY, 2, { warnings: 1, heat: 0.15, hud: 'risk' }),
+    world('warn', 'see', COUNTRY, 2, { warnings: 1, heat: 0.15, light: true, names: names.risk, hud: 'risk' }),
+    { ...world('near', 'code', COUNTRY, 3, {}), enter: () => { const n = Globe.nearest(); S.spot = null; S.u = 0; Screen.show('globe', { warnings: 0.3, heat: 1, reach: true, names: names.near, hud: 'near' }); Globe.fly(n ? { lat: n.lat, lon: n.lon, miles: Math.max(850, Math.min(1500, n.miles * 8)), lean: 20 } : COUNTRY, 3.5); card('near', 'code', true); } },
+  ],
+  drones: [
+    dive,
+    line('flicker', 'code', 11, 15.5, SEA, null, {}, sea),
+    line('attend', 'code', 15.5, 20, SEA, null, {}, sea),
+    line('pilot', 'code', 20, 24, AREA, () => CAR),
+    line('track', 'code', 24, 27, SEA, null, {}, sea),
   ],
   fire: [
-    line('heat', 'see', 77, 81, PASS, () => IGNITION),
-    line('sky', 'code', 84, 88, FIRE, () => IGNITION),
-    line('smoke', 'see', 88, 89.2, FIRE, () => IGNITION),
-    line('smoke', 'code', 89.2, 90, FIRE, () => IGNITION),
-    line('smoke', 'more', 90, 90.2, FIRE, () => IGNITION),
+    line('heat', 'code', 77, 81, PASS, () => IGNITION),
+    line('smoke', 'code', 88, 90, FIRE, () => IGNITION),
+    line('odds', 'code', 95.2, 95.6, SPREAD, null, { odds: true }),
+    line('correct', 'code', 118, 121, SPREAD, mapper),
+    line('outcome', 'code', 121, 121.4, LINES, null, { grid: true, sensors: false }, { result: 'fire' }),
   ],
-  spread: [
-    line('mast', 'see', 91.2, 92, FIRE, () => IGNITION),
-    line('odds', 'see', 95.2, 95.6, SPREAD, null, ODDS),
-    line('correct', 'see', 119, 120.5, SPREAD, mapper),
-    line('correct', 'see', 120.5, 121, SPREAD, () => HOMES),
+  fence: [
+    line('walk', 'code', 122, 137, YARD, walker),
+    line('points', 'code', 141.5, 144, YARD, walker),
+    line('compare', 'code', 144, 147, YARD, walker),
+    line('photo', 'code', 147, 152, YARD, walker),
   ],
-  face: [
-    line('walk', 'see', 122, 128, YARD, walker),
-    line('walk', 'code', 128, 137, YARD, walker),
-    line('points', 'see', 141.5, 143, YARD, walker),
-    line('compare', 'see', 143, 145, YARD, walker),
-    line('points', 'more', 145, 146, YARD, walker),
-    line('compare', 'code', 146, 147, YARD, walker),
-    line('photo', 'see', 147, 156, YARD, walker),
+  flight: [
+    flight('scan', 'see', 1.5, 10.5),
+    flight('scan', 'code', 10.5, 17.5),
+    flight('steer', 'code', 17.5, 24.5),
+    flight('guard', 'code', 24.5, 34),
   ],
   end: [
-    line('steps', 'more', 181, 184, COUNTY),
-    line('steps', 'see', 184, 186, COUNTY),
+    line('steps', 'see', 181, 184, LINES, null, { grid: true }, { result: 'all' }),
+    line('steps', 'more', 184, 185, LINES, null, { grid: true }, { result: 'all' }),
+    world('points', 'more', PLANET, 0, { warnings: 0.5, heat: 1 }),
+    world('feeds', 'see', { ...PLANET, lon: -88 }, 8, { warnings: 0.5, heat: 1 }),
   ],
 };
 const guide = createGuide({
   id: 'sentinel',
   base: '/sentinel/guide/',
   watch: true,
-  steps: [['what', 'What this is'], ['find', 'Finding the drones'], ['fire', 'Finding the fire'], ['spread', 'Predicting the fire'], ['face', 'Checking the intruder'], ['end', 'That was the night']],
-  kicker: 'Live demo · Built by Fulcrum · the county is made up',
-  sentence: '<b>Sentinel</b> watches a county with AI. Follow one night, and see how each technology works inside, with some of its code and training.',
+  steps: [['live', 'Right now'], ['near', 'What matters to you'], ['drones', 'Drones from the sea'], ['fire', 'A fire in the hills'], ['fence', 'Someone at the fence'], ['flight', 'The drone follows'], ['end', 'What you get']],
+  kicker: 'Live demo · Built by Fulcrum · made-up company',
+  sentence: '<b>Sentinel</b> watches over every site of a power company with AI. It starts with the real storms of this minute, then follows one night at one site, with the code beside every scene.',
   length: 'Three minutes, with sound and subtitles',
   hood: false,   // the technical part is on the card beside the map
   stage,
   built: '/sentinel/how-its-built/',
   more: [{ href: '/sentinel/how-its-built/', label: 'How it works' }],
-  onEnd: () => { S.spot = null; guide.open(); },
+  onEnd: () => { opening(); guide.open(); },
 });
 
-function card(id, part) {
+// Before the film starts, and after it: the live Earth.
+function opening() { S.spot = null; card('feeds', 'all', true); Screen.show('globe', { warnings: 0.5, heat: 1 }); Globe.fly(PLANET, 0); }
+
+function card(id, part, big = false) {
+  if ($('#app').classList.contains('code')) { stopped = false; code(false); }
   if (S.card?.id !== id) S.card = mountCard($('#how'), id);
   S.card.part(part);
-  $('#app').dataset.view = PICTURE.has(id) ? 'picture' : 'map';
+  $('#app').dataset.view = !big && PICTURE.has(id) ? 'picture' : 'map';
 }
 // On a phone the code waits behind a small button. The film pauses while it is open.
 let stopped = false;
@@ -270,6 +299,8 @@ function mapUpdate(f) {
       M.placeMark('satl', mid[0], mid[1], 900);
     }
   }
+  // The lines the fire will reach, and how soon.
+  if (S.lines) for (const r of OUTCOME().list) { M.dline('risk-' + r.line.id, M.drape(r.line.pts, r.line.kv > 50 ? 42 : 20, 0.06), 0xff5a4e, 1, false, r.line.id); if (r.line.id === 'F1' || r.line.id === 'L1') { M.mark('risk-' + r.line.id, `<span class="g"></span><span class="l">${r.minutes} min</span>`, 'hostile'); M.placeMark('risk-' + r.line.id, r.at[0], r.at[1], 30); } }
   spotlight(f);
   M.endMarks(); M.endDyn();
 }
@@ -279,12 +310,16 @@ function spotlight(f) {
   if (p) { M.mark('spot', '<span class="ring"></span>', 'spot'); M.placeMark('spot', p[0], p[1], 30); }
 }
 
+const localTime = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 function loop(now) {
-  const f = frameAt(Math.min(END, S.t));
-  if (dirty) { mapUpdate(f); $('#clk').textContent = clock(S.t); }
+  const scene = Screen.current(), globe = scene === 'globe', air = scene === 'flight';
+  if (!globe && !air) { const f = frameAt(Math.min(END, S.t)); if (dirty) mapUpdate(f); }
+  const live = globe || (scene === 'dive' && S.u < 0.45), text = live ? localTime() : clock(air ? 150 + S.t / 15 : scene === 'dive' ? 1 : S.t);
+  if ($('#clk').textContent !== text) $('#clk').textContent = text;
+  if ($('#when').textContent !== (live ? 'Live' : 'Example night')) { $('#when').textContent = live ? 'Live' : 'Example night'; $('#when').className = live ? 'live' : ''; }
   M.setBusy(dirty || guide.active());
   dirty = false;
   M.render(now);
-  S.card?.draw(S.t, S.u, now);
+  S.card?.draw(air || globe || scene === 'dive' ? (air ? S.t : 0) : S.t, S.u, now);
   requestAnimationFrame(loop);
 }

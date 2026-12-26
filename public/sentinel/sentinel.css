@@ -26,13 +26,60 @@ a{color:inherit;text-decoration:none}
 .ghost:hover{background:rgba(255,255,255,.06);color:var(--ink)}
 
 /* layout: the map on the left, the card on the right, the guide over the map */
-#app{position:relative;height:calc(100vh - var(--top));height:calc(100dvh - var(--top))}
+#app{position:relative;overflow:clip;height:calc(100vh - var(--top));height:calc(100dvh - var(--top))}
 #map{position:absolute;inset:0 var(--how) 0 0;overflow:hidden;pointer-events:none;isolation:isolate}
 #map canvas{display:block}
 /* above the shade of the guide's light, so it can always be read */
 #how{position:absolute;z-index:82;right:0;top:0;bottom:0;width:var(--how);padding:18px 20px;border-left:1px solid var(--line);background:#0a0c10;display:flex;flex-direction:column;gap:14px;overflow:hidden}
 .fg-box{left:calc((100vw - var(--how)) / 2)!important;width:min(780px,calc(100vw - var(--how) - 32px))!important}
 .fg-bubble{display:none!important}
+
+/* the time: real now, or the example night */
+.clock{display:flex;align-items:center;gap:10px;white-space:nowrap}
+#when{padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--ink2);font:600 11.5px/1 Inter,system-ui,sans-serif;letter-spacing:0}
+#when.live{background:rgba(78,224,143,.14);color:#7ff0b0}
+#when.live::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#4ee08f;animation:beat 1.6s infinite}
+@keyframes beat{50%{opacity:.25}}
+
+/* the live globe */
+.pins{position:absolute;inset:0;overflow:hidden;pointer-events:none;visibility:hidden}
+:is([data-scene=globe],[data-scene=dive]) .pins{visibility:visible}
+.pin{position:absolute;left:0;top:0;transition:opacity .4s}
+.pin i{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#7cc4ff;box-shadow:0 0 0 2px rgba(5,7,10,.7),0 0 10px rgba(124,196,255,.7)}
+.pins.light .pin i{width:10px;height:10px;margin:-5px}
+.pin.risk i{background:var(--c);box-shadow:0 0 0 2px rgba(5,7,10,.7),0 0 12px var(--c)}
+.pins.light .pin.risk i::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--c);animation:spotp 1.8s ease-out infinite}
+.pin b{position:absolute;left:12px;top:-9px;white-space:nowrap;font-size:12.5px;font-weight:600;line-height:1.3;text-shadow:0 1px 3px #000,0 0 10px #000}
+.pin b small{display:block;font-size:11px;font-weight:500;color:var(--ink2)}
+.pin.named{z-index:2}
+.pin.sat i{background:#ffd98a;box-shadow:0 0 10px #ffd98a;border-radius:1px}.pin.sat b{color:#ffe3ad;font-size:11.5px;font-weight:500}
+#hud::before{content:"";position:absolute;z-index:-1;inset:-20px -90px -40px -20px;background:radial-gradient(farthest-side at 20% 30%,rgba(5,7,10,.86),rgba(5,7,10,0))}
+#hud{isolation:isolate;position:absolute;left:20px;top:18px;width:min(330px,calc(100% - var(--how) - 40px));display:none;flex-direction:column;gap:12px;pointer-events:none}
+[data-scene=globe] #hud{display:flex}
+#hud p,#result p{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;line-height:1.3}
+#hud p>b{font-size:30px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hud p>span,#result p>span{font-size:13px;font-weight:500;text-shadow:0 1px 6px #000}
+#hud small,#result small{display:block;margin-top:2px;font-size:11.5px;font-weight:400;color:var(--ink2)}
+#hud .s{gap:9px;align-items:start}#hud .s i{width:9px;height:9px;margin-top:4px;border-radius:50%}
+.kinds{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:-4px;font-size:12px;color:var(--ink2);text-shadow:0 1px 6px #000}
+.kinds i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px}
+
+/* the drone's screen: camera, laser map, charts */
+#screens{position:absolute;left:12px;top:12px;right:calc(var(--how) + 12px);bottom:calc(var(--guide-h,190px) + 12px);display:grid;grid-template:minmax(0,1fr) clamp(118px,29%,176px)/1.5fr 1fr;gap:10px;visibility:hidden;pointer-events:none}
+:is([data-scene=flight],[data-scene=sea]) #screens{visibility:visible}
+.v{position:relative;min-width:0;min-height:0;overflow:hidden;outline:1px solid var(--line2)}
+.v canvas{position:absolute;inset:0;width:100%;height:100%}
+#charts{grid-column:1/-1;width:100%;height:100%}
+[data-scene=sea] :is(.mk.dev,.mk.place,.mk.friend,.mk.pilot,.mk.ground,.mk>.l small){display:none}
+.tags{position:absolute;left:8px;top:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px}
+.tags b{padding:5px 9px;background:rgba(8,10,13,.78);font-size:11.5px;font-weight:600;line-height:1}
+.tags .dim{color:var(--ink2);font-weight:500}
+.tags .state{margin-left:auto;background:#4ee08f;color:#04120a}.tags .ready{background:#c2c8cf}.tags .takeoff{background:#ffb547}.tags .search{background:#8fb4ff}
+
+/* what it comes down to */
+#result{position:absolute;left:20px;top:20px;width:min(390px,calc(100% - var(--how) - 40px));padding:18px 20px;border-radius:18px;background:rgba(10,12,17,.86);box-shadow:inset 0 0 0 1px var(--line2),0 20px 50px -20px #000;display:grid;gap:14px;animation:rise .4s}
+#result p{grid-template-columns:92px 1fr}
+#result p>b{font-size:25px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* the card (the page How it works uses it too) */
 .card h2{font-size:19px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
@@ -108,12 +155,13 @@ a{color:inherit;text-decoration:none}
 
 /* short screens: the card shows its picture and the part she explains */
 @media (max-height:860px),(max-width:819px){
-  #how[data-part=more] .code,#how:not([data-part=more]) .more{display:none}
+  #how:not([data-part=more]) .more{display:none}
 }
 #codeb{display:none}
 /* phones: one thing at a time, the picture or the map. The code waits behind a small button. */
 @media (max-width:819px){
-  .brand,.hib,.mk>.l small{display:none}
+  .brand,.hib,.mk>.l small,#clk{display:none}
+  .top{gap:8px;overflow:hidden}
   .fg-box{left:50%!important;width:calc(100vw - 16px)!important}
 }
 @media (max-width:819px) and (min-height:501px){
@@ -129,6 +177,11 @@ a{color:inherit;text-decoration:none}
   .code #how .live{display:grid}.code #how .more{display:block}.code #how .code{display:flex}
   #codeb{display:block;position:absolute;z-index:83;right:12px;bottom:calc(var(--guide-h,210px) + 8px);padding:9px 13px;border:1px solid var(--line2);border-radius:999px;background:rgba(16,18,24,.88);color:var(--ink2);font:500 12.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
   #codeb::before{content:"";position:absolute;inset:-6px}
+  /* the globe and the drone's screen fill the phone */
+  #hud{left:14px;top:12px;width:auto;right:14px;gap:8px}#hud p>b{font-size:23px}.kinds{display:none}
+  #screens{left:0;top:0;right:0;bottom:calc(var(--guide-h,210px) - 4px);grid-template:minmax(0,1.35fr) minmax(0,1fr) 62px/1fr;gap:4px}
+  #screens #charts{margin:0 10px;width:calc(100% - 148px)}
+  #result{left:12px;right:12px;top:12px;width:auto;padding:14px 16px;gap:10px}#result p{grid-template-columns:76px 1fr}#result p>b{font-size:21px}
   /* fewer labels, so none sit on top of each other */
   .mk.dev,.mk.tent,.mk.surface,.mk.friend.idle{display:none}
 }
