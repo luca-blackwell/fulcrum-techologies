@@ -2,14 +2,8 @@
   "steps": {
     "live": { "lines": [
       "This is the United States right now. The storms are real.",
-      "So is every hot spot that a satellite saw in the last day.",
-      "The blue dots are the sites of a power company. That one is made up." ] },
-    "near": { "lines": [
-      "Sentinel checks every storm warning against every site, day and night.",
-      "So you only hear about the storms that reach you.",
-      "It also measures how far away the closest hot spot is." ] },
+      "This power company is made up. From here on it's an example night." ] },
     "drones": { "lines": [
-      "From here it's an example night. We drop down to one site on the coast.",
       "Three drones come in from the sea. The radar tells them apart from birds.",
       "A camera that sees heat finds each one and follows it.",
       "Their radio signal gives the pilot away, parked beside the road.",

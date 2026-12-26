@@ -7,7 +7,7 @@
 import { loadTerrain, G } from './terrain.js';
 import * as M from './map.js';
 import { run, frameAt, END, SIM, TWR3_DOWN, SATPASS } from './engine.js';
-import { PLACES, DEVICES, ROADS, GRID, FENCE, TEAMS, SUSPECT_PLATE } from './world.js';
+import { PLACES, DEVICES, GRID, TEAMS, SUSPECT_PLATE } from './world.js';
 import { IGNITION, WIND, NONE, burnStats } from './fire.js';
 import { $, esc, clock, compass } from './util.js';
 import { ENS } from './ensemble.js';
@@ -21,7 +21,7 @@ import { COAST } from './sites.js';
 import { createGuide } from '/guide/guide.js';
 
 const S = { t: 1, u: 0, spot: null, card: null, layers: {} };
-const LAYERS = { sensors: true, tracks: true, fire: true, odds: false, wind: true, grid: false, comms: false, contours: true };
+const LAYERS = { sensors: false, tracks: true, fire: true, odds: false, wind: false, grid: false, comms: false, clean: false };
 // Narrow screens and phones held sideways: the card sits above the map.
 const small = () => innerWidth < 820, phone = () => small() && innerHeight > 500;
 // On a phone there is room for one thing: these cards show their picture, all others the map.
@@ -30,7 +30,7 @@ let dirty = true;
 
 (async function boot() {
   const [, , world] = await Promise.all([loadTerrain(), loadAI(), load()]);
-  M.init($('#map'));
+  await M.init($('#map'));
   run();
   buildStatics();
   await Globe.build(world); $('#map').append(Globe.pinsEl());
@@ -41,22 +41,31 @@ let dirty = true;
   forecast().then(e => { M.setProb(e.prob); dirty = true; });
   warmUp();
   (function laser() { if (!Screen.warm()) setTimeout(laser, 30); })(); // the drone's laser map, a little at a time
-  if (new URLSearchParams(location.search).has('debug')) window.__sentinel = { S, SIM, M, frameAt, guide, stage, Globe, Screen };
+  if (new URLSearchParams(location.search).has('debug')) window.__sentinel = { S, SIM, M, frameAt, guide, stage, Globe, Screen, dirty: () => { dirty = true; } };
 })();
 
 // ---------------- the story ----------------
-const YARD = [-4.42, -1.93, 1.7, 0.75, -0.1], SEA = [-6.0, -1.15, 6.6, 0.75, -1.1], AREA = [-3.9, -1.7, 4.6, 0.65, -0.5];
-const FIRE = [3.6, -3.4, 7, 0.8, -0.3], PASS = [1.6, -2.6, 13, 0.7, -0.35], SPREAD = [2.0, -3.0, 9, 0.8, -0.3], LINES = [0.9, -2.2, 10.5, 0.62, -0.2];
+// A camera: place, km away, how far it leans back, compass angle, then how much it
+// turns and how much closer it comes during the line.
+const YARD = [-4.42, -1.80, 0.95, 1.12, 0.35, -0.10, 0.08], SEA = [-6.0, -1.15, 5.2, 1.02, -1.1, 0.06, 0.05], AREA = [-3.95, -1.85, 2.1, 1.08, -0.75, 0.10, 0.06];
+const FIRE = [3.9, -3.2, 3.5, 1.14, -0.55, 0.10, 0.08], PASS = [2.2, -3.0, 8.5, 1.0, -0.35, 0.06, 0.06], SPREAD = [2.4, -3.1, 6.6, 0.92, -0.35, 0.08, 0.05], LINES = [1.3, -2.4, 8.2, 0.95, -0.25, 0.06, 0.04];
+// Low over the water, right behind the three drones.
+const chase = (u, t) => { const s = frameAt(t).swarm, m = k => s.reduce((v, d) => v + d.p[k], 0) / s.length, az = -1.74 + 0.14 * u; return [m(0) - 0.36 * Math.sin(az), m(1) + 0.36 * Math.cos(az), 1.30 - 0.15 * u, 1.36, az, 0, 0, 92]; };
 const CAR = [-3.73, -2.3];
 const walker = f => f.person?.p;
 const mapper = f => f.drones.find(x => x.id === 'D-3').p;
 // Over which place the globe is seen, how many miles up, and how far back the camera leans.
 const PLANET = { lat: 27, lon: -98, miles: 6400, lean: 8 }, COUNTRY = { lat: 37.5, lon: -100, miles: 2900, lean: 16 };
-const names = { all: null, risk: p => (p.r ? p.s.name : ''), near: p => (p.e.classList.contains('near') ? p.s.name : ''), coast: p => (p.s === COAST ? `${p.s.name}<small>${p.s.kind}</small>` : '') };
 
 // One line of the story: which card, which part of it, which minutes of the
 // night to play, and where the camera is.
 function line(id, part, from, to, shot, spot, layers = {}, o = {}) {
+  const fly = u => {
+    let [x, y, d, tilt, az, turn = 0, push = 0, alt = 0] = typeof shot === 'function' ? shot(u, from + (to - from) * u) : shot; az += turn * (u - 0.5); d *= 1 - push * u;
+    const mid = phone() && spot?.(frameAt((from + to) / 2)); if (mid) [x, y] = mid; // a narrow map keeps the thing itself in the middle
+    const off = small() || o.sea ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
+    M.aim(x + Math.sin(az) * off, y - Math.cos(az) * off, small() ? d * 1.15 : d, tilt, az, alt);
+  };
   return {
     // The light sits on the thing on the map, or on the part of the card she explains.
     round: spot ? 170 : 0,
@@ -65,13 +74,11 @@ function line(id, part, from, to, shot, spot, layers = {}, o = {}) {
       Screen.show(o.sea ? 'sea' : 'map', o); S.lines = !!o.result; if (o.result) Screen.result(o.result);
       S.spot = spot; S.t = from; S.u = 0; dirty = true;
       Object.assign(S.layers, LAYERS, layers);
-      card(id, part, o.sea);
-      let [x, y, d, tilt, az] = shot; const off = small() || o.sea ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
-      const goal = phone() && spot?.(frameAt((from + to) / 2)); if (goal) [x, y] = goal; // a narrow map keeps the thing itself in the middle
-      M.flyTo(x + Math.sin(az) * off, y - Math.cos(az) * off, small() ? d * 1.15 : d, tilt, az);
+      card(id, part, o.sea || o.map);
+      fly(0);
       await sleep(300); // let the camera arrive
     },
-    tick: u => { S.u = u; S.t = from + (to - from) * u; dirty = true; Screen.tick(S.t, u); },
+    tick: u => { S.u = u; S.t = from + (to - from) * u; dirty = true; fly(u); Screen.tick(S.t, u); },
   };
 }
 // One line over the live globe. `to` is where the camera goes, `o` what lights up.
@@ -90,22 +97,14 @@ function flight(id, part, from, to) {
 }
 const dive = { enter: () => { S.spot = null; S.u = 0; Screen.show('dive'); Screen.tick(0, 0); card('dive', 'code', true); }, tick: u => { S.u = u; Screen.tick(0, u); } };
 const shown = el => (el?.style.display === 'none' ? null : el);
-const ODDS = { odds: true };
 const sea = { sea: true };
 const stage = {
   live: [
-    world('feeds', 'code', { ...COUNTRY, miles: 4200, lean: 10 }, 5, { warnings: 1, heat: 0, hud: 'all' }),
-    world('feeds', 'see', COUNTRY, 4, { warnings: 0.6, heat: 1, hud: 'all' }),
-    world('feeds', 'more', COUNTRY, 2, { warnings: 0.25, heat: 0.4, light: true, names: names.coast, hud: 'company' }),
-  ],
-  near: [
-    world('warn', 'code', COUNTRY, 2, { warnings: 1, heat: 0.15, hud: 'risk' }),
-    world('warn', 'see', COUNTRY, 2, { warnings: 1, heat: 0.15, light: true, names: names.risk, hud: 'risk' }),
-    { ...world('near', 'code', COUNTRY, 3, {}), enter: () => { const n = Globe.nearest(); S.spot = null; S.u = 0; Screen.show('globe', { warnings: 0.3, heat: 1, reach: true, names: names.near, hud: 'near' }); Globe.fly(n ? { lat: n.lat, lon: n.lon, miles: Math.max(850, Math.min(1500, n.miles * 8)), lean: 20 } : COUNTRY, 3.5); card('near', 'code', true); } },
+    world('feeds', 'code', COUNTRY, 5, { warnings: 1, heat: 1, light: true, hud: 'all' }),
+    dive,
   ],
   drones: [
-    dive,
-    line('flicker', 'code', 11, 15.5, SEA, null, {}, sea),
+    line('flicker', 'code', 14.3, 17.8, chase, null, { tracks: false, clean: true }, { map: true }),
     line('attend', 'code', 15.5, 20, SEA, null, {}, sea),
     line('pilot', 'code', 20, 24, AREA, () => CAR),
     line('track', 'code', 24, 27, SEA, null, {}, sea),
@@ -140,10 +139,10 @@ const guide = createGuide({
   id: 'sentinel',
   base: '/sentinel/guide/',
   watch: true,
-  steps: [['live', 'Right now'], ['near', 'What matters to you'], ['drones', 'Drones from the sea'], ['fire', 'A fire in the hills'], ['fence', 'Someone at the fence'], ['flight', 'The drone follows'], ['end', 'What you get']],
+  steps: [['live', 'Right now'], ['drones', 'Drones from the sea'], ['fire', 'A fire in the hills'], ['fence', 'Someone at the fence'], ['flight', 'The drone follows'], ['end', 'What you get']],
   kicker: 'Live demo · Built by Fulcrum · made-up company',
-  sentence: '<b>Sentinel</b> watches over every site of a power company with AI. It starts with the real storms of this minute, then follows one night at one site, with the code beside every scene.',
-  length: 'Three minutes, with sound and subtitles',
+  sentence: '<b>Sentinel</b> watches over every site of a power company with AI. It opens on the real storms of this minute, then follows one night at one site, with the code beside every scene.',
+  length: 'Two and a half minutes, with sound and subtitles',
   hood: false,   // the technical part is on the card beside the map
   stage,
   built: '/sentinel/how-its-built/',
@@ -174,13 +173,14 @@ const droneName = (tr, f) => `Drone ${f.tracks.filter(x => x.domain === 'air').f
 
 // ---------------- the map ----------------
 function buildStatics() {
-  for (const r of ROADS) M.addStatic('roads', M.line(M.drape(r.pts, 4, 0.05), 0x56606b, 0.9));
-  M.addStatic('fence', M.line(M.drape([...FENCE, FENCE[0]], 6, 0.03), 0xffffff, 0.85));
-  for (const l of GRID.lines) M.addStatic('grid', M.line(M.drape(l.pts, l.kv > 50 ? 40 : 18, 0.06), l.kv > 50 ? 0xa99bff : 0x7d6fe0, l.kv > 50 ? 0.9 : 0.6));
+  for (const l of GRID.lines) M.addStatic('grid', M.line(M.drape(l.pts, l.kv > 50 ? 40 : 18, 0.06), l.kv > 50 ? 0xa99bff : 0x7d6fe0, l.kv > 50 ? 0.34 : 0.22));
   for (const d of DEVICES.filter(d => d.kind === 'radar')) M.addStatic('sensors', M.line(M.drape(M.circle(d.p, d.range, 96), 30, 0.08), 0xffdf8a, 0.25, true));
   Object.assign(S.layers, LAYERS);
   M.setOverlay((i, j) => { const k = j * G + i, a = SIM.arr[k]; return [a === NONE ? 255 : Math.min(254, Math.round(a)), 255, 128, 0]; });
 }
+
+let paths = null;
+const PATHS = () => (paths ||= (() => { const o = { A: [], B: [], C: [] }; for (let k = 0; k <= 45 * 8; k++) for (const d of frameAt(k / 8).swarm || []) o[d.id][k] = [...d.p, d.alt]; return o; })());
 
 // ---------------- per-frame map update ----------------
 function mapUpdate(f) {
@@ -190,14 +190,14 @@ function mapUpdate(f) {
   u.uFire.value = L.fire && known ? f.fm : -1;
   u.uPred.value = L.fire ? 1 : 0;
   u.uCov.value = 0; u.uWhat.value = 0;
-  u.uContours.value = L.contours ? 1 : 0;
   u.uEns.value = L.odds && ENS && f.fm >= 0 && S.t >= 90 ? 1 : 0;
   M.windField(L.wind, WIND.from, WIND.mph);
   for (const k of ['sensors', 'grid']) M.showLayer(k, L[k]);
 
   M.beginMarks(); M.beginDyn();
+  M.setDrones([...(f.swarm || []).map(d => ({ id: 's' + d.id, p: d.p, alt: d.alt, size: L.tracks ? 0.05 : 0.13, v: [-4.43 - d.p[0], -1.6 - d.p[1]] })), ...f.drones.filter(d => d.mode !== 'docked').map(d => ({ id: d.id, p: d.p, alt: d.alt, ours: true }))]);
   // places
-  for (const p of PLACES) {
+  for (const p of L.clean ? [] : PLACES) {
     if (['eoc', 'st17', 'st41', 'hosp'].includes(p.id) && M.cameraDistance() > 12) continue;
     M.mark('pl-' + p.id, `<span class="l">${esc(p.short)}</span>`, 'place' + (['plant', 'pine', 'town', 'port'].includes(p.id) ? ' big' : ''));
     M.placeMark('pl-' + p.id, p.p[0], p.p[1] + (p.kind === 'plant' ? 0.55 : 0.25), 30);
@@ -227,18 +227,12 @@ function mapUpdate(f) {
         : tr.domain === 'ground' ? `${tr.tag ? 'SUV ' + tr.tag : 'Vehicle'}<small>${esc(tr.cls)}</small>` : `${esc(tr.tag)}<small>${esc(tr.cls.split(' · ')[0])}</small>`;
       M.mark('tr-' + tr.id, `<span class="g"></span><span class="l">${label}</span>`, cls);
       M.placeMark('tr-' + tr.id, tr.p[0], tr.p[1], tr.domain === 'air' ? tr.alt : 4);
-      if (tr.hist.length > 1) M.dline('trail-' + tr.id, tr.hist.map(p => M.v3(p[0], p[1], tr.domain === 'air' ? tr.alt : 8)), tr.domain === 'air' ? 0xff5a4e : tr.domain === 'ground' ? 0xffb547 : 0x7cc4ff, 0.75, false, tr.id + tr.hist.length + tr.hist[tr.hist.length - 1][0].toFixed(3));
-      if (tr.domain === 'air' && tr.ell) {
-        // 95 % position ellipse from the Kalman covariance.
-        const [ea, eb, th] = tr.ell, pts = [];
-        for (let i = 0; i <= 36; i++) { const w = i / 36 * Math.PI * 2, x = Math.cos(w) * Math.max(ea, 0.02), y = Math.sin(w) * Math.max(eb, 0.02); pts.push(M.v3(tr.p[0] + x * Math.cos(th) - y * Math.sin(th), tr.p[1] + x * Math.sin(th) + y * Math.cos(th), tr.alt)); }
-        M.dline('ell-' + tr.id, pts, 0xff5a4e, 0.9, false, tr.id + tr.p[0].toFixed(3) + tr.p[1].toFixed(3) + ea.toFixed(3));
-      }
-      if (tr.domain === 'air') {
-        const k = 3; // predicted path: next 45 s of scenario time
-        const pr = [tr.p, [tr.p[0] + tr.v[0] * k, tr.p[1] + tr.v[1] * k]];
-        M.dline('pred-' + tr.id, pr.map(p => M.v3(p[0], p[1], tr.alt)), 0xff5a4e, 0.6, true, tr.p[0].toFixed(3) + tr.v[0].toFixed(3));
-      }
+      if (tr.hist.length > 1 && tr.domain !== 'air') M.dline('trail-' + tr.id, tr.hist.map(p => M.v3(p[0], p[1], 8)), tr.domain === 'ground' ? 0xffb547 : 0x7cc4ff, 0.6, false, tr.id + tr.hist.length + tr.hist[tr.hist.length - 1][0].toFixed(3));
+    }
+    // The way each drone has come, and where it is heading.
+    for (const d of f.swarm || []) {
+      const P = PATHS()[d.id], k = Math.floor(S.t * 8), back = P.slice(Math.max(0, k - 90), k + 1).filter(Boolean); if (back.length < 2) continue;
+      M.dline('trail-' + d.id, [...back, [...d.p, d.alt]].map(p => M.v3(p[0], p[1], p[2])), 0xff3a22, 0.85, false, d.id + S.t.toFixed(2));
     }
     if (f.vehicle && !f.tracks.some(tr => tr.domain === 'ground')) {
       M.mark('veh', `<span class="g"></span><span class="l">${SUSPECT_PLATE}<small>${f.vehicle.stopped ? 'Stopped' : 'Last seen'}</small></span>`, 'ground');
@@ -257,14 +251,14 @@ function mapUpdate(f) {
     M.placeMark('person', f.person.p[0], f.person.p[1], 2);
   }
   // friendlies
-  for (const d of f.drones) {
+  for (const d of L.clean ? [] : f.drones) {
     const up = d.mode !== 'docked';
     M.mark('dr-' + d.id, `<span class="g"></span><span class="l">${d.id}<small>${up ? Math.round(d.bat) + '% · ' + d.alt + ' m' : 'docked'}</small></span>`, `friend drone${up ? '' : ' idle'}`);
     M.placeMark('dr-' + d.id, d.p[0], d.p[1], up ? d.alt : 3);
     if (up) M.dline('stalk-' + d.id, [M.v3(d.p[0], d.p[1], 0), M.v3(d.p[0], d.p[1], d.alt)], 0x7cc4ff, 0.45, false, d.p[0].toFixed(3) + d.p[1].toFixed(3) + d.alt);
     if (d.route) M.dline('droute-' + d.id, d.route.map(p => M.v3(p[0], p[1], 120)), 0x7cc4ff, 0.7, true, d.route.length + 'r' + d.route[0][0]);
   }
-  for (const tm of f.teams) {
+  for (const tm of L.clean ? [] : f.teams) {
     const T = TEAMS.find(x => x.id === tm.id);
     const short = { BRAVO: 'Bravo', E41: 'E41', E17: 'E17', S12: 'Sheriff 12' }[tm.id];
     M.mark('tm-' + tm.id, `<span class="g"></span><span class="l">${short}<small>${tm.comms ? tm.comms.label : ''}</small></span>`, `friend team ${T.kind}${tm.mode === 'idle' ? ' idle' : ''}`);
@@ -287,7 +281,7 @@ function mapUpdate(f) {
     M.mark('mast', `<span class="l">${fixed ? 'Wind read from the fire' : 'Wind sensor'}<small>${Math.round(Math.hypot(w.x, w.y))} mph${fixed ? '' : ' · stuck'}</small></span>`, 'place'); M.placeMark('mast', ...DEVICES.find(d => d.id === 'WX-2').p, 40);
   }
   // Real ground track of the heat-sensing satellite around its pass.
-  if (S.t >= SATPASS.t - 6 && S.t <= SATPASS.t + 14) {
+  if (S.t >= SATPASS.t - 6 && S.t < 86) {
     const s = SATPASS.sat, pts = [];
     for (let k = -1.6; k <= 2.4; k += 0.01) { const l = look(s, SATPASS.t + k); pts.push(toLocal(l.lat, l.lon)); }
     const inMap = pts.filter(p => Math.abs(p[0]) < 11.6 && Math.abs(p[1]) < 11.6);
