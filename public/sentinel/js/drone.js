@@ -141,7 +141,10 @@ export function fly() {
   }
   return { track, found };
 }
-export const at = (F, t) => F.track[Math.max(0, Math.min(F.track.length - 1, Math.round(t / DT)))];
+export function at(F, t) { // between two steps, so the picture moves smoothly
+  const k = Math.max(0, Math.min(F.track.length - 1, t / DT)), i = Math.min(F.track.length - 2, Math.floor(k)), u = k - i, a = F.track[i], b = F.track[i + 1], mix = (p, q) => (Array.isArray(p) ? p.map((v, c) => v + (q[c] - v) * u) : p + (q - p) * u);
+  return { ...(u < 0.5 ? a : b), t: mix(a.t, b.t), p: mix(a.p, b.p), v: mix(a.v, b.v), person: mix(a.person, b.person), dist: mix(a.dist, b.dist), speed: mix(a.speed, b.speed), walk: mix(a.walk, b.walk), free: mix(a.free, b.free) };
+}
 
 export const BEAMS = 340;
 /** What the laser sees in one step of the flight: x, y, z, the moment, and 1 for the person. */

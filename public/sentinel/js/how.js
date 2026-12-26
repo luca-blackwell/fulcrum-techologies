@@ -196,7 +196,7 @@ export function warmUp() {
 // The ridge camera's eight pictures, and the faces: three on staff, the stranger, the photo at the door.
 const RIDGE = Vision.tower('tower', 8), RIDGE_LINE = 0.5, FACES = Vision.faces('people', Faces.PEOPLE, 0.76);
 // A computer-made face, turned a little to both sides (tools/sentinel-models/face/turn.py), and points on it with their depth.
-const HEAD = Vision.sheet('head', 300, 300, 7, 21), HEAD_POINTS = [[0.316, 0.447, 0.083], [0.428, 0.458, 0.126], [0.566, 0.454, 0.124], [0.674, 0.449, 0.09], [0.376, 0.43, 0.106], [0.616, 0.427, 0.11], [0.282, 0.407, 0.063], [0.428, 0.408, 0.132], [0.52, 0.408, 0.148], [0.715, 0.411, 0.066], [0.499, 0.454, 0.172], [0.499, 0.515, 0.196], [0.499, 0.565, 0.198], [0.428, 0.576, 0.124], [0.569, 0.573, 0.125], [0.392, 0.689, 0.076], [0.599, 0.689, 0.08], [0.497, 0.666, 0.11], [0.497, 0.727, 0.087], [0.253, 0.576, 0.007], [0.736, 0.576, 0.021], [0.307, 0.738, -0.018], [0.685, 0.738, -0.01], [0.5, 0.853, -0.006]];
+const HEAD = Vision.sheet('head', 352, 352, 9, 91); let TURN = null; fetch(new URL('../data/head.json', import.meta.url)).then(r => r.json()).then(j => { TURN = j; }).catch(() => {});
 const EDGES = once(() => Array.from({ length: 8 }, (_, k) => { const v = Array.from(FACES.yard.edges[k]), hi = Math.max(...v, 0.01); return bitmap(v, 56, 56, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); }));
 // The thermal clip: 48 pictures, 4.8 seconds of real video.
 const HEAT = Vision.clip('thermal', 48), KIND = [RED, BLUE, GREEN, PINK], VID = 236 / 256;
@@ -859,15 +859,25 @@ export const CARDS = {
     title: 'Face: a person or a photo', span: [149, 152], file: 'faces.js',
     say: 'The nose sticks out, so when a real head turns, it moves against the eyes. Paper is flat, so everything moves together. And paper never blinks.',
     draw({ now }) {
-      if (!HEAD.ready) return text('the picture is loading', 14, 30, INK, 11.5);
-      // From side to side, with a short rest at each end.
-      const turn = Math.max(-1, Math.min(1, Math.sin(now / 1100) * 1.25)), soft = turn * (1.5 - 0.5 * turn * turn), at = (soft + 1) / 2 * 20, i = Math.floor(at), w = 190, y0 = 10;
-      const points = (x, y, size, deep, c) => { for (const [px, py, pz] of HEAD_POINTS) dot(x + (px + (deep ? pz * Math.sin(soft * 0.40) : 0)) * size, y + py * size, 1.9, c); };
-      g.save(); g.beginPath(); g.roundRect(14, y0, w, w, 12); g.clip(); HEAD.draw(g, i, 14, y0, w, w); if (at > i) { g.globalAlpha = at - i; HEAD.draw(g, i + 1, 14, y0, w, w); g.globalAlpha = 1; } g.restore();
-      points(14, y0, w, true, BLUE);
-      // The same picture on paper: it is held up and turned, and stays flat.
-      g.save(); g.translate(331, y0 + w / 2); g.transform(Math.cos(soft * 0.62), Math.sin(soft * 0.62) * 0.09, 0, 1, 0, 0); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 16; g.shadowOffsetY = 6; rect(-86, -95, 172, 190, '#ece9e2'); g.shadowColor = 'transparent';
-      HEAD.draw(g, 10, -78, -87, 156, 156); const s = g.createLinearGradient(-86, 0, 86, 0); s.addColorStop(0, `rgba(0,0,0,${0.16 + 0.12 * soft})`); s.addColorStop(1, `rgba(0,0,0,${0.16 - 0.12 * soft})`); g.fillStyle = s; g.fillRect(-86, -95, 172, 190); points(-78, -87, 156, false, AMBER); g.restore();
+      if (!HEAD.ready || !TURN) return text('the picture is loading', 14, 30, INK, 11.5);
+      const T = TURN.times, n = T.length, t = now / 1000 % TURN.loop, w = 190, y0 = 10; let i = n - 1; while (i && T[i] > t) i--;
+      const j = (i + 1) % n, u = (t - T[i]) / ((j ? T[j] : TURN.loop) - T[i]), way = TURN.turn[i] + (TURN.turn[j] - TURN.turn[i]) * u;
+      // The head: two pictures melt into each other, and the points sit where a second network found them.
+      g.save(); g.beginPath(); g.roundRect(14, y0, w, w, 12); g.clip(); HEAD.draw(g, i, 14, y0, w, w); g.globalAlpha = u; HEAD.draw(g, j, 14, y0, w, w); g.globalAlpha = 1;
+      TURN.points[i].forEach(([px, py], k) => { const [qx, qy] = TURN.points[j][k]; dot(14 + (px + (qx - px) * u) * w, y0 + (py + (qy - py) * u) * w, 1.7, BLUE); }); g.restore();
+      // The same face on paper, held up and turned: in strips, so the far edge gets smaller, and the paper bends a little.
+      const a = way * 0.66 + Math.sin(now / 430) * 0.012, cx = 331 + Math.sin(now / 610) * 1.2, cy = y0 + w / 2 + Math.sin(now / 520) * 1.1, W = 152, H = 176, N = 90, [sx, sy] = HEAD.spot(0);
+      const strip = x => { const z = x * Math.sin(a) + 5 * Math.cos(x / W * Math.PI), k = 520 / (520 - z); return [cx + x * Math.cos(a) * k, k]; };
+      const edge = [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]].map(([x, y]) => { const [X, k] = strip(x); return [X, cy + y * k]; });
+      g.save(); g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 20; g.shadowOffsetX = -way * 7; g.shadowOffsetY = 9; g.fillStyle = '#e9e6df'; g.beginPath(); edge.forEach(([x, y], q) => (q ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.restore();
+      for (let q = 0; q < N; q++) {
+        const m = q / N * (W - 14), x = m - W / 2 + 7, [X, k] = strip(x), [X2] = strip(x + (W - 14) / N); if (X2 <= X) continue;
+        g.drawImage(HEAD.img, sx + q / N * 352, sy, 352 / N, 352, X, cy + (7 - H / 2) * k, X2 - X + (q < N - 1 ? 0.8 : 0), (W - 14) * k);
+      }
+      // One soft light over the whole sheet, and a shine that slides across it.
+      const light = g.createLinearGradient(edge[0][0], 0, edge[1][0], 0), dim = 0.10 + 0.14 * Math.abs(way), at = Math.max(0.12, Math.min(0.88, 0.5 - a * 1.1)); light.addColorStop(0, `rgba(8,12,20,${dim + 0.10 * way})`); light.addColorStop(at - 0.12, `rgba(8,12,20,${dim * 0.6})`); light.addColorStop(at, 'rgba(255,255,255,.13)'); light.addColorStop(at + 0.12, `rgba(8,12,20,${dim * 0.6})`); light.addColorStop(1, `rgba(8,12,20,${dim - 0.10 * way})`);
+      g.fillStyle = light; g.beginPath(); edge.forEach(([x, y], q) => (q ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+      for (const [px, py] of TURN.points[0]) { const [X, k] = strip((px - 0.5) * (W - 14)); dot(X, cy + (-H / 2 + 7 + py * (W - 14)) * k, 1.6, AMBER); }
       text('a real head: the nose moves', 14 + w / 2, 221, GREEN, 12, 'center'); text('a photo: it all moves together', 331, 221, RED, 12, 'center');
     },
     live() { const s = Faces.PEOPLE[2].shape; return facts({ 'nose moves, real head': `${n0(Faces.turnShift(s, 0.25, false) * 100)}%`, 'nose moves, photo': `${n0(Faces.turnShift(s, 0.25, true) * 100)}%`, 'needed': `${n0(Faces.LIVE * 100)}%` }); },

@@ -3,6 +3,7 @@
 
 import * as THREE from './vendor/three.module.min.js';
 import { FENCE, GRID } from './world.js';
+import { someone, SKIN } from './people.js';
 import { MOON, NOISE, SKY, HAZE, noise } from './ground.js';
 
 const BOX = { x: -4.96, y: -1.20, w: 1.04, h: 0.82 }, PX = 1024, PY = 808;
@@ -124,14 +125,20 @@ export function droneModel(lamp, body = '#59636d') {
   for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) T.add(new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46).rotateX(-Math.PI / 2).translate(i * 0.33, 0.092, j * 0.33), disc)); T.userData.disc = disc; return T;
 }
 
-/** A person, one unit tall, who walks. */
-export function personModel() {
-  const T = new THREE.Group(), look = c => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(c) } }, vertexShader: 'varying vec3 vN, vV; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - p.xyz); gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `precision highp float; varying vec3 vN, vV; uniform vec3 c; void main(){ vec3 n = normalize(vN); float moon = max(dot(n, vec3(${MOON.toArray().map(v => v.toFixed(3))})), 0.0), rim = pow(1.0 - max(dot(n, vV), 0.0), 2.5); gl_FragColor = vec4(c * (0.30 + 1.1 * moon + 0.35 * max(n.y, 0.0)) + vec3(1.0, 0.74, 0.46) * rim * 0.7, 1.0); }` });
-  const coat = look('#93a0b3'), dark = look('#48525f'), skin = look('#c99a7c'), part = (g, m, x, y, z, up = T) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); up.add(o); return o; }, limb = (x, y, len, r, m) => { const j = new THREE.Group(); j.position.set(x, y, 0); T.add(j); part(new THREE.CapsuleGeometry(r, len, 4, 10), m, 0, -len / 2, 0, j); return j; };
-  part(new THREE.CapsuleGeometry(0.105, 0.21, 6, 14).scale(1.12, 1, 0.78), coat, 0, 0.65, 0); part(new THREE.SphereGeometry(0.105, 14, 10), dark, 0, 0.855, -0.012); part(new THREE.SphereGeometry(0.068, 14, 10), skin, 0, 0.90, 0.028); part(new THREE.SphereGeometry(0.076, 14, 10), dark, 0, 0.915, 0.004);
-  part(new THREE.BoxGeometry(0.17, 0.24, 0.10), dark, 0, 0.67, -0.115); // a backpack
-  const legs = [limb(-0.055, 0.46, 0.38, 0.045, dark), limb(0.055, 0.46, 0.38, 0.045, dark)], arms = [limb(-0.155, 0.77, 0.27, 0.035, coat), limb(0.155, 0.77, 0.27, 0.035, coat)];
-  const shade = part(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 q; void main(){ q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 q; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * smoothstep(1.0, 0.1, length(q))); }' }), 0, 0.02, 0); shade.renderOrder = 2;
-  T.userData.walk = a => { legs[0].rotation.x = Math.sin(a) * 0.52; legs[1].rotation.x = -Math.sin(a) * 0.52; arms[0].rotation.x = -Math.sin(a) * 0.42; arms[1].rotation.x = Math.sin(a) * 0.42; }; return T;
+/** Someone in the moonlight, one meter to a meter, with the shadow the moon throws. */
+export function personModel(body) {
+  const T = new THREE.Group(), moon = new THREE.Vector3(...MOON.toArray()).normalize();
+  const who = someone(body, u => new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide,
+    vertexShader: `${SKIN} varying vec2 vQ; varying vec3 vN, vV; varying float vUp; void main(){ vec3 p, s; bend(p, s); vQ = uv; vUp = p.y; vec4 w = modelMatrix * vec4(p, 1.0); vN = mat3(modelMatrix) * s; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `precision highp float; varying vec2 vQ; varying vec3 vN, vV; varying float vUp; uniform sampler2D uLook; const vec3 MOON = vec3(${moon.toArray().map(v => v.toFixed(4))});
+      void main(){ vec4 a = texture2D(uLook, vQ); if (a.a < 0.5) discard; vec3 n = normalize(vN), v = normalize(vV); if (dot(n, v) < 0.0) n = -n;
+        float m = max((dot(n, MOON) + 0.12) / 1.12, 0.0), low = 0.45 + 0.55 * smoothstep(0.0, 0.5, vUp), lamp = max(dot(n, normalize(vec3(0.55, 0.45, -0.70))), 0.0);
+        vec3 light = vec3(0.62, 0.77, 1.0) * m * 1.9 + vec3(0.24, 0.34, 0.55) * (0.55 + 0.35 * n.y) * low + vec3(1.0, 0.66, 0.36) * lamp * 0.85;
+        float edge = pow(1.0 - max(dot(n, v), 0.0), 4.0); gl_FragColor = vec4(a.rgb * light + vec3(0.30, 0.38, 0.52) * edge * 0.22 * (0.3 + m), 1.0); }` }));
+  // The same body pressed flat along the moonlight.
+  const shade = new THREE.Mesh(body.g, new THREE.ShaderMaterial({ uniforms: who.uniforms, transparent: true, side: THREE.DoubleSide, depthFunc: THREE.LessDepth,
+    vertexShader: `${SKIN} varying float vUp; void main(){ vec3 p, s; bend(p, s); vUp = p.y; vec4 w = modelMatrix * vec4(p, 1.0), o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); float up = w.y - o.y; w.xyz -= vec3(${moon.toArray().map(v => (v / moon.y).toFixed(4))}) * up; w.y = o.y + 0.012 * length(modelMatrix[1].xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: 'varying float vUp; void main(){ gl_FragColor = vec4(0.004, 0.008, 0.018, 0.62 - 0.16 * vUp); }' })); shade.frustumCulled = false; shade.renderOrder = 2; who.mesh.renderOrder = 3;
+  const foot = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9).rotateX(-Math.PI / 2).translate(0, 0.008, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 q; void main(){ q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 q; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, 0.42 * smoothstep(1.0, 0.1, length(q))); }' })); foot.renderOrder = 1;
+  T.add(foot, shade, who.mesh); T.userData.who = who; return T;
 }

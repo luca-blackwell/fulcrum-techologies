@@ -81,6 +81,7 @@ let tagged = '';
 function tags(a, b, state, cls) { const k = [a, b, state].join(); if (k === tagged) return; tagged = k; $('.v.cam .tags').innerHTML = a.map((s, i) => `<b class="${i ? 'dim' : ''}">${s}</b>`).join('') + `<b class="state ${cls}">${state}</b>`; $('.v.pts .tags').innerHTML = b.map((s, i) => `<b class="${i ? 'dim' : ''}">${s}</b>`).join(''); }
 /** The flight, worked out in advance. */
 export const ready = () => Air.prepare();
+export const peopleReady = () => Air.peopleReady();
 export function warm() { return Air.more(innerWidth < 820 ? 24 : 12, innerWidth < 820 ? 110 : undefined); }
 
 // ---------- the heat camera at the coast ----------

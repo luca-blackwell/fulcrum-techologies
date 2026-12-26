@@ -30,12 +30,12 @@ let dirty = true;
 
 (async function boot() {
   const [, , world] = await Promise.all([loadTerrain(), loadAI(), load()]);
-  await M.init($('#map'));
+  await M.init($('#map')); const people = Promise.all([M.peopleReady(), Screen.peopleReady()]);
   run();
   buildStatics();
   await Globe.build(world); $('#map').append(Globe.pinsEl());
   $('#loading').classList.add('gone');
-  rehearse(); opening();
+  await people; rehearse(); opening();
   requestAnimationFrame(loop);
   guide.open();
   forecast().then(e => { M.setProb(e.prob); dirty = true; });
@@ -50,7 +50,7 @@ let dirty = true;
 const YARD = [-4.42, -1.80, 0.95, 1.12, 0.35, -0.10, 0.08], SEA = [-6.0, -1.15, 5.2, 1.02, -1.1, 0.06, 0.05], AREA = [-3.95, -1.85, 2.1, 1.08, -0.75, 0.10, 0.06];
 const FIRE = [3.9, -3.2, 3.5, 1.14, -0.55, 0.10, 0.08], PASS = [2.2, -3.0, 8.5, 1.0, -0.35, 0.06, 0.06], SPREAD = [2.4, -3.1, 6.6, 0.92, -0.35, 0.08, 0.05], LINES = [1.3, -2.4, 8.2, 0.95, -0.25, 0.06, 0.04];
 // Close to whoever walks along the fence.
-const WALK = (u, t) => { const p = frameAt(t).person?.p || [-4.42, -2.1]; return [p[0], p[1] + 0.03, 0.40 - 0.05 * u, 1.16, 0.42 - 0.22 * u]; };
+const WALK = (u, t) => { const p = frameAt(t).person?.p || [-4.42, -2.1]; return [p[0], p[1] + 0.018, 0.31 - 0.06 * u, 1.20, 0.42 - 0.22 * u]; };
 // Low over the water, right behind the three drones.
 const chase = (u, t) => { const s = frameAt(t).swarm, m = k => s.reduce((v, d) => v + d.p[k], 0) / s.length, az = -1.74 + 0.14 * u; return [m(0) - 0.36 * Math.sin(az), m(1) + 0.36 * Math.cos(az), 1.30 - 0.15 * u, 1.36, az, 0, 0, 92]; };
 const CAR = [-3.73, -2.3];
@@ -119,7 +119,7 @@ const stage = {
     line('outcome', 'code', 121, 121.4, LINES, null, { grid: true, sensors: false }, { result: 'fire' }),
   ],
   fence: [
-    line('walk', 'code', 128.5, 137, WALK, walker),
+    line('walk', 'code', 134.4, 137.3, WALK, walker),
     line('points', 'code', 141.5, 144, YARD, walker),
     line('compare', 'code', 144, 147, YARD, walker),
     line('photo', 'code', 147, 152, YARD, walker),
@@ -258,7 +258,7 @@ function mapUpdate(f) {
   if (L.tracks && f.person && SIM.alarmAt != null && S.t >= SIM.alarmAt) {
     const no = S.t >= INSIDE;
     M.mark('person', `<span class="g"></span><span class="l">${no ? 'Not staff' : 'Unknown person'}<small>${no ? 'face matches nobody on the list' : 'walking by the fence'}</small></span>`, 'hostile walker' + (f.person.held ? '' : ' pulse'));
-    M.placeMark('person', f.person.p[0], f.person.p[1], 15);
+    M.placeMark('person', f.person.p[0], f.person.p[1], 25);
   }
   // friendlies
   for (const d of L.clean ? [] : f.drones) {

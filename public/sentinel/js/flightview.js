@@ -3,6 +3,7 @@
 // All of it reads the same moment `t`, so the three always agree.
 
 import * as THREE from './vendor/three.module.min.js';
+import { loadPeople, someone, stride, gait, SKIN } from './people.js';
 import { fly, scan, at, rng, BOXES, TANKS, POLES, TREES, WIRES, FENCE, GUARD, guardAt, personAt, LENGTH, DT, KEEP } from './drone.js';
 
 const FT = 3.28084, MPH = 2.23694;
@@ -99,41 +100,23 @@ const thermal = (body = '') => new THREE.ShaderMaterial({
       gl_FragColor = vec4(mix(h, 0.27, 1.0 - exp(-d * 0.011)), 0.0, 0.0, 1.0); }`,
 });
 
-// A person made of rounded parts that swing while they walk or run.
-function figure(warm = 0) {
-  const g = new THREE.Group(), mat = thermal(`float cloth = step(h, 0.85), a = atan(vL.x, vL.z);
-    float fold = fb(vec2(a * 1.6 + vL.y * 5.0, vL.y * 13.0)) - 0.47, soft = fb(vL.xy * 5.0 + 3.0) - 0.47;
-    h += cloth * (0.07 + fold * 0.22 + soft * 0.12); h *= mix(0.86, 0.66, cloth) + mix(0.16, 0.38, cloth) * pow(dot(n, v), 0.8); h -= cloth * 0.06 * max(n.y, 0.0);`), parts = {};
-  const part = (geo, h) => { const n = geo.attributes.position.count; geo.setAttribute('heat', new THREE.BufferAttribute(new Float32Array(n).fill(h + warm), 1)); geo.setAttribute('rough', new THREE.BufferAttribute(new Float32Array(n), 1)); return new THREE.Mesh(geo, mat); };
-  const cap = (r, l, h, r2 = r) => { const c = new THREE.CapsuleGeometry(r, l, 5, 12); const p = c.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.5 - p.getY(i) / (l + 2 * r), s = 1 + (r2 / r - 1) * k; p.setX(i, p.getX(i) * s); p.setZ(i, p.getZ(i) * s); } c.computeVertexNormals(); return part(c.translate(0, -l / 2, 0), h); };
-  const joint = (x, y, z, to) => { const j = new THREE.Group(); j.position.set(x, y, z); to.add(j); return j; };
-  const hips = parts.hips = joint(0, 0.94, 0, g), chest = parts.chest = joint(0, 0.06, 0, hips);
-  // a loose jacket: narrow at the neck, wide at the shoulders, open over the hips
-  const cut = [[0.05, 0.6], [0.075, 0.545], [0.16, 0.525], [0.235, 0.485], [0.24, 0.41], [0.212, 0.28], [0.2, 0.14], [0.205, 0], [0.216, -0.13], [0.2, -0.16], [0.12, -0.15]].reverse().map(([x, y]) => new THREE.Vector2(x, y));
-  chest.add(part(new THREE.LatheGeometry(new THREE.SplineCurve(cut).getPoints(36), 28).scale(1.06, 1, 0.68), 0.6));
-  chest.add(part(new THREE.CapsuleGeometry(0.1, 0.17, 6, 14).scale(1.3, 1, 0.75).translate(0, 0.29, -0.19), 0.34)); // a cold backpack
-  for (const s of [-0.11, 0.11]) chest.add(part(new THREE.TorusGeometry(0.17, 0.016, 5, 16, 2.6).rotateY(Math.PI / 2).rotateX(-0.2).translate(s, 0.33, 0.0), 0.34));
-  hips.add(part(new THREE.SphereGeometry(0.17, 14, 10).scale(1, 0.8, 0.8).translate(0, -0.03, 0), 0.54));
-  const head = parts.head = joint(0, 0.61, 0.01, chest);
-  head.add(part(new THREE.CapsuleGeometry(0.055, 0.08, 4, 10), 0.9)); head.add(part(new THREE.SphereGeometry(0.112, 18, 14).scale(0.88, 1.12, 1).translate(0, 0.14, 0.015), 1.0));
-  head.add(part(new THREE.SphereGeometry(0.142, 20, 14, 0, 6.3, 0, 1.95).scale(0.88, 1.1, 1.02).rotateX(-0.95).translate(0, 0.15, -0.022), 0.56)); // the hood
-  head.add(part(new THREE.TorusGeometry(0.085, 0.05, 8, 18).rotateX(Math.PI / 2).scale(1.1, 0.9, 1).translate(0, -0.005, -0.012), 0.58)); // and its collar
-  for (const [k, s] of [['L', -1], ['R', 1]]) {
-    const arm = parts['arm' + k] = joint(s * 0.215, 0.455, 0, chest); arm.add(cap(0.07, 0.2, 0.6, 0.06)); const fore = parts['fore' + k] = joint(0, -0.28, 0, arm); fore.add(cap(0.063, 0.15, 0.58, 0.056)); fore.add(part(new THREE.SphereGeometry(0.044, 10, 8).scale(0.75, 1.35, 0.6).translate(0, -0.27, 0), 0.95));
-    const leg = parts['leg' + k] = joint(s * 0.095, -0.04, 0, hips); leg.add(cap(0.104, 0.3, 0.55, 0.082)); const shin = parts['shin' + k] = joint(0, -0.43, 0, leg); shin.add(cap(0.08, 0.3, 0.5, 0.07)); shin.add(part(new THREE.CapsuleGeometry(0.052, 0.17, 5, 10).rotateX(Math.PI / 2).scale(0.9, 0.9, 1).translate(0, -0.43, 0.06), 0.4));
-  }
-  return { g, parts };
+// Someone in the night camera: skin glows, cloth is cooler, and the folds of the
+// jacket show because warm air stays in them.
+let bodies = null;
+export const peopleReady = () => loadPeople().then(P => { bodies = P; }).catch(() => {});
+function figure(key, warm = 0) {
+  const g = new THREE.Group(); if (!bodies) return { g };
+  const who = someone(bodies[key], u => new THREE.ShaderMaterial({ uniforms: { ...u, uWarm: { value: warm } }, side: THREE.DoubleSide,
+    vertexShader: `${SKIN} varying float vHeat; varying vec2 vQ; varying vec3 vN, vW, vL; void main(){ vec3 p, s; bend(p, s); vHeat = heat; vQ = uv; vL = position * uSize + uLow; vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * s; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying float vHeat; varying vec2 vQ; varying vec3 vN, vW, vL; uniform sampler2D uLook; uniform float uWarm; ${NOISE}
+      float lum(float b){ return dot(texture2D(uLook, vQ, b).rgb, vec3(0.3, 0.5, 0.2)); }
+      void main(){ if (texture2D(uLook, vQ).a < 0.5) discard; vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.0) n = -n; float d = length(cameraPosition - vW), skin = smoothstep(0.74, 0.86, vHeat);
+        float fold = clamp((sqrt(lum(0.0)) - sqrt(lum(4.0))) * 1.5, -0.13, 0.13), soft = fb(vL.xy * 4.0 + 3.0) - 0.47, core = exp(-pow(length((vL - vec3(0.0, 1.32, 0.0)) * vec3(3.2, 2.1, 1.0)), 2.0)) * 0.10;
+        float h = vHeat + uWarm + mix(fold + soft * 0.13 + core, fold * 0.35, skin); h *= mix(0.62, 0.84, skin) + mix(0.42, 0.18, skin) * pow(dot(n, v), 0.8); h -= (1.0 - skin) * 0.06 * max(n.y, 0.0);
+        gl_FragColor = vec4(mix(h, 0.27, 1.0 - exp(-d * 0.011)), 0.0, 0.0, 1.0); }` }));
+  g.add(who.mesh); return { g, who };
 }
-function stride({ g, parts: P }, p, dir, speed, far, hands = 0) {
-  g.position.copy(V(p[0], p[1], 0)); g.rotation.y = dir;
-  const run = Math.min(1, speed / 3.6), w = far * (speed > 2 ? 2.5 : 3.4), a = Math.min(1, speed / 1.2) * (0.42 + 0.42 * run);
-  for (const [k, s] of [['L', 0], ['R', Math.PI]]) {
-    const q = Math.sin(w + s); P['leg' + k].rotation.x = -q * a; P['shin' + k].rotation.x = Math.max(0.05, Math.cos(w + s)) * a * 1.35 + 0.05;
-    P['arm' + k].rotation.x = q * a * 0.9 * (1 - hands) - hands * 2.65; P['arm' + k].rotation.z = (k === 'L' ? -1 : 1) * (0.1 + hands * 0.28); P['fore' + k].rotation.x = -(0.25 + run * 1.25) * (1 - hands) - hands * 0.5;
-  }
-  P.hips.position.y = 0.93 + Math.abs(Math.cos(w)) * 0.05 * a; P.chest.rotation.x = 0.04 + run * 0.2; P.chest.rotation.y = Math.sin(w) * 0.12 * a; P.head.rotation.x = -run * 0.12;
-}
-
+function put({ g, who }, p, dir, moves) { g.position.copy(V(p[0], p[1], 0)); g.rotation.y = dir; who?.move(moves); }
 const FULL = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 function buildNight(small) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1.5, 0.1, 260); scene.background = new THREE.Color(0.05, 0, 0);
@@ -148,7 +131,7 @@ function buildNight(small) {
   // the wire mesh of the fence
   const mesh = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 vW; void main(){ float d = length(cameraPosition - vW), u = (abs(vW.z) > ${FENCE.y - 0.1} ? vW.x : vW.z); vec2 q = vec2(u + vW.y, u - vW.y) * 9.0, f = abs(fract(q) - 0.5), w = fwidth(q); float l = max(smoothstep(0.07 + w.x, 0.0, 0.5 - f.x), smoothstep(0.07 + w.y, 0.0, 0.5 - f.y)); gl_FragColor = vec4(0.43, 0.0, 0.0, mix(l * 0.85, 0.24, smoothstep(9.0, 26.0, d))); }` });
   for (const [w, x, y, turn] of [[90, 0, 30, 0], [90, 0, -30, 0], [60, 45, 0, 1], [60, -45, 0, 1]]) scene.add(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.4).rotateY(turn * Math.PI / 2).translate(x, 1.2, -y), mesh));
-  const person = figure(), guard = figure(-0.03); scene.add(person.g, guard.g);
+  const person = figure('stranger'), guard = figure('guard', -0.03); scene.add(person.g, guard.g);
   // The picture a thermal camera makes: soft, a little grainy, warm things glow.
   const target = new THREE.WebGLRenderTarget(640, 420, { type: THREE.HalfFloatType, samples: small ? 0 : 4 });
   const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { uPic: { value: target.texture }, uTime: { value: 0 }, uPx: { value: new THREE.Vector2(1 / 640, 1 / 420) } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -167,11 +150,18 @@ function buildNight(small) {
 const aim = [];
 function look(i) {
   if (!aim.length) { let a = [18, 6, 1], v = [0, 0, 0]; for (const s of F.track) { const to = s.mode === 'follow' ? [s.person[0], s.person[1], 1.15] : [12, 6, 1.5]; v = v.map((q, k) => q * 0.86 + (to[k] - a[k]) * 0.021); a = a.map((q, k) => q + v[k]); aim.push([...a]); } }
-  return aim[Math.max(0, Math.min(aim.length - 1, i))];
+  return [0, 1, 2].map(c => { const j = Math.max(0, Math.min(aim.length - 2, Math.floor(i))), u = Math.max(0, Math.min(1, i - j)); return aim[j][c] + (aim[j + 1][c] - aim[j][c]) * u; });
 }
 const heading = (walk, t) => { const a = walk(t - 0.12), b = walk(t + 0.12); return Math.atan2(b[0] - a[0], -(b[1] - a[1])); };
-const gone = []; // how far the person has walked, so the feet match the ground
+const gone = []; // the strides the person has taken, so the feet match the ground
 const FACE_GUARD = 31;
+const blend = (list, k) => { const i = Math.max(0, Math.min(list.length - 2, Math.floor(k))), u = Math.max(0, Math.min(1, k - i)); return list[i] + (list[i + 1] - list[i]) * u; };
+const rounds = []; // the same for the guard, ten times a second
+const guardSpeed = t => { const a = guardAt(t - 0.15), b = guardAt(t + 0.15); return Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3; };
+function guardMoves(t) {
+  if (!rounds.length) for (let k = 0, d = 0; k * 0.1 <= LENGTH; k++) { rounds.push(d); const v = guardSpeed(k * 0.1); d += v * 0.1 / stride(bodies.guard, v); }
+  return gait(bodies.guard, guardSpeed(t), blend(rounds, t * 10), t);
+}
 
 // Where the night camera was drawn last, so the guard's phone can show the same picture.
 let shown = null;
@@ -187,12 +177,12 @@ const count = t => { let lo = 0, hi = pts.length / 5; while (lo < hi) { const m 
 
 export function drawNight(renderer, t, w, h, now, small) {
   prepare(); night ||= buildNight(small); const { scene, cam, person, guard, target, post, screen } = night, s = at(F, t), i = Math.round(t / DT);
-  if (!gone.length) F.track.reduce((d, q) => { d += q.walk * DT; gone.push(d); return d; }, 0);
+  if (!gone.length && bodies) F.track.reduce((d, q) => { d += q.walk * DT / stride(bodies.stranger, q.walk); gone.push(d); return d; }, 0);
   const stop = Math.max(0, Math.min(1, (t - FACE_GUARD) / 1.2)), to = guardAt(t); let dir = heading(personAt, t);
   if (stop) { const g = Math.atan2(to[0] - s.person[0], -(to[1] - s.person[1])); dir += Math.atan2(Math.sin(g - dir), Math.cos(g - dir)) * stop; } if (t < 5) dir = Math.PI; if (t >= 4 && t < 6) dir = Math.PI + (heading(personAt, 6) - Math.PI) * (t - 4) / 2;
-  stride(person, s.person, dir, s.walk * (1 - stop), gone[Math.min(i, gone.length - 1)], stop);
-  guard.g.visible = t > GUARD[0][0]; if (guard.g.visible) { const b = guardAt(t - 0.1), sp = Math.hypot(to[0] - b[0], to[1] - b[1]) / 0.1; stride(guard, to, t < GUARD.at(-1)[0] ? heading(guardAt, t) : Math.atan2(s.person[0] - to[0], -(s.person[1] - to[1])), sp, t * 2.2); }
-  const a = look(i), v0 = at(F, t - 0.25).v, v1 = at(F, t + 0.25).v, shake = 0.02;
+  const up = stop * stop * (3 - 2 * stop); if (bodies) put(person, s.person, dir, [...gait(bodies.stranger, s.walk, blend(gone, t / DT), t).map(m => [m[0], m[1] * (1 - up), m[2]]), ['up', up, t]]);
+  guard.g.visible = t > GUARD[0][0]; if (guard.g.visible && bodies) put(guard, to, t < GUARD.at(-1)[0] ? heading(guardAt, t) : Math.atan2(s.person[0] - to[0], -(s.person[1] - to[1])), guardMoves(t));
+  const a = look(t / DT), v0 = at(F, t - 0.25).v, v1 = at(F, t + 0.25).v, shake = 0.02;
   cam.aspect = w / h; cam.fov = 42; cam.position.copy(V(...s.p)); cam.position.y += Math.sin(t * 5.1) * 0.015; cam.up.set(0, 1, 0); cam.lookAt(V(...a));
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), side = (v1[0] - v0[0]) * right.x - (v1[1] - v0[1]) * right.z; cam.rotateZ(-side * 0.055 + Math.sin(t * 2.3) * shake * 0.4); cam.rotateX(Math.sin(t * 3.7) * 0.003); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   const pw = small ? 420 : 720, ph = Math.round(pw * h / w); if (target.width !== pw || target.height !== ph) { target.setSize(pw, ph); post.material.uniforms.uPx.value.set(1 / pw, 1 / ph); }

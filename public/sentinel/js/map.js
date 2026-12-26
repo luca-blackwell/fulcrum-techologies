@@ -10,6 +10,7 @@ import { DEVICES } from './world.js';
 import { loadGround, groundMaterial, outerMesh, skyMesh, lampPoints } from './ground.js';
 import * as Blaze from './blaze.js';
 import { siteTextures, buildPlant, buildSteam, droneModel, personModel } from './plant.js';
+import { loadPeople, stride, gait } from './people.js';
 import * as Post from './post.js';
 
 export const EX = 1.6; // vertical exaggeration, the same as in the shadows of ground.js
@@ -136,17 +137,23 @@ function stepDrones(ts) {
 }
 
 // Someone on foot. Drawn bigger than life, or nobody would find them from up here.
-let someone = null;
+let walker = null;
+export const peopleReady = () => loadPeople().then(P => { if (!walker) { walker = { m: personModel(P.stranger), body: P.stranger, at: null, way: 0, steps: 0, speed: 0, rest: 1, still: 0 }; walker.m.visible = false; scene.add(walker.m); } }).catch(() => {});
 export function setPerson(p) {
-  if (!someone) { if (!p) return; someone = { m: personModel(), at: null, way: 0, steps: 0 }; scene.add(someone.m); }
-  someone.m.visible = !!p; if (!p) { someone.at = null; return; }
-  if (someone.at) { const dx = p[0] - someone.at[0], dy = p[1] - someone.at[1], d = Math.hypot(dx, dy); if (d > 1e-6 && d < 0.2) { someone.want = Math.atan2(dx, -dy); someone.steps += d; } }
-  someone.at = p;
+  if (!walker) return;
+  walker.m.visible = !!p; if (!p) { walker.at = null; return; }
+  if (!walker.at || Math.hypot(p[0] - walker.at[0], p[1] - walker.at[1]) > 0.05) walker.fresh = true;
+  if (walker.at) { const dx = p[0] - walker.at[0], dy = p[1] - walker.at[1], d = Math.hypot(dx, dy); if (d > 1e-7 && d < 0.05) { walker.want = Math.atan2(dx, -dy); if (walker.fresh) { walker.way = walker.want; walker.rest = 0; walker.speed = 1.2; walker.fresh = false; } walker.gone = (walker.gone || 0) + d; } }
+  walker.at = p;
 }
 function stepPerson(dt) {
-  if (!someone?.at) return; const { m } = someone, far = Math.hypot(camera.position.x - someone.at[0], camera.position.z + someone.at[1]), size = Math.min(0.030, Math.max(0.004, far * 0.052));
-  const turn = ((someone.want ?? 0) - someone.way + Math.PI * 3) % (Math.PI * 2) - Math.PI; someone.way += turn * Math.min(1, dt * 7);
-  m.position.copy(v3(someone.at[0], someone.at[1], 0.4)); m.scale.setScalar(size); m.rotation.y = someone.way; m.userData.walk(someone.steps / size * 5.2);
+  if (!walker?.at) return; const { m } = walker, who = m.userData.who, far = Math.hypot(camera.position.x - walker.at[0], camera.position.z + walker.at[1]), size = Math.min(0.030, Math.max(0.004, far * 0.095)), k = who.tall / size;
+  const meters = (walker.gone || 0) * k; walker.gone = 0; if (dt > 0) walker.speed += (meters / dt - walker.speed) * Math.min(1, dt * 9);
+  // Slows down into standing, instead of freezing in the middle of a step.
+  walker.steps += meters / stride(walker.body, Math.min(1.7, walker.speed)); const rest = walker.speed < 0.25 ? 1 : 0; walker.rest += (rest - walker.rest) * Math.min(1, dt * 6); walker.still = walker.rest > 0.05 ? walker.still + dt : 0;
+  const turn = ((walker.want ?? 0) - walker.way + Math.PI * 3) % (Math.PI * 2) - Math.PI; walker.way += turn * Math.min(1, dt * 4.5);
+  m.position.copy(v3(walker.at[0], walker.at[1], 0.4)); m.scale.setScalar(1 / k); m.rotation.y = walker.way;
+  who.move([...gait(walker.body, Math.min(1.7, Math.max(0.7, walker.speed)), walker.steps, 0).map(([a, s, n]) => [a, s * (1 - walker.rest), n]), ['still', walker.rest, 1 + walker.still]]);
 }
 
 // ---------- quality: a first guess from the device, then adapt to real frame times ----------

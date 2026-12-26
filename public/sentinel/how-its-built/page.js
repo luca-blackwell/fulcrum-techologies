@@ -29,7 +29,7 @@ for (const [id, title, cards] of GROUPS) {
 }
 
 load().catch(() => {}); // the live cards wait for it by themselves
-Air.prepare();
+Air.prepare(); await Air.peopleReady();
 mode.live = true; // here the networks really run
 await Promise.all([loadTerrain(), loadAI()]);
 run();
