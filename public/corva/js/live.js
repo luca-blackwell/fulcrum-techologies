@@ -30,12 +30,17 @@ const url = (id) => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${locati
 
 // Join (or create, with init) a session. Resolves once the server has sent the
 // session's events, rejects if it can't be reached in time.
-export function join(id, { kind = 'desktop', init = null, timeout = 4000 } = {}) {
-  L.room = id; L.kind = kind;
+// tries: how many times to connect before giving up, all within the timeout.
+export function join(id, { kind = 'desktop', init = null, timeout = 4000, tries = 1 } = {}) {
+  L.room = id; L.kind = kind; L.closing = false; L.retry = 0;
   try { L.pending = JSON.parse(localStorage.getItem(PKEY()) || '[]'); } catch { L.pending = []; }
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => { reject(new Error('timeout')); }, timeout);
-    open(init, (ok, err) => { clearTimeout(t); ok ? resolve(L.meta) : reject(err); });
+    const attempt = () => open(init, (ok, err) => {
+      if (!ok && err?.message === 'closed' && --tries > 0) { clearTimeout(L.timer); L.timer = setTimeout(attempt, 600); return; }
+      clearTimeout(t); ok ? resolve(L.meta) : reject(err);
+    });
+    attempt();
   });
 }
 
@@ -47,10 +52,12 @@ function open(init, first) {
   L.ws = ws;
   const t0 = performance.now();
   ws.onopen = () => {
+    if (L.ws !== ws) return;
     ws.send(JSON.stringify({ type: 'hello', kind: L.kind, init }));
     trace('net', `Connected to live session ${L.room} in ${Math.round(performance.now() - t0)} ms`);
   };
   ws.onmessage = (m) => {
+    if (L.ws !== ws) return; // left this session already
     let msg; try { msg = JSON.parse(m.data); } catch { return; }
     if (msg.type === 'welcome') {
       L.meta = msg.meta; L.head = msg.head || null; L.devices = msg.devices || L.devices; L.retry = 0;
@@ -92,11 +99,11 @@ function open(init, first) {
     if (L.ws !== ws) return;
     L.ws = null;
     if (L.closing || L.state === 'ended') return;
-    first?.(false, new Error('closed')); first = null;
     setState('offline');
     trace('net', 'Connection to the live session dropped. Changes are kept on this device until it comes back.');
     const wait = Math.min(10000, 800 * 2 ** L.retry++);
     L.timer = setTimeout(() => open(null), wait);
+    first?.(false, new Error('closed')); first = null;
   };
 }
 
@@ -125,13 +132,21 @@ export function sendRaw(obj) { if (L.ws?.readyState === 1 && L.state === 'live')
 
 export function resetRoom() { if (L.ws?.readyState === 1) L.ws.send(JSON.stringify({ type: 'reset' })); else location.reload(); }
 export function leave({ end = false } = {}) {
-  L.closing = true;
-  if (end && L.ws?.readyState === 1) L.ws.send(JSON.stringify({ type: 'end' }));
-  setTimeout(() => L.ws?.close(), end ? 150 : 0);
+  const ws = L.ws;
+  L.closing = true; L.ws = null;
+  clearTimeout(L.timer); clearInterval(pingT); // no retry may outlive the session
+  if (end && ws?.readyState === 1) ws.send(JSON.stringify({ type: 'end' }));
+  setTimeout(() => ws?.close(), end ? 150 : 0);
   localStorage.removeItem(PKEY());
   Object.keys(localStorage).filter((k) => L.room && k.endsWith(L.room)).forEach((k) => localStorage.removeItem(k));
   sessionStorage.removeItem('corva-room');
-  L.room = null; setState('off');
+  L.room = null; L.pending = []; L.devices = { phone: 0, desktop: 0 }; setState('off');
+}
+
+// Can this address hold a live session right now? Preview addresses can't, so
+// the app only offers the phone where the answer is yes.
+export async function available() {
+  try { return (await fetch('/api/live', { cache: 'no-store', signal: AbortSignal.timeout(8000) })).status === 204; } catch { return false; }
 }
 
 // The real network on a phone: drop the socket straight away when the phone

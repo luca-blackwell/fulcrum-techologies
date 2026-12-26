@@ -18,7 +18,7 @@ The site counts daily totals and nothing about the visitor: no cookie, no id. `p
 
 ## Live demo server
 
-`src/worker.js` serves the static site and one API route, `/api/room/:id`, a WebSocket backed by a Durable Object (`Room`) that holds one live demo session. It lets a visitor's phone and desktop share the demo. Sessions delete themselves after 24 hours. Run it locally with `npx wrangler dev`.
+`src/worker.js` serves the static site and one API route, `/api/room/:id`, a WebSocket backed by a Durable Object (`Room`) that holds one live demo session. It lets a visitor's phone and desktop share the demo. Sessions delete themselves after 24 hours. `/api/live` answers 204 when sessions work at that address. Corva shows its "On your phone" button only then, so preview addresses don't have it. Run it locally with `npx wrangler dev`.
 
 ## The guide
 

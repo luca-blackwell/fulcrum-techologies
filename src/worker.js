@@ -51,6 +51,9 @@ export default {
       if (!(await limit(env, req, 'connect', 60, 600))) return text('Too many connections, try again in a few minutes', 429);
       return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
     }
+    if (url.pathname === '/api/live') { // Corva asks this before it offers the phone button
+      try { return new Response(null, { status: (await env.ROOMS.get(env.ROOMS.idFromName('ready')).ready()) ? 204 : 503, headers: API_HEADERS }); } catch { return text('Live sessions are not available here', 503); }
+    }
     const a = url.pathname.match(APPROVAL); // Lineshaft: a second signature, see approvals.js
     if (a) {
       if (req.headers.get('Upgrade') !== 'websocket') return text('Expected a WebSocket', 426);
@@ -165,6 +168,9 @@ export class Room extends DurableObject {
     pair[1].serializeAttachment({ kind: 'desktop', hello: false });
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
+
+  /** Answers only if live sessions work at this address. */
+  ready() { return true; }
 
   // One message at a time, so the hash chain is built in a single order.
   webSocketMessage(ws, raw) { return (this.q = this.q.then(() => this.handle(ws, raw)).catch(() => {})); }
