@@ -195,7 +195,9 @@ export function warmUp() {
 
 // The ridge camera's eight pictures, and the faces: three on staff, the stranger, the photo at the door.
 const RIDGE = Vision.tower('tower', 8), RIDGE_LINE = 0.5, FACES = Vision.faces('people', Faces.PEOPLE, 0.76);
-const EDGES = once(() => Array.from({ length: 8 }, (_, k) => { const v = Array.from({ length: 56 * 56 }, (_, i) => FACES.yard.edges[i * 32 + k * 4]), hi = Math.max(...v, 0.01); return bitmap(v, 56, 56, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); }));
+// A computer-made face, turned a little to both sides (tools/sentinel-models/face/turn.py), and points on it with their depth.
+const HEAD = Vision.sheet('head', 300, 300, 7, 21), HEAD_POINTS = [[0.316, 0.447, 0.083], [0.428, 0.458, 0.126], [0.566, 0.454, 0.124], [0.674, 0.449, 0.09], [0.376, 0.43, 0.106], [0.616, 0.427, 0.11], [0.282, 0.407, 0.063], [0.428, 0.408, 0.132], [0.52, 0.408, 0.148], [0.715, 0.411, 0.066], [0.499, 0.454, 0.172], [0.499, 0.515, 0.196], [0.499, 0.565, 0.198], [0.428, 0.576, 0.124], [0.569, 0.573, 0.125], [0.392, 0.689, 0.076], [0.599, 0.689, 0.08], [0.497, 0.666, 0.11], [0.497, 0.727, 0.087], [0.253, 0.576, 0.007], [0.736, 0.576, 0.021], [0.307, 0.738, -0.018], [0.685, 0.738, -0.01], [0.5, 0.853, -0.006]];
+const EDGES = once(() => Array.from({ length: 8 }, (_, k) => { const v = Array.from(FACES.yard.edges[k]), hi = Math.max(...v, 0.01); return bitmap(v, 56, 56, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); }));
 // The thermal clip: 48 pictures, 4.8 seconds of real video.
 const HEAT = Vision.clip('thermal', 48), KIND = [RED, BLUE, GREEN, PINK], VID = 236 / 256;
 const at = now => 2 + Math.floor(now / 140) % (HEAT.count - 2);
@@ -205,6 +207,8 @@ const video = i => { rect(0, 0, W, HH, '#0b0d11'); HEAT.sheet.draw(g, i, 0, 0, 3
 const box = (d, c, label) => { const x = d.x * VID, y = d.y * VID, w = Math.max(16, d.w * VID), h = Math.max(14, d.h * VID); g.strokeStyle = c; g.lineWidth = 1.6; g.strokeRect(x - w / 2, y - h / 2, w, h); if (label) text(label, x > 230 ? x - w / 2 - 5 : x + w / 2 + 5, y + 4, c, 11.5, x > 230 ? 'right' : 'left', true); };
 
 // The real thermal video, for the big picture beside the map: the frame and what the network found.
+/** What the networks answered, to save it (tools/sentinel-models/answers.mjs). */
+export const answers = async () => { HEAT.start(); RIDGE.start(); FACES.start(); while (!HEAT.done || !RIDGE.done || !FACES.yard) await new Promise(r => setTimeout(r, 200)); return { heat: HEAT.seen, ridge: RIDGE.seen, yard: FACES.yard }; };
 export const thermal = now => ({ ...read(now), sheet: HEAT.sheet });
 
 // ---------- live data ----------
@@ -462,7 +466,7 @@ export const CARDS = {
     say: 'The picture is cut into 320 patches. For its answer about one patch, the network asks all the others how much they matter, and mixes them in. This is the transformer, the same idea as in language models.',
     draw({ now }) {
       const { i, r } = read(now); video(i); if (!r?.list.length) return;
-      const d = r.list[0], from = Math.min(15, d.y / 16 | 0) * 20 + Math.min(19, d.x / 16 | 0), row = r.attention.subarray(from * 320, from * 320 + 320), top = Math.max(...row), s = 16 * VID;
+      const d = r.list[0], from = Math.min(15, d.y / 16 | 0) * 20 + Math.min(19, d.x / 16 | 0), row = r.row, top = Math.max(...row), s = 16 * VID;
       const best = [...row.keys()].sort((a, b) => row[b] - row[a]).slice(0, 12), mid = k => [(k % 20 + 0.5) * s, ((k / 20 | 0) + 0.5) * s];
       row.forEach((v, k) => rect((k % 20) * s, (k / 20 | 0) * s, s - 0.6, s - 0.6, `rgba(255,181,71,${0.6 * v / top})`));
       best.forEach(k => line([mid(from), mid(k)], 'rgba(255,181,71,.45)', 1)); box(d, KIND[d.kind]);
@@ -824,8 +828,8 @@ export const CARDS = {
       FACES.sheet.draw(g, 15, 14, 48, 118, 118); text('the night camera', 14, 38, INK, 11.5);
       if (!r) return text('the network is loading', 14, 186, GRAY, 11);
       EDGES().forEach((m, k) => { g.globalAlpha = Math.min(1, Math.max(0.1, v * 4 - k / 6)); picture(m, 146 + (k % 2) * 40, 48 + (k / 2 | 0) * 40, 38, 38); }); g.globalAlpha = 1; text('first layer', 146, 38, INK, 11.5);
-      const top = Math.max(...r.seen.slice(24 * 49, 25 * 49)), s = 118 / 7;
-      for (let k = 0; k < 49; k++) rect(14 + (k % 7) * s, 48 + (k / 7 | 0) * s, s, s, `rgba(255,181,71,${0.55 * v * r.seen[24 * 49 + k] / top})`);
+      const top = Math.max(...r.seen), s = 118 / 7;
+      for (let k = 0; k < 49; k++) rect(14 + (k % 7) * s, 48 + (k / 7 | 0) * s, s, s, `rgba(255,181,71,${0.55 * v * r.seen[k] / top})`);
       r.list.slice(0, Math.ceil(256 * Math.max(0, v * 1.4 - 0.4))).forEach((q, i) => { const c = Math.max(-1, Math.min(1, q * 7)); rect(240 + (i % 16) * 11.6, 48 + (i / 16 | 0) * 9.8, 10, 8.2, c > 0 ? `rgba(124,196,255,${0.1 + c * 0.9})` : `rgba(255,181,71,${0.1 - c * 0.9})`); }); text('256 numbers', 240, 38, INK, 11.5);
       text('Amber on the face: where the last layer looks. This person was made by a computer.', 14, 224, GRAY, 10.5);
     },
@@ -855,10 +859,16 @@ export const CARDS = {
     title: 'Face: a person or a photo', span: [149, 152], file: 'faces.js',
     say: 'The nose sticks out, so when a real head turns, it moves against the eyes. Paper is flat, so everything moves together. And paper never blinks.',
     draw({ now }) {
-      const s = Faces.PEOPLE[2].shape, a = Math.sin(now / 850) * 0.28, blink = now % 2600 > 2470;
-      Faces.drawFace(g, s, 112, 104, 72, { turn: a, blink, dots: true });
-      g.save(); g.translate(328, 104); g.scale(Math.cos(a * 1.8), 1); rect(-80, -94, 160, 188, '#d9d9d9'); rect(-72, -86, 144, 172, '#5a5d61'); Faces.drawFace(g, s, 0, 0, 58, { flat: true, dots: true, color: AMBER }); g.restore();
-      text('a real head', 112, 216, GREEN, 12, 'center'); text('the photo at the door', 328, 216, RED, 12, 'center');
+      if (!HEAD.ready) return text('the picture is loading', 14, 30, INK, 11.5);
+      // From side to side, with a short rest at each end.
+      const turn = Math.max(-1, Math.min(1, Math.sin(now / 1100) * 1.25)), soft = turn * (1.5 - 0.5 * turn * turn), at = (soft + 1) / 2 * 20, i = Math.floor(at), w = 190, y0 = 10;
+      const points = (x, y, size, deep, c) => { for (const [px, py, pz] of HEAD_POINTS) dot(x + (px + (deep ? pz * Math.sin(soft * 0.40) : 0)) * size, y + py * size, 1.9, c); };
+      g.save(); g.beginPath(); g.roundRect(14, y0, w, w, 12); g.clip(); HEAD.draw(g, i, 14, y0, w, w); if (at > i) { g.globalAlpha = at - i; HEAD.draw(g, i + 1, 14, y0, w, w); g.globalAlpha = 1; } g.restore();
+      points(14, y0, w, true, BLUE);
+      // The same picture on paper: it is held up and turned, and stays flat.
+      g.save(); g.translate(331, y0 + w / 2); g.transform(Math.cos(soft * 0.62), Math.sin(soft * 0.62) * 0.09, 0, 1, 0, 0); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 16; g.shadowOffsetY = 6; rect(-86, -95, 172, 190, '#ece9e2'); g.shadowColor = 'transparent';
+      HEAD.draw(g, 10, -78, -87, 156, 156); const s = g.createLinearGradient(-86, 0, 86, 0); s.addColorStop(0, `rgba(0,0,0,${0.16 + 0.12 * soft})`); s.addColorStop(1, `rgba(0,0,0,${0.16 - 0.12 * soft})`); g.fillStyle = s; g.fillRect(-86, -95, 172, 190); points(-78, -87, 156, false, AMBER); g.restore();
+      text('a real head: the nose moves', 14 + w / 2, 221, GREEN, 12, 'center'); text('a photo: it all moves together', 331, 221, RED, 12, 'center');
     },
     live() { const s = Faces.PEOPLE[2].shape; return facts({ 'nose moves, real head': `${n0(Faces.turnShift(s, 0.25, false) * 100)}%`, 'nose moves, photo': `${n0(Faces.turnShift(s, 0.25, true) * 100)}%`, 'needed': `${n0(Faces.LIVE * 100)}%` }); },
     code: () => source(Faces.turnShift),
@@ -931,6 +941,7 @@ export function mountCard(el, id, { long = false } = {}) {
     id,
     part(p) { el.dataset.part = p; },
     draw(t, u, now = performance.now()) {
+      if (!cv.clientWidth) return; // out of sight, as on a phone while the map is up
       const k = Math.min(3, (devicePixelRatio || 1) * Math.max(1, cv.clientWidth / W));
       if (cv.width !== Math.round(W * k)) { cv.width = Math.round(W * k); cv.height = Math.round(HH * k); }
       g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, HH);

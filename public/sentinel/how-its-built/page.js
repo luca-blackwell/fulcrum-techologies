@@ -2,6 +2,7 @@
 // one loops over its own minutes of the night. Nothing to set, nothing to press.
 
 import { loadTerrain } from '../js/terrain.js';
+import { mode } from '../js/vision.js';
 import { run } from '../js/engine.js';
 import { CARDS, mountCard, forecast, loadAI, sealTonight, paintCode } from '../js/how.js';
 import { load } from '../js/live.js';
@@ -29,6 +30,7 @@ for (const [id, title, cards] of GROUPS) {
 
 load().catch(() => {}); // the live cards wait for it by themselves
 Air.prepare();
+mode.live = true; // here the networks really run
 await Promise.all([loadTerrain(), loadAI()]);
 run();
 forecast();

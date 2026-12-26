@@ -6,7 +6,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { SIZE, G } from './terrain.js';
 import { WIND } from './fire.js';
-import { NOISE } from './ground.js';
+import { NOISE, noise } from './ground.js';
 
 const LG = 128, light = new Uint8Array(LG * LG * 4), F = 256; // F: places the flames can stand on
 export const lightTex = new THREE.DataTexture(light, LG, LG, THREE.RGBAFormat); lightTex.magFilter = lightTex.minFilter = THREE.LinearFilter; lightTex.needsUpdate = true;
@@ -16,7 +16,7 @@ const hash = i => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s 
 function sprites(n, from, uniforms, vs, fs, blending) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const id = new Float32Array(n); for (let i = 0; i < n; i++) id[i] = i; g.setAttribute('id', new THREE.InstancedBufferAttribute(id, 1)); g.instanceCount = n;
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending, uniforms: { uTime: { value: 0 }, uFrom: { value: from }, uCount: { value: 0 }, ...uniforms }, vertexShader: vs, fragmentShader: fs });
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending, uniforms: { uTime: { value: 0 }, uFrom: { value: from }, uCount: { value: 0 }, tNoise: noise, ...uniforms }, vertexShader: vs, fragmentShader: fs });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; return mesh;
 }
 

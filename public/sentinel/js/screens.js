@@ -18,9 +18,12 @@ const narrow = () => innerWidth < 820 && innerHeight > 500, tight = () => narrow
 let name = 'map', now = { t: 0, u: 0 };
 export const current = () => name;
 
+/** A cut goes through a short moment of dark, like in a film. */
+export function veil() { let v = $('#veil'); if (!v) { v = document.createElement('div'); v.id = 'veil'; $('#app').append(v); } v.getAnimations().forEach(a => a.cancel()); v.animate([{ opacity: 1 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }); }
+
 /** Shows one screen. `o` says what is on it. */
 export function show(next, o = {}) {
-  const was = name; name = next; $('#app').dataset.scene = next; $('#result').hidden = true;
+  const was = name; name = next; if (was !== next && !(was === 'globe' && next === 'dive') && !(was === 'dive' && next === 'map')) veil(); $('#app').dataset.scene = next; $('#result').hidden = true;
   if (next !== 'sea' && was === 'sea') $('#map').style.cssText = '';
   if (next === 'globe') { Globe.pinsEl().style.opacity = 1; Globe.show({ warnings: 0, heat: 1, pins: true, reach: false, names: null, sats: true, light: false, lift: narrow() ? 0 : 84, still: false, ...o }); M.setStage({ draw: globe }); hud(o.hud); }
   else if (next === 'dive') { Globe.show({ warnings: 0, heat: 0, reach: false, sats: false, names: p => (p.s === SITES[0] ? `${SITES[0].name}<small>power plant</small>` : ''), still: true }); M.put(0, 0, 26, 0.0001, 0); M.setStage({ map: true, draw: dive }); }
@@ -76,6 +79,8 @@ function flight({ renderer, w, h, now: ms, small, dpr }) {
 }
 let tagged = '';
 function tags(a, b, state, cls) { const k = [a, b, state].join(); if (k === tagged) return; tagged = k; $('.v.cam .tags').innerHTML = a.map((s, i) => `<b class="${i ? 'dim' : ''}">${s}</b>`).join('') + `<b class="state ${cls}">${state}</b>`; $('.v.pts .tags').innerHTML = b.map((s, i) => `<b class="${i ? 'dim' : ''}">${s}</b>`).join(''); }
+/** The flight, worked out in advance. */
+export const ready = () => Air.prepare();
 export function warm() { return Air.more(innerWidth < 820 ? 24 : 12, innerWidth < 820 ? 110 : undefined); }
 
 // ---------- the heat camera at the coast ----------

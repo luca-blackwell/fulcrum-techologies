@@ -3,7 +3,7 @@
 
 import * as THREE from './vendor/three.module.min.js';
 import { FENCE, GRID } from './world.js';
-import { MOON, NOISE, SKY, HAZE } from './ground.js';
+import { MOON, NOISE, SKY, HAZE, noise } from './ground.js';
 
 const BOX = { x: -4.96, y: -1.20, w: 1.04, h: 0.82 }, PX = 1024, PY = 808;
 const rnd = (() => { let s = 9; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
@@ -56,7 +56,7 @@ function builder(Y, EX) {
 }
 
 // 0 metal and concrete, 1 a wall with windows, 2 a light, 3 a wall of steel sheets
-const material = (site, rim = 0) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: { value: 0 }, uRim: { value: rim }, tLight: { value: site.light }, uSite: { value: site.box } },
+const material = (site, rim = 0) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { tNoise: noise, uTime: { value: 0 }, uRim: { value: rim }, tLight: { value: site.light }, uSite: { value: site.box } },
   vertexShader: 'attribute vec3 col; attribute float look; varying vec3 vC, vN, vP; varying float vK; void main(){ vC = col; vK = look; vN = normalize(mat3(modelMatrix) * normal); vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
   fragmentShader: `precision highp float; varying vec3 vC, vN, vP; varying float vK; uniform float uTime, uRim; uniform sampler2D tLight; uniform vec4 uSite; ${NOISE}${SKY}${HAZE}
     void main(){ vec3 n = normalize(vN), alb = vC; if (dot(n, cameraPosition - vP) < 0.0) n = -n; float along = (abs(n.x) > abs(n.z) ? vP.z : vP.x) * 1000.0, y = vP.y * 625.0; vec3 glow = vec3(0.0);
@@ -110,7 +110,7 @@ export function buildPlant(Y, EX, site) {
 export function buildSteam(Y, wind, tier) {
   const n = tier > 1 ? 90 : 44, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const from = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const stack = i % 9 === 0, c = stack ? STACKS[(i / 9) % 2] : CELLS[i % CELLS.length]; from.set([c[0], Y(c[0], c[1], stack ? 62 : 15), -c[1], rnd()], i * 4); } g.setAttribute('from', new THREE.InstancedBufferAttribute(from, 4)); g.instanceCount = n;
-  const a = (wind + 180) * Math.PI / 180, mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)) } },
+  const a = (wind + 180) * Math.PI / 180, mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tNoise: noise, uTime: { value: 0 }, uWind: { value: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)) } },
     vertexShader: 'attribute vec4 from; uniform float uTime; uniform vec3 uWind; varying vec2 vQ; varying float vU, vS; void main(){ vQ = position.xy; vS = from.w; vU = fract(uTime / 9.0 + from.w); vec3 p = from.xyz + uWind * vU * vU * 0.13 + vec3(0.0, 0.055 * (1.0 - exp(-vU * 2.6)), 0.0); vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += position.xy * (0.007 + 0.030 * vU) * (0.7 + 0.6 * vS); gl_Position = projectionMatrix * mv; }',
     fragmentShader: `precision highp float; varying vec2 vQ; varying float vU, vS; uniform float uTime; ${NOISE} void main(){ float r = length(vQ); if (r > 1.0) discard; float n = fbm(vQ * 1.8 + vS * 30.0 - vec2(0.0, uTime * 0.2)); float a = smoothstep(1.0, 0.1, r + (n - 0.47) * 1.4) * smoothstep(0.0, 0.08, vU) * (1.0 - vU); vec3 c = mix(vec3(0.42, 0.31, 0.19), vec3(0.10, 0.135, 0.20), smoothstep(0.0, 0.35, vU)); gl_FragColor = vec4(c, a * 0.40); }` })); mesh.frustumCulled = false; mesh.renderOrder = 6; return mesh;
 }
@@ -122,4 +122,16 @@ export function droneModel(lamp, body = '#59636d') {
   const site = { light: new THREE.DataTexture(new Uint8Array(4), 1, 1), box: new THREE.Vector4(99, 99, 1, 1) }; site.light.needsUpdate = true; T.add(new THREE.Mesh(B.done(), material(site, 1)));
   const disc = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 } }, vertexShader: 'varying vec2 vQ; void main(){ vQ = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vQ; uniform float uTime; void main(){ float r = length(vQ), a = atan(vQ.y, vQ.x); float b = pow(abs(cos(a - uTime * 31.0)), 14.0); gl_FragColor = vec4(vec3(0.42, 0.52, 0.66), (0.05 + 0.22 * b) * (1.0 - smoothstep(0.93, 1.0, r)) * smoothstep(0.04, 0.12, r)); }' });
   for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) T.add(new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46).rotateX(-Math.PI / 2).translate(i * 0.33, 0.092, j * 0.33), disc)); T.userData.disc = disc; return T;
+}
+
+/** A person, one unit tall, who walks. */
+export function personModel() {
+  const T = new THREE.Group(), look = c => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(c) } }, vertexShader: 'varying vec3 vN, vV; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - p.xyz); gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: `precision highp float; varying vec3 vN, vV; uniform vec3 c; void main(){ vec3 n = normalize(vN); float moon = max(dot(n, vec3(${MOON.toArray().map(v => v.toFixed(3))})), 0.0), rim = pow(1.0 - max(dot(n, vV), 0.0), 2.5); gl_FragColor = vec4(c * (0.30 + 1.1 * moon + 0.35 * max(n.y, 0.0)) + vec3(1.0, 0.74, 0.46) * rim * 0.7, 1.0); }` });
+  const coat = look('#93a0b3'), dark = look('#48525f'), skin = look('#c99a7c'), part = (g, m, x, y, z, up = T) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); up.add(o); return o; }, limb = (x, y, len, r, m) => { const j = new THREE.Group(); j.position.set(x, y, 0); T.add(j); part(new THREE.CapsuleGeometry(r, len, 4, 10), m, 0, -len / 2, 0, j); return j; };
+  part(new THREE.CapsuleGeometry(0.105, 0.21, 6, 14).scale(1.12, 1, 0.78), coat, 0, 0.65, 0); part(new THREE.SphereGeometry(0.105, 14, 10), dark, 0, 0.855, -0.012); part(new THREE.SphereGeometry(0.068, 14, 10), skin, 0, 0.90, 0.028); part(new THREE.SphereGeometry(0.076, 14, 10), dark, 0, 0.915, 0.004);
+  part(new THREE.BoxGeometry(0.17, 0.24, 0.10), dark, 0, 0.67, -0.115); // a backpack
+  const legs = [limb(-0.055, 0.46, 0.38, 0.045, dark), limb(0.055, 0.46, 0.38, 0.045, dark)], arms = [limb(-0.155, 0.77, 0.27, 0.035, coat), limb(0.155, 0.77, 0.27, 0.035, coat)];
+  const shade = part(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 q; void main(){ q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 q; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, 0.62 * smoothstep(1.0, 0.1, length(q))); }' }), 0, 0.02, 0); shade.renderOrder = 2;
+  T.userData.walk = a => { legs[0].rotation.x = Math.sin(a) * 0.52; legs[1].rotation.x = -Math.sin(a) * 0.52; arms[0].rotation.x = -Math.sin(a) * 0.42; arms[1].rotation.x = Math.sin(a) * 0.42; }; return T;
 }

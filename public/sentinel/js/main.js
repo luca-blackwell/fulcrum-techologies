@@ -35,7 +35,7 @@ let dirty = true;
   buildStatics();
   await Globe.build(world); $('#map').append(Globe.pinsEl());
   $('#loading').classList.add('gone');
-  opening();
+  rehearse(); opening();
   requestAnimationFrame(loop);
   guide.open();
   forecast().then(e => { M.setProb(e.prob); dirty = true; });
@@ -49,6 +49,8 @@ let dirty = true;
 // turns and how much closer it comes during the line.
 const YARD = [-4.42, -1.80, 0.95, 1.12, 0.35, -0.10, 0.08], SEA = [-6.0, -1.15, 5.2, 1.02, -1.1, 0.06, 0.05], AREA = [-3.95, -1.85, 2.1, 1.08, -0.75, 0.10, 0.06];
 const FIRE = [3.9, -3.2, 3.5, 1.14, -0.55, 0.10, 0.08], PASS = [2.2, -3.0, 8.5, 1.0, -0.35, 0.06, 0.06], SPREAD = [2.4, -3.1, 6.6, 0.92, -0.35, 0.08, 0.05], LINES = [1.3, -2.4, 8.2, 0.95, -0.25, 0.06, 0.04];
+// Close to whoever walks along the fence.
+const WALK = (u, t) => { const p = frameAt(t).person?.p || [-4.42, -2.1]; return [p[0], p[1] + 0.03, 0.40 - 0.05 * u, 1.16, 0.42 - 0.22 * u]; };
 // Low over the water, right behind the three drones.
 const chase = (u, t) => { const s = frameAt(t).swarm, m = k => s.reduce((v, d) => v + d.p[k], 0) / s.length, az = -1.74 + 0.14 * u; return [m(0) - 0.36 * Math.sin(az), m(1) + 0.36 * Math.cos(az), 1.30 - 0.15 * u, 1.36, az, 0, 0, 92]; };
 const CAR = [-3.73, -2.3];
@@ -60,11 +62,11 @@ const PLANET = { lat: 27, lon: -98, miles: 6400, lean: 8 }, COUNTRY = { lat: 37.
 // One line of the story: which card, which part of it, which minutes of the
 // night to play, and where the camera is.
 function line(id, part, from, to, shot, spot, layers = {}, o = {}) {
-  const fly = u => {
+  const fly = (u, first) => {
     let [x, y, d, tilt, az, turn = 0, push = 0, alt = 0] = typeof shot === 'function' ? shot(u, from + (to - from) * u) : shot; az += turn * (u - 0.5); d *= 1 - push * u;
     const mid = phone() && spot?.(frameAt((from + to) / 2)); if (mid) [x, y] = mid; // a narrow map keeps the thing itself in the middle
     const off = small() || o.sea ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
-    M.aim(x + Math.sin(az) * off, y - Math.cos(az) * off, small() ? d * 1.15 : d, tilt, az, alt);
+    M.aim(x + Math.sin(az) * off, y - Math.cos(az) * off, small() ? d * 1.15 : d, tilt, az, alt, first && !o.swoop && M.isFar(x, y, d));
   };
   return {
     // The light sits on the thing on the map, or on the part of the card she explains.
@@ -75,7 +77,7 @@ function line(id, part, from, to, shot, spot, layers = {}, o = {}) {
       S.spot = spot; S.t = from; S.u = 0; dirty = true;
       Object.assign(S.layers, LAYERS, layers);
       card(id, part, o.sea || o.map);
-      fly(0);
+      M.settle(); fly(0, true);
       await sleep(300); // let the camera arrive
     },
     tick: u => { S.u = u; S.t = from + (to - from) * u; dirty = true; fly(u); Screen.tick(S.t, u); },
@@ -104,7 +106,7 @@ const stage = {
     dive,
   ],
   drones: [
-    line('flicker', 'code', 14.3, 17.8, chase, null, { tracks: false, clean: true }, { map: true }),
+    line('flicker', 'code', 14.3, 17.8, chase, null, { tracks: false, clean: true }, { map: true, swoop: true }),
     line('attend', 'code', 15.5, 20, SEA, null, {}, sea),
     line('pilot', 'code', 20, 24, AREA, () => CAR),
     line('track', 'code', 24, 27, SEA, null, {}, sea),
@@ -117,7 +119,7 @@ const stage = {
     line('outcome', 'code', 121, 121.4, LINES, null, { grid: true, sensors: false }, { result: 'fire' }),
   ],
   fence: [
-    line('walk', 'code', 122, 137, YARD, walker),
+    line('walk', 'code', 128.5, 137, WALK, walker),
     line('points', 'code', 141.5, 144, YARD, walker),
     line('compare', 'code', 144, 147, YARD, walker),
     line('photo', 'code', 147, 152, YARD, walker),
@@ -149,6 +151,13 @@ const guide = createGuide({
   more: [{ href: '/sentinel/how-its-built/', label: 'How it works' }],
   onEnd: () => { opening(); guide.open(); },
 });
+
+// Every scene once, behind the loading screen: whatever is drawn for the first time takes a moment.
+function rehearse() {
+  const at = (t, x, y, d, tilt, layers = {}) => () => { S.t = t; Object.assign(S.layers, LAYERS, layers); mapUpdate(frameAt(t)); M.put(x, y, d, tilt, -0.5); };
+  Screen.ready(); M.rehearse([() => { Screen.show('flight'); Screen.tick(5, 0); }, () => { Screen.show('map'); at(20, -4.4, -1.6, 2, 1.1)(); }, at(130, -4.4, -2, 0.5, 1.1, { grid: true }), at(118, 3, -3, 5, 1.1), at(16, -6.4, -1, 1.3, 1.36)]);
+  S.t = 1; dirty = true;
+}
 
 // Before the film starts, and after it: the live Earth.
 function opening() { S.spot = null; card('feeds', 'all', true); Screen.show('globe', { warnings: 0.5, heat: 1 }); Globe.fly(PLANET, 0); }
@@ -196,6 +205,7 @@ function mapUpdate(f) {
 
   M.beginMarks(); M.beginDyn();
   M.setDrones([...(f.swarm || []).map(d => ({ id: 's' + d.id, p: d.p, alt: d.alt, size: L.tracks ? 0.05 : 0.13, v: [-4.43 - d.p[0], -1.6 - d.p[1]] })), ...f.drones.filter(d => d.mode !== 'docked').map(d => ({ id: d.id, p: d.p, alt: d.alt, ours: true }))]);
+  M.setPerson(f.person && !L.clean ? f.person.p : null);
   // places
   for (const p of L.clean ? [] : PLACES) {
     if (['eoc', 'st17', 'st41', 'hosp'].includes(p.id) && M.cameraDistance() > 12) continue;
@@ -247,8 +257,8 @@ function mapUpdate(f) {
   // the person at the plant
   if (L.tracks && f.person && SIM.alarmAt != null && S.t >= SIM.alarmAt) {
     const no = S.t >= INSIDE;
-    M.mark('person', `<span class="g"></span><span class="l">${f.person.held ? 'Stopped by guards' : no ? 'Not staff' : 'Unknown person'}<small>${f.person.held ? 'waiting for the Sheriff' : no ? 'face matches nobody on the list' : 'walking by the fence'}</small></span>`, 'hostile walker' + (f.person.held ? '' : ' pulse'));
-    M.placeMark('person', f.person.p[0], f.person.p[1], 2);
+    M.mark('person', `<span class="g"></span><span class="l">${no ? 'Not staff' : 'Unknown person'}<small>${no ? 'face matches nobody on the list' : 'walking by the fence'}</small></span>`, 'hostile walker' + (f.person.held ? '' : ' pulse'));
+    M.placeMark('person', f.person.p[0], f.person.p[1], 15);
   }
   // friendlies
   for (const d of L.clean ? [] : f.drones) {
@@ -301,7 +311,7 @@ function mapUpdate(f) {
 
 function spotlight(f) {
   const p = S.spot?.(f);
-  if (p) { M.mark('spot', '<span class="ring"></span>', 'spot'); M.placeMark('spot', p[0], p[1], 30); }
+  if (p) { M.mark('spot', '<span class="ring"></span>', 'spot'); M.placeMark('spot', p[0], p[1], S.spot === walker ? 7 : 30); }
 }
 
 const localTime = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });

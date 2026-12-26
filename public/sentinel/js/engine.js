@@ -478,6 +478,12 @@ function perimeterCache(arr, m) {
 }
 
 // Frame at any time, with positions interpolated for smooth motion.
+// A soft curve through four moments, so a drone never seems to fly from point to point.
+function glide(d, F, i, k) {
+  const at = n => F[Math.max(0, Math.min(F.length - 1, n))].swarm.find(q => q.id === d.id), b = at(i + 1); if (!b) return d;
+  const a = at(i - 1) || d, c = at(i + 2) || b, soft = (p0, p1, p2, p3) => p1 + 0.5 * k * (p2 - p0 + k * (2 * p0 - 5 * p1 + 4 * p2 - p3 + k * (3 * (p1 - p2) + p3 - p0)));
+  return { ...d, p: [0, 1].map(n => soft(a.p[n], d.p[n], b.p[n], c.p[n])), alt: soft(a.alt, d.alt, b.alt, c.alt) };
+}
 export function frameAt(t) {
   const F = SIM.frames;
   const f = Math.max(0, Math.min(END, t)) / DT;
@@ -491,7 +497,8 @@ export function frameAt(t) {
     hostile: a.hostile && b.hostile ? { ...a.hostile, p: L(a.hostile.p, b.hostile.p) } : a.hostile,
     vehicle: a.vehicle && b.vehicle ? { ...a.vehicle, p: L(a.vehicle.p, b.vehicle.p) } : a.vehicle,
     person: a.person && b.person ? { ...a.person, p: L(a.person.p, b.person.p) } : a.person,
-    drones: a.drones.map((d, i) => ({ ...d, p: L(d.p, b.drones[i].p) })),
+    swarm: a.swarm.map(d => glide(d, F, Math.floor(f), k)),
+    drones: a.drones.map((d, i) => ({ ...d, p: L(d.p, b.drones[i].p), alt: d.alt + (b.drones[i].alt - d.alt) * k })),
     teams: a.teams.map((x, i) => ({ ...x, p: L(x.p, b.teams[i].p) })),
     boats: a.boats.map((x, i) => ({ ...x, p: L(x.p, b.boats[i].p) })),
     tracks: a.tracks.map(tr => { const m = b.tracks.find(u => u.id === tr.id); return m ? { ...tr, p: L(tr.p, m.p) } : tr; }),

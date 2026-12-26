@@ -5,6 +5,12 @@ import { things } from './eye.js';
 export const KINDS = ['drone', 'bird', 'plane', 'helicopter'];
 // How many numbers each network learned.
 export const SIZES = { eye: 777354, smoke: 777207, who: 2139232 };
+// The networks read the same pictures every time, so the film uses the answers they gave
+// once (data/answers.json, written by tools/sentinel-models/answers.mjs). A phone would get
+// warm and slow otherwise. The page How it works sets `live`, and they really run there.
+export const mode = { live: false };
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const saved = (() => { let P; return () => (P ||= fetch(new URL('../data/answers.json', import.meta.url)).then(r => r.json())); })();
 let worker, next = 0;
 const waiting = new Map();
 function ask(net, picture, face = false) {
@@ -16,11 +22,11 @@ function ask(net, picture, face = false) {
 }
 
 // Many small pictures in one file, side by side.
-function sheet(name, w, h, across, count) {
+export function sheet(name, w, h, across, count) {
   const img = new Image(), s = { img, w, h, count, ready: false };
   s.spot = i => [(i % across) * w, Math.floor(i / across) * h];
   s.loaded = new Promise(done => { img.onload = () => { s.ready = true; done(s); }; img.onerror = done; });
-  img.src = new URL(`../data/${name}.webp`, import.meta.url).href;
+  img.decoding = 'async'; img.src = new URL(`../data/${name}.webp`, import.meta.url).href;
   s.draw = (g, i, x, y, W = w, H = h) => s.ready && g.drawImage(img, ...s.spot(i), w, h, x, y, W, H);
   s.pixels = i => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -38,13 +44,15 @@ export function clip(name, count) {
   C.start = async () => {
     if (C.begun) return; C.begun = true;
     await C.sheet.loaded; if (!C.sheet.ready) return;
+    if (!mode.live) { C.seen = (await saved()).heat.map(s => s && { list: s.list, row: s.row && bytes(s.row) }); C.done = true; return; }
     const gray = i => { const d = C.sheet.pixels(i), a = new Float32Array(320 * 256); for (let k = 0; k < a.length; k++) a[k] = d[k * 4] / 255; return a; };
     let a = gray(0), b = gray(1);
     for (let i = 2; i < count; i++) {
       const c = gray(i), three = new Float32Array(320 * 256 * 3);
       for (let k = 0; k < a.length; k++) { three[3 * k] = a[k]; three[3 * k + 1] = b[k]; three[3 * k + 2] = c[k]; }
       const r = await ask('eye', three);
-      C.seen[i] = { list: things(r, 0.3), attention: r.seen, edges: i === count - 1 || i === 12 ? r.edges : null };
+      const list = things(r, 0.3), d = list[0], from = d && Math.min(15, d.y / 16 | 0) * 20 + Math.min(19, d.x / 16 | 0);
+      C.seen[i] = { list, row: d && r.seen.slice(from * 320, from * 320 + 320) }; // where it looked for the first thing it found
       C.ms = r.ms; C.size = r.size; a = b; b = c;
     }
     link(C.seen); C.done = true;
@@ -82,6 +90,7 @@ export function tower(name, count) {
   T.start = async () => {
     if (T.begun) return; T.begun = true;
     await T.sheet.loaded; if (!T.sheet.ready) return;
+    if (!mode.live) { T.seen = (await saved()).ridge; T.done = true; return; }
     for (let i = 0; i < count; i++) {
       const all = colors(T.sheet.pixels(i)), found = []; let ms = 0;
       for (const [k, [x, y]] of PIECES.entries()) {
@@ -112,7 +121,7 @@ export function faces(name, staff, need) {
     for (let y = 0; y < 112; y++) for (let x = 0; x < 112; x++) for (let c = 0; c < 3; c++) m[(y * 112 + x) * 3 + c] = p[(y * 112 + 111 - x) * 3 + c];
     const a = await ask('who', p, true), b = await ask('who', m, true);
     F.ms = a.ms; F.size = a.size;
-    return { list: unit(a.list.map((v, k) => v + b.list[k])), edges: a.edges, seen: a.seen };
+    return { list: unit(a.list.map((v, k) => v + b.list[k])), edges: Array.from({ length: 8 }, (_, k) => Float32Array.from({ length: 56 * 56 }, (_, i) => a.edges[i * 32 + k * 4])), seen: a.seen.slice(24 * 49, 25 * 49) };
   };
   const check = e => {
     const scores = staff.map((p, k) => ({ ...p, k, score: alike(e.list, F.lists[k]) })).sort((a, b) => b.score - a.score);
@@ -121,6 +130,7 @@ export function faces(name, staff, need) {
   F.start = async () => {
     if (F.begun) return; F.begun = true;
     await F.sheet.loaded; if (!F.sheet.ready) return;
+    if (!mode.live) { const y = (await saved()).yard, scores = y.scores.map(([k, score]) => ({ ...staff[k], k, score })); F.yard = { list: y.list, edges: y.edges.map(bytes), seen: y.seen, scores, best: scores[0], match: scores[0].score >= need }; return; }
     const n = staff.length * 5;
     F.yard = null; F.lists = [];
     const yard = await embed(n);

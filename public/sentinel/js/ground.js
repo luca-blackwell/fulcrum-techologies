@@ -17,9 +17,13 @@ export async function loadGround(small) {
   return { far, near, moon, sky, glow, lamps: new Uint16Array(lamps) };
 }
 
-export const NOISE = `
+// Random numbers from a small picture: one look instead of a lot of arithmetic for every pixel.
+const RND = new Uint8Array(256 * 256); for (let i = 0, k = 7; i < RND.length; i++) { k = Math.imul(k ^ (k >>> 15), 0x2c1b3c6d) + 0x6d2b79f5 | 0; RND[i] = (k ^ (k >>> 13)) >>> 11 & 255; }
+export const noise = { value: new THREE.DataTexture(RND, 256, 256, THREE.RedFormat) };
+Object.assign(noise.value, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, needsUpdate: true });
+export const NOISE = `uniform sampler2D tNoise;
   float hsh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hsh(i), hsh(i+vec2(1,0)), f.x), mix(hsh(i+vec2(0,1)), hsh(i+vec2(1,1)), f.x), f.y); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return texture2D(tNoise, (i + f + 0.5) / 256.0).r; }
   float fbm(vec2 p){ mat2 m = mat2(0.8, 0.6, -0.6, 0.8); float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = m * p * 2.1 + 7.1; a *= 0.5; } return s; }`;
 // The sky in one place, because the sea mirrors it and the haze has its color.
 export const SKY = `
@@ -33,12 +37,17 @@ export const SKY = `
     return c;
   }`;
 const SEA = `
+  #ifdef HIGH
+  #define WAVES 7
+  #else
+  #define WAVES 5
+  #endif
   // Swell that comes in from the west, with smaller waves across it. What is too far
   // away to see as a wave turns into a rougher mirror instead, or it would flicker.
   vec3 waves(vec2 p, float t, float far, out float rough){
     vec2 g = vec2(0.0), d = normalize(vec2(1.0, 0.28)); float k = 60.0, a = 0.085; rough = 0.0; mat2 r = mat2(0.76, 0.65, -0.65, 0.76);
     vec2 q = p + (vec2(vn(p * 7.0 + t * 0.05), vn(p * 7.0 + 31.0 - t * 0.04)) - 0.5) * 0.05;
-    for (int i = 0; i < 7; i++) { float keep = exp(-pow(far * k * 0.0042, 1.5)), ph = dot(q, d) * k - t * sqrt(k) * 0.32, s = sin(ph); g += d * a * keep * cos(ph) * (1.0 + 0.6 * s); rough += a * a * (1.0 - keep * keep); d = r * d; k *= 1.72; a *= 0.90; q += d * s * 0.10 / k; }
+    for (int i = 0; i < WAVES; i++) { float keep = exp(-pow(far * k * 0.0042, 1.5)), ph = dot(q, d) * k - t * sqrt(k) * 0.32, s = sin(ph); g += d * a * keep * cos(ph) * (1.0 + 0.6 * s); rough += a * a * (1.0 - keep * keep); d = r * d; k *= 1.72; a *= 0.90; q += d * s * 0.10 / k; }
     #ifdef HIGH
       float keep = exp(-far * 0.9); vec2 o = p * 420.0 + t * vec2(0.9, 0.5); float n = vn(o); g += 0.11 * keep * vec2(vn(o + vec2(0.4, 0.0)) - n, vn(o + vec2(0.0, 0.4)) - n) / 0.4;
     #endif
@@ -51,7 +60,7 @@ const SEA = `
     vec3 H = normalize(V + MOON); float m = 0.0025 + 0.030 * rough + 0.0025 * gust, c2 = max(dot(n, H), 0.0); c2 *= c2; float spec = exp(-(1.0 - c2) / (c2 * m * 2.0)) / (m * 30.0);
     c += vec3(0.80, 0.90, 1.0) * min(spec * 0.10, 5.0);
     #ifdef HIGH
-      float cap = smoothstep(0.80, 0.93, vn(vec2(P.x * 95.0 - t * 0.5, P.z * 26.0))) * smoothstep(0.45, 0.8, vn(P.xz * 9.0 + t * 0.05)); c += vec3(0.10, 0.14, 0.19) * cap * gust * exp(-far * 0.45);
+      float cap = smoothstep(0.86, 0.97, vn(vec2(P.x * 95.0 - t * 0.5, P.z * 26.0))) * smoothstep(0.45, 0.8, vn(P.xz * 9.0 + t * 0.05)); c += vec3(0.10, 0.14, 0.19) * cap * gust * exp(-far * 0.45);
     #endif
     return c;
   }`;
@@ -69,7 +78,7 @@ export const HAZE = `
 export function groundMaterial(T, { ov, pr, light, site, high }) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      tFar: { value: T.far }, tNear: { value: T.near }, tMoon: { value: T.moon }, tSky: { value: T.sky }, tGlow: { value: T.glow }, uNear: { value: NEAR },
+      tNoise: noise, tFar: { value: T.far }, tNear: { value: T.near }, tMoon: { value: T.moon }, tSky: { value: T.sky }, tGlow: { value: T.glow }, uNear: { value: NEAR },
       tSite: { value: site.ground }, tSiteLight: { value: site.light }, uSite: { value: site.box }, tFire: { value: light },
       uOv: { value: ov }, uPr: { value: pr }, uEns: { value: 0 }, uSize: { value: SIZE }, uFire: { value: -1 }, uTime: { value: 0 },
       uCov: { value: 0 }, uWhat: { value: 0 }, uContours: { value: 0 }, uPred: { value: 1 },
@@ -132,7 +141,7 @@ export function groundMaterial(T, { ov, pr, light, site, high }) {
 
 // Beyond the map: open sea in the west, land lost in the haze in the east.
 export function outerMesh() {
-  const m = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: 'varying vec3 vP; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
+  const m = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, tNoise: noise }, vertexShader: 'varying vec3 vP; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: `precision highp float; varying vec3 vP; uniform float uTime; ${NOISE}${SKY}${SEA}${HAZE}
       void main(){ vec3 V = cameraPosition - vP; float far = length(V); V /= far; float coast = -9.0 + (vP.z > 0.0 ? vP.z * 0.62 : vP.z * 0.10), land = smoothstep(-0.4, 0.4, vP.x - coast);
         vec3 c = haze(seaAt(vP, V, uTime, far), vP, cameraPosition, uTime), r = -V; c = mix(c, skyAt(normalize(vec3(r.x, max(r.y, 0.0) + 0.02, r.z))) * 0.80, land); gl_FragColor = vec4(c, 1.0); }` });
@@ -141,7 +150,7 @@ export function outerMesh() {
 }
 
 export function skyMesh() {
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uTime: { value: 0 } },
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uTime: { value: 0 }, tNoise: noise },
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `precision highp float; varying vec3 vD; uniform float uTime; ${NOISE}${SKY}
       void main(){ vec3 d = normalize(vD), c = skyAt(vec3(d.x, max(d.y, 0.0), d.z)); float y = max(d.y, 0.0), m = dot(d, MOON);
@@ -150,7 +159,7 @@ export function skyMesh() {
         c += vec3(0.10, 0.135, 0.20) * cl * (0.35 + 1.6 * pow(max(m, 0.0), 10.0));
         c += vec3(1.0, 0.97, 0.90) * smoothstep(0.99972, 0.99980, m) * (5.0 - 2.0 * vn(d.xy * 190.0)) * (1.0 - cl * 0.6);
         gl_FragColor = vec4(c, 1.0); }` });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(110, 32, 20), m); mesh.renderOrder = -10; mesh.frustumCulled = false; return mesh;
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(110, 32, 20), m); mesh.renderOrder = 1; mesh.frustumCulled = false; return mesh;
 }
 
 /** Every street lamp the photo shows a street for: about thirty thousand points of light. */
