@@ -38,6 +38,7 @@ export const COMPANY = {
     ['SMK-HW', 'Smoke detector, hardwired', 31, 18, 8, 'Graybar', { 'Fire alarm test': 2 }],
     ['DCT-SEC', 'Duct section, made in our workshop', 58, 26, 4, 'Corva workshop', { 'Duct replacement': 6 }],
     ['DCT-PLN', 'Plenum box, made in our workshop', 140, 7, 1, 'Corva workshop', { 'Duct replacement': 1 }],
+    ['VLV-BR', 'Valve motor, rooftop unit', 96, 3, 1, 'Johnstone Supply', {}],
     ['ELV-LUB', 'Elevator rail lubricant', 29, 6, 2, 'Graybar', { 'Elevator safety check': 1 }],
   ],
   contracts: [['Fire alarm test', 'quarterly'], ['Boiler service', 'quarterly'], ['Ventilation clean', 'monthly'], ['Elevator safety check', 'monthly'], ['Electrical inspection', 'quarterly']],

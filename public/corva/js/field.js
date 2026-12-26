@@ -94,7 +94,7 @@ function home(list) {
 function detail(j) {
   if (!j) { F.screen = 'home'; return home(myJobs()); }
   const checks = j.checklist || (CHECKS[j.title] || CHECKS.default).map((t) => ({ t, done: false }));
-  const d = F.draft[j.id] || (F.draft[j.id] = { checks, photos: [...j.photos], note: '', parts: defaultParts(j.svc || j.title).map((p) => ({ ...p })) });
+  const d = F.draft[j.id] || (F.draft[j.id] = { checks, photos: [...j.photos], note: '', parts: (j.need || defaultParts(j.svc || j.title)).map((p) => ({ ...p })) });
   const started = j.status === 'in_progress';
   const finished = ['done', 'invoiced', 'paid'].includes(j.status);
   const ready = d.checks.every((c) => c.done) && d.photos.length && d.sig;
