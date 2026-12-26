@@ -89,11 +89,11 @@ const NOISE = `
   float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
   float fb(vec2 p){ mat2 m = mat2(0.8, 0.6, -0.6, 0.8); float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = m * p * 2.13 + 7.1; a *= 0.5; } return s; }`;
-const VERT = `attribute float heat; attribute float rough; varying float vHeat, vRough; varying vec3 vN, vW; uniform float uHeat;
-  void main(){ vHeat = heat + uHeat; vRough = rough; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const VERT = `attribute float heat; attribute float rough; varying float vHeat, vRough; varying vec3 vN, vW, vL; uniform float uHeat;
+  void main(){ vL = position; vHeat = heat + uHeat; vRough = rough; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const thermal = (body = '') => new THREE.ShaderMaterial({
   side: THREE.DoubleSide, uniforms: { uHeat: { value: 0 } }, vertexShader: VERT,
-  fragmentShader: `varying float vHeat, vRough; varying vec3 vN, vW; ${NOISE}
+  fragmentShader: `varying float vHeat, vRough; varying vec3 vN, vW, vL; ${NOISE}
     void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.0) n = -n; float h = vHeat, d = length(cameraPosition - vW);
       ${body || `h -= max(n.y, 0.0) * 0.10; h += (vn(vW.xz * 1.7 + vW.y * 2.3) - 0.5) * vRough * 2.0 + (vn(vec2(vW.x + vW.z, vW.y) * 9.0) - 0.5) * vRough; h *= 0.84 + 0.16 * dot(n, v); h -= 0.05 * exp(-vW.y * 1.4) * step(abs(n.y), 0.5);`}
       gl_FragColor = vec4(mix(h, 0.27, 1.0 - exp(-d * 0.011)), 0.0, 0.0, 1.0); }`,
@@ -101,21 +101,26 @@ const thermal = (body = '') => new THREE.ShaderMaterial({
 
 // A person made of rounded parts that swing while they walk or run.
 function figure(warm = 0) {
-  const g = new THREE.Group(), mat = thermal('h *= 0.70 + 0.34 * pow(dot(n, v), 0.7); h += (vn(vW.xy * 14.0) - 0.5) * 0.05;'), parts = {};
+  const g = new THREE.Group(), mat = thermal(`float cloth = step(h, 0.85), a = atan(vL.x, vL.z);
+    float fold = fb(vec2(a * 1.6 + vL.y * 5.0, vL.y * 13.0)) - 0.47, soft = fb(vL.xy * 5.0 + 3.0) - 0.47;
+    h += cloth * (0.07 + fold * 0.22 + soft * 0.12); h *= mix(0.86, 0.66, cloth) + mix(0.16, 0.38, cloth) * pow(dot(n, v), 0.8); h -= cloth * 0.06 * max(n.y, 0.0);`), parts = {};
   const part = (geo, h) => { const n = geo.attributes.position.count; geo.setAttribute('heat', new THREE.BufferAttribute(new Float32Array(n).fill(h + warm), 1)); geo.setAttribute('rough', new THREE.BufferAttribute(new Float32Array(n), 1)); return new THREE.Mesh(geo, mat); };
   const cap = (r, l, h, r2 = r) => { const c = new THREE.CapsuleGeometry(r, l, 5, 12); const p = c.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.5 - p.getY(i) / (l + 2 * r), s = 1 + (r2 / r - 1) * k; p.setX(i, p.getX(i) * s); p.setZ(i, p.getZ(i) * s); } c.computeVertexNormals(); return part(c.translate(0, -l / 2, 0), h); };
   const joint = (x, y, z, to) => { const j = new THREE.Group(); j.position.set(x, y, z); to.add(j); return j; };
   const hips = parts.hips = joint(0, 0.94, 0, g), chest = parts.chest = joint(0, 0.06, 0, hips);
-  const body = part(new THREE.CapsuleGeometry(0.17, 0.32, 6, 16).scale(1.12, 1, 0.78).translate(0, 0.27, 0), 0.74); chest.add(body);
-  chest.add(part(new THREE.CapsuleGeometry(0.075, 0.28, 4, 10).rotateZ(Math.PI / 2).translate(0, 0.46, 0), 0.74));
-  chest.add(part(new THREE.BoxGeometry(0.3, 0.42, 0.16, 2, 2, 2).translate(0, 0.27, -0.21), 0.42)); // a cold backpack
-  hips.add(part(new THREE.SphereGeometry(0.165, 14, 10).scale(1, 0.75, 0.82), 0.7));
+  // a loose jacket: narrow at the neck, wide at the shoulders, open over the hips
+  const cut = [[0.05, 0.6], [0.075, 0.545], [0.16, 0.525], [0.235, 0.485], [0.24, 0.41], [0.212, 0.28], [0.2, 0.14], [0.205, 0], [0.216, -0.13], [0.2, -0.16], [0.12, -0.15]].reverse().map(([x, y]) => new THREE.Vector2(x, y));
+  chest.add(part(new THREE.LatheGeometry(new THREE.SplineCurve(cut).getPoints(36), 28).scale(1.06, 1, 0.68), 0.6));
+  chest.add(part(new THREE.CapsuleGeometry(0.1, 0.17, 6, 14).scale(1.3, 1, 0.75).translate(0, 0.29, -0.19), 0.34)); // a cold backpack
+  for (const s of [-0.11, 0.11]) chest.add(part(new THREE.TorusGeometry(0.17, 0.016, 5, 16, 2.6).rotateY(Math.PI / 2).rotateX(-0.2).translate(s, 0.33, 0.0), 0.34));
+  hips.add(part(new THREE.SphereGeometry(0.17, 14, 10).scale(1, 0.8, 0.8).translate(0, -0.03, 0), 0.54));
   const head = parts.head = joint(0, 0.61, 0.01, chest);
   head.add(part(new THREE.CapsuleGeometry(0.055, 0.08, 4, 10), 0.9)); head.add(part(new THREE.SphereGeometry(0.112, 18, 14).scale(0.88, 1.12, 1).translate(0, 0.14, 0.015), 1.0));
-  head.add(part(new THREE.SphereGeometry(0.128, 18, 12, 0, 6.3, 0, 1.9).scale(0.95, 1.1, 1.02).rotateX(-0.45).translate(0, 0.155, -0.012), 0.72)); // the hood
+  head.add(part(new THREE.SphereGeometry(0.142, 20, 14, 0, 6.3, 0, 1.95).scale(0.88, 1.1, 1.02).rotateX(-0.95).translate(0, 0.15, -0.022), 0.56)); // the hood
+  head.add(part(new THREE.TorusGeometry(0.085, 0.05, 8, 18).rotateX(Math.PI / 2).scale(1.1, 0.9, 1).translate(0, -0.005, -0.012), 0.58)); // and its collar
   for (const [k, s] of [['L', -1], ['R', 1]]) {
-    const arm = parts['arm' + k] = joint(s * 0.225, 0.47, 0, chest); arm.add(cap(0.058, 0.22, 0.72, 0.048)); const fore = parts['fore' + k] = joint(0, -0.28, 0, arm); fore.add(cap(0.047, 0.2, 0.74, 0.036)); fore.add(part(new THREE.SphereGeometry(0.048, 10, 8).scale(0.8, 1.25, 0.7).translate(0, -0.28, 0), 1.0));
-    const leg = parts['leg' + k] = joint(s * 0.095, -0.04, 0, hips); leg.add(cap(0.088, 0.33, 0.68, 0.066)); const shin = parts['shin' + k] = joint(0, -0.43, 0, leg); shin.add(cap(0.064, 0.32, 0.66, 0.045)); shin.add(part(new THREE.CapsuleGeometry(0.045, 0.15, 4, 8).rotateX(Math.PI / 2).translate(0, -0.425, 0.065), 0.5));
+    const arm = parts['arm' + k] = joint(s * 0.215, 0.455, 0, chest); arm.add(cap(0.07, 0.2, 0.6, 0.06)); const fore = parts['fore' + k] = joint(0, -0.28, 0, arm); fore.add(cap(0.063, 0.15, 0.58, 0.056)); fore.add(part(new THREE.SphereGeometry(0.044, 10, 8).scale(0.75, 1.35, 0.6).translate(0, -0.27, 0), 0.95));
+    const leg = parts['leg' + k] = joint(s * 0.095, -0.04, 0, hips); leg.add(cap(0.104, 0.3, 0.55, 0.082)); const shin = parts['shin' + k] = joint(0, -0.43, 0, leg); shin.add(cap(0.08, 0.3, 0.5, 0.07)); shin.add(part(new THREE.CapsuleGeometry(0.052, 0.17, 5, 10).rotateX(Math.PI / 2).scale(0.9, 0.9, 1).translate(0, -0.43, 0.06), 0.4));
   }
   return { g, parts };
 }
