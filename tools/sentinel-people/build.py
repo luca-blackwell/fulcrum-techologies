@@ -72,7 +72,7 @@ class Body:
             X, Y, S = spots[k]; small = cv2.resize(pic, (S, S), interpolation=cv2.INTER_AREA); atlas[Y:Y + S, X:X + S] = small; uv = uv - np.floor(uv.min(0) + 1e-6) if uv.min() < -0.01 or uv.max() > 1.01 else uv; uv = np.clip(uv, 0, 1)
             # How warm each point looks to a night camera: skin glows, hair and cloth do not.
             c = small[np.clip((uv[:, 1] * S).astype(int), 0, S - 1), np.clip((uv[:, 0] * S).astype(int), 0, S - 1)].astype(float); hand = np.isin(top[:, 0], [BONES.index('L Hand'), BONES.index('R Hand')]); foot = np.isin(top[:, 0], [BONES.index(f'{q} {b}') for q in 'LR' for b in ('Foot', 'Toe0')])
-            skinny = (c[:, 2] > c[:, 0] * 1.12) & (c[:, 2] > 88); heat = np.where(foot, 0.42, np.where(hand, 0.93, 0.58)) if k == 0 else np.where(skinny, 0.98, 0.62) if k == 1 else np.full(len(v), 0.55 if v[:, 1].mean() > 1.3 else 0.36)
+            skinny = (c[:, 2] > c[:, 0] * 1.12) & (c[:, 2] > 88); heat = np.where(foot, 0.42, np.where(hand, 0.93, 0.58)) if k == 0 else np.where(skinny & ((n[:, 2] > 0.05) | (v[:, 1] < v[:, 1].max() - 0.20)), 0.98, 0.60) if k == 1 else np.full(len(v), 0.55 if v[:, 1].mean() > 1.3 else 0.36)
             uv = (uv * (S - 2) + 1 + [X, Y]) / [1024, 768]; idx = G.acc(p['indices'])[:, 0].astype(int); I.append(idx + at); at += len(v)
             for L, q in zip((P, N, T, B, W, H), (v, n, uv, top, tw, heat)): L.append(q)
         s.P, s.N, s.T, s.B, s.W, s.H, s.I = [np.concatenate(q) for q in (P, N, T, B, W, H, I)]

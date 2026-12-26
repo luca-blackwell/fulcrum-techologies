@@ -15,7 +15,7 @@ import json, os, sys
 import cv2
 import numpy as np
 
-SIDE, ACROSS, LOOP, MOST = 352, 9, 6.4, 33.0
+SIDE, ACROSS, LOOP, MOST, CUT = 352, 9, 6.4, 33.0, 10
 ease = lambda u: (lambda v: v ** 3 * (10 - 15 * v + 6 * v * v))(min(1, max(0, u)))   # soft start, soft stop
 TURNS = [(0.5, 1.05, 0, -1), (2.35, 1.45, -1, 1), (4.7, 1.05, 1, 0)]                   # when, how long, from, to
 BLINKS = [0.62, 2.75, 4.95]
@@ -97,7 +97,8 @@ def pack(folder, data):
     L = np.stack([np.load(f'{folder}/{i:03}.npy') for i in range(n)]); pick = []
     for w in WANT:
         d = np.hypot(*(L[0] - w).T); d[pick] = 9; pick.append(int(d.argmin()))
-    for i in range(n): sheet[i // ACROSS * SIDE:(i // ACROSS + 1) * SIDE, i % ACROSS * SIDE:(i % ACROSS + 1) * SIDE] = cv2.resize(cv2.imread(f'{folder}/{i:03}.png'), (SIDE, SIDE), interpolation=cv2.INTER_AREA)
+    L = (L * 512 - CUT) / (512 - 2 * CUT)   # the outermost pixels are not clean, so they go
+    for i in range(n): sheet[i // ACROSS * SIDE:(i // ACROSS + 1) * SIDE, i % ACROSS * SIDE:(i % ACROSS + 1) * SIDE] = cv2.resize(cv2.imread(f'{folder}/{i:03}.png')[CUT:512 - CUT, CUT:512 - CUT], (SIDE, SIDE), interpolation=cv2.INTER_AREA)
     cv2.imwrite(f'{data}/head.webp', sheet, [cv2.IMWRITE_WEBP_QUALITY, 76])
     json.dump({'loop': LOOP, 'times': T, 'turn': [round(side(t), 3) for t in T], 'points': np.round(L[:, pick], 3).tolist()}, open(f'{data}/head.json', 'w'), separators=(',', ':'))
     print(n, 'pictures', sheet.shape, os.path.getsize(f'{data}/head.webp') // 1024, 'KB')
