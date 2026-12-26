@@ -50,10 +50,12 @@ let dirty = true;
 const YARD = [-4.42, -1.80, 0.95, 1.12, 0.35, -0.10, 0.08], SEA = [-6.0, -1.15, 5.2, 1.02, -1.1, 0.06, 0.05], AREA = [-3.95, -1.85, 2.1, 1.08, -0.75, 0.10, 0.06];
 const FIRE = [3.9, -3.2, 3.5, 1.14, -0.55, 0.10, 0.08], PASS = [2.2, -3.0, 8.5, 1.0, -0.35, 0.06, 0.06], SPREAD = [2.4, -3.1, 6.6, 0.92, -0.35, 0.08, 0.05], LINES = [1.3, -2.4, 8.2, 0.95, -0.25, 0.06, 0.04];
 // Close to whoever walks along the fence.
-const WALK = (u, t) => { const p = frameAt(t).person?.p || [-4.42, -2.1]; return [p[0], p[1] + 0.018, 0.31 - 0.06 * u, 1.20, 0.42 - 0.22 * u]; };
+const WALK = (u, t) => { const p = frameAt(t).person?.p || [-4.42, -2.1]; return [p[0], p[1] + 0.008, 0.19 - 0.03 * u, 1.22, 0.42 - 0.22 * u]; };
 // Low over the water, right behind the three drones.
 const chase = (u, t) => { const s = frameAt(t).swarm, m = k => s.reduce((v, d) => v + d.p[k], 0) / s.length, az = -1.74 + 0.14 * u; return [m(0) - 0.36 * Math.sin(az), m(1) + 0.36 * Math.cos(az), 1.30 - 0.15 * u, 1.36, az, 0, 0, 92]; };
 const CAR = [-3.73, -2.3];
+// They walk, wait and turn back at the speed of a real walk.
+const PACE = u => (u < 0.55 ? 135.35 + u / 0.55 * 0.65 : u < 0.8 ? 136 + (u - 0.55) / 0.25 : 137 + (u - 0.8) / 0.2 * 0.25);
 const walker = f => f.person?.p;
 const mapper = f => f.drones.find(x => x.id === 'D-3').p;
 // Over which place the globe is seen, how many miles up, and how far back the camera leans.
@@ -62,9 +64,10 @@ const PLANET = { lat: 27, lon: -98, miles: 6400, lean: 8 }, COUNTRY = { lat: 37.
 // One line of the story: which card, which part of it, which minutes of the
 // night to play, and where the camera is.
 function line(id, part, from, to, shot, spot, layers = {}, o = {}) {
+  const when = o.when || (u => from + (to - from) * u);
   const fly = (u, first) => {
-    let [x, y, d, tilt, az, turn = 0, push = 0, alt = 0] = typeof shot === 'function' ? shot(u, from + (to - from) * u) : shot; az += turn * (u - 0.5); d *= 1 - push * u;
-    const mid = phone() && spot?.(frameAt((from + to) / 2)); if (mid) [x, y] = mid; // a narrow map keeps the thing itself in the middle
+    let [x, y, d, tilt, az, turn = 0, push = 0, alt = 0] = typeof shot === 'function' ? shot(u, when(u)) : shot; az += turn * (u - 0.5); d *= 1 - push * u;
+    const mid = phone() && spot?.(frameAt(when(0.5))); if (mid) [x, y] = mid; // a narrow map keeps the thing itself in the middle
     const off = small() || o.sea ? 0 : 0.13 * d * Math.sin(tilt); // the subject stays above the guide
     M.aim(x + Math.sin(az) * off, y - Math.cos(az) * off, small() ? d * 1.15 : d, tilt, az, alt, first && !o.swoop && M.isFar(x, y, d));
   };
@@ -74,13 +77,13 @@ function line(id, part, from, to, shot, spot, layers = {}, o = {}) {
     point: () => (spot && !(phone() && PICTURE.has(id)) ? shown($('.mk.spot')) : null),
     enter: async ({ sleep }) => {
       Screen.show(o.sea ? 'sea' : 'map', o); S.lines = !!o.result; if (o.result) Screen.result(o.result);
-      S.spot = spot; S.t = from; S.u = 0; dirty = true;
+      S.spot = spot; S.t = when(0); S.u = 0; dirty = true;
       Object.assign(S.layers, LAYERS, layers);
       card(id, part, o.sea || o.map);
       M.settle(); fly(0, true);
       await sleep(300); // let the camera arrive
     },
-    tick: u => { S.u = u; S.t = from + (to - from) * u; dirty = true; fly(u); Screen.tick(S.t, u); },
+    tick: u => { S.u = u; S.t = when(u); dirty = true; fly(u); Screen.tick(S.t, u); },
   };
 }
 // One line over the live globe. `to` is where the camera goes, `o` what lights up.
@@ -119,7 +122,7 @@ const stage = {
     line('outcome', 'code', 121, 121.4, LINES, null, { grid: true, sensors: false }, { result: 'fire' }),
   ],
   fence: [
-    line('walk', 'code', 134.4, 137.3, WALK, walker),
+    line('walk', 'code', 0, 1, WALK, walker, {}, { when: PACE }),
     line('points', 'code', 141.5, 144, YARD, walker),
     line('compare', 'code', 144, 147, YARD, walker),
     line('photo', 'code', 147, 152, YARD, walker),
@@ -258,7 +261,7 @@ function mapUpdate(f) {
   if (L.tracks && f.person && SIM.alarmAt != null && S.t >= SIM.alarmAt) {
     const no = S.t >= INSIDE;
     M.mark('person', `<span class="g"></span><span class="l">${no ? 'Not staff' : 'Unknown person'}<small>${no ? 'face matches nobody on the list' : 'walking by the fence'}</small></span>`, 'hostile walker' + (f.person.held ? '' : ' pulse'));
-    M.placeMark('person', f.person.p[0], f.person.p[1], 25);
+    M.placeMark('person', f.person.p[0], f.person.p[1], 13);
   }
   // friendlies
   for (const d of L.clean ? [] : f.drones) {

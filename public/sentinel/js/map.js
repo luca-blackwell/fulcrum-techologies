@@ -147,7 +147,7 @@ export function setPerson(p) {
   walker.at = p;
 }
 function stepPerson(dt) {
-  if (!walker?.at) return; const { m } = walker, who = m.userData.who, far = Math.hypot(camera.position.x - walker.at[0], camera.position.z + walker.at[1]), size = Math.min(0.030, Math.max(0.004, far * 0.095)), k = who.tall / size;
+  if (!walker?.at) return; const { m } = walker, who = m.userData.who, far = Math.hypot(camera.position.x - walker.at[0], camera.position.z + walker.at[1]), size = Math.min(0.014, Math.max(0.004, far * 0.075)), k = who.tall / size;
   const meters = (walker.gone || 0) * k; walker.gone = 0; if (dt > 0) walker.speed += (meters / dt - walker.speed) * Math.min(1, dt * 9);
   // Slows down into standing, instead of freezing in the middle of a step.
   walker.steps += meters / stride(walker.body, Math.min(1.7, walker.speed)); const rest = walker.speed < 0.25 ? 1 : 0; walker.rest += (rest - walker.rest) * Math.min(1, dt * 6); walker.still = walker.rest > 0.05 ? walker.still + dt : 0;
