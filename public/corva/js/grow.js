@@ -156,7 +156,7 @@ export function reviewsPage() {
 export function alertCount() { return sm.alerts().filter((a) => money() || !a.money).length; }
 export function openAlerts() {
   const list = sm.alerts().filter((a) => money() || !a.money);
-  const IC = { late: 'clock', unassigned: 'users', request: 'doc', quote: 'doc', overdue: 'inv', stock: 'box', po: 'box' };
+  const IC = { late: 'clock', unassigned: 'users', request: 'doc', quote: 'doc', overdue: 'inv', stock: 'box', po: 'box', room: 'snow' };
   const o = openOverlay(`<div class="modal wide"><h2>Needs attention (${list.length})</h2>
     <div class="rk">${list.map((a, i) => `<button class="rkr al s${a.sev}" data-al="${i}">${ic(IC[a.kind])}<div><b>${esc(a.text)}</b><div class="muted">${esc(a.sub)}</div></div><span class="sp"></span>${ic('chev')}</button>`).join('') || '<div class="li muted">All clear.</div>'}</div>
     <p class="muted" style="font-size:11.5px;margin:0">Worked out live from the jobs, quotes, invoices and stock. In a client build these can also go out as a text or a Slack message.</p>

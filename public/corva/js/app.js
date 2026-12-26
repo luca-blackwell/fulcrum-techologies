@@ -100,6 +100,7 @@ if (CFG.phoneMode) setView('field');
 else if (['office', 'field', 'portal'].includes(h)) setView(h);
 else if (matchMedia('(max-width: 980px)').matches) setView(matchMedia('(pointer:coarse)').matches ? 'field' : 'office');
 if (h.startsWith('job=')) openJob(h.slice(4));
+if (h === 'monitor') { setView('office'); route('climate'); }
 
 // ---------- the 60-second story ----------
 const play = document.getElementById('play');
@@ -305,7 +306,7 @@ const guide = createGuide({
 play.onclick = () => { if (running) { stopStory(); return; } guide.start(); };
 if (sessionStorage.getItem('corva-story')) { sessionStorage.removeItem('corva-story'); setTimeout(story, 600); }
 else if (sessionStorage.getItem('corva-guide')) { sessionStorage.removeItem('corva-guide'); setTimeout(() => guide.start({ fromTap: false }), 400); }
-else if (!CFG.phoneMode && !live.room() && !h.startsWith('job=')) setTimeout(() => guide.welcome(), 400);
+else if (!CFG.phoneMode && !live.room() && !h.startsWith('job=') && h !== 'monitor') setTimeout(() => guide.welcome(), 400);
 if (CFG.phoneMode) document.body.classList.add('noguide');
 
 window.__corva = { db, S, F, fieldApi, updateJob, live };

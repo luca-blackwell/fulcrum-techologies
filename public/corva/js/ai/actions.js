@@ -15,6 +15,11 @@ export function ready() {
     logSync('Twilio', `Confirmation texted to ${c.contact}`);
     return e.jobId;
   });
+  can('fix_valve', (d, by) => {
+    const e = createJob({ customerId: d.who, siteId: d.site, title: d.svc, svc: d.svc, valve: true, need: d.need, techId: d.tech, status: d.tech ? 'scheduled' : 'new', start: d.start, hours: d.hours, price: d.price, notes: d.note, photos: [], signature: null, checkin: null, checklist: null, approved: true, invoiceNo: null, paidAt: null, byAi: true }, by);
+    logSync('Twilio', `${customer(d.who).contact} got a text: one repair on the roof fixes all five rooms`);
+    return e.jobId;
+  });
   can('move_visit', (d, by) => { updateJob(d.job, { start: d.start, techId: d.tech, status: 'scheduled' }, by, `moved the visit to ${fmtDate(d.start)}, ${fmtTime(d.start)}`); return d.job; });
   can('cancel_visit', (d, by) => { updateJob(d.job, { status: 'cancelled' }, by, 'canceled the visit, asked for by the client'); return d.job; });
 

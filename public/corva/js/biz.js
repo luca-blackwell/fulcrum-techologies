@@ -19,7 +19,7 @@ export function jobCost(j) {
   const hours = actual ?? +(j.hours * jit(j.id + 'h', 0.85, 1.3)).toFixed(1);
   const tech = person(j.techId);
   const rate = (tech?.rate || 30) * BURDEN;
-  const used = j.parts || defaultParts(svc).map((p) => ({ ...p, qty: p.qty * (jit(j.id + p.sku, 0, 1) < 0.2 ? 2 : 1) }));
+  const used = j.parts || j.need || defaultParts(svc).map((p) => ({ ...p, qty: p.qty * (jit(j.id + p.sku, 0, 1) < 0.2 ? 2 : 1) }));
   const parts = used.filter((p) => p.qty > 0).map((p) => { const c = part(p.sku); return { sku: p.sku, name: c?.name || p.sku, qty: p.qty, cost: (c?.cost || 0) * p.qty }; });
   const partsTotal = parts.reduce((s, p) => s + p.cost, 0);
   const travel = 22; // fuel and vehicle

@@ -203,6 +203,7 @@ export function alerts() {
   for (const q of db.quotes) if (q.status === 'sent' && q.sentAt && (now - new Date(q.sentAt)) / DAY > 5) out.push({ kind: 'quote', sev: 0, text: `Quote ${q.id} has had no answer for ${Math.floor((now - new Date(q.sentAt)) / DAY)} days`, sub: `${customer(q.customerId).name} · ${fmtMoney(q.total)}`, quote: q.id, money: true });
   const late = db.jobs.filter((j) => j.status === 'invoiced' && (now - new Date(j.start)) / DAY > 30);
   if (late.length) out.push({ kind: 'overdue', sev: 1, text: `${late.length} invoice${late.length > 1 ? 's' : ''} more than 30 days old`, sub: fmtMoney(late.reduce((s, j) => s + j.price, 0)) + ' outstanding', route: 'invoices', money: true });
+  if (!db.acts.some((a) => a.kind === 'fix_valve' && a.status !== 'declined')) out.push({ kind: 'room', sev: 2, text: 'Room 214 is getting warm', sub: `${customer('c1').name} · set to 70°, now 79°`, route: 'climate' });
   const low = CATALOG.filter((p) => (db.stock[p.sku] ?? 0) <= p.reorder);
   if (low.length) out.push({ kind: 'stock', sev: 0, text: `${low.length} item${low.length > 1 ? 's' : ''} at or below reorder point`, sub: low.map((p) => p.name).slice(0, 2).join(', '), route: 'stock' });
   const drafts = db.pos.filter((o) => o.status === 'draft');
