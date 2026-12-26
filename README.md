@@ -12,6 +12,8 @@ Cloudflare Workers Builds deploys this repo with `wrangler.jsonc`, which serves 
 
 Copy one `<article class="demo">` block inside `#work` and change the picture, the tag, the text and the links.
 
+The Corva card's moving picture is made from the real app by `tools/previews/corva.cjs`, then `save.py`. Run both again when its Leads or Receptionist page changes.
+
 ## Visitor numbers
 
 The site counts daily totals and nothing about the visitor: no cookie, no id. `public/js/tally.js` sends "Corva was opened" to `/api/count`, and `src/counts.js` adds one to today's total in a Durable Object (`Counter`). `public/js/kinds.js` lists everything that may be counted; a new demo goes there too. `/numbers/` shows the totals to whoever has the private link, which its button emails to `CONTACT_TO` and nowhere else. If you count or store anything new, `public/privacy/` has to say so.
