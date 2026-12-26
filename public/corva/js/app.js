@@ -31,11 +31,16 @@ if (localStorage.getItem('corva-hood') && !CFG.phoneMode && innerWidth > 980) to
 const qrB = document.getElementById('qr');
 qrB.insertAdjacentHTML('afterbegin', ic('phone'));
 qrB.onclick = openPhone;
+// The phone button is only there when it will work: the server has to answer first.
+const phoneHint = () => { const p = document.getElementById('hintphone'); if (p) p.hidden = qrB.hidden; sizeHint(); };
+const offerPhone = async () => { qrB.hidden = !(live.status().state === 'live' || await live.available()); phoneHint(); };
+addEventListener('online', offerPhone);
+const phoneStatus = (st) => st.devices.phone ? '<i class="ok"></i>Your phone is connected. Anything you do there shows up here.' : st.state === 'live' ? '<i></i>Waiting for your phone…' : st.state === 'offline' && st.room ? '<i class="bad"></i>Reconnecting…' : '<i></i>Starting a live session…';
 live.onStatus((st) => {
   qrB.classList.toggle('live', st.state === 'live' && st.devices.phone > 0);
   qrB.querySelector('span').textContent = st.room && st.devices.phone ? 'Phone connected' : 'On your phone';
   const q = document.getElementById('qstat');
-  if (q) q.innerHTML = st.devices.phone ? `<i class="ok"></i>Your phone is connected. Anything you do there shows up here.` : st.state === 'live' ? '<i></i>Waiting for your phone…' : st.state === 'offline' ? '<i class="bad"></i>Reconnecting…' : '<i></i>Starting a live session…';
+  if (q) q.innerHTML = phoneStatus(st);
   if (st.phoneJoined && !CFG.phoneMode) { toast('Your phone joined. Try checking in on a job there.'); setTimeout(() => document.getElementById('qstat') && closeOverlay(), 1600); }
 });
 
@@ -57,23 +62,26 @@ async function openPhone() {
     <div class="acts"><button class="btn" id="qend" hidden>End session</button><span style="flex:1"></span><button class="btn" id="qcopy" disabled>Copy link</button><button class="btn pri" id="qdone">Done</button></div></div>`);
   o.querySelector('#qdone').onclick = closeOverlay;
   try {
+    if (live.status().state === 'ended') live.leave();
     if (!live.room()) {
       const id = live.newRoomId();
-      await live.join(id, { kind: 'desktop', init: { meta: { now: SEED_NOW }, events: ownEvents() } });
+      await live.join(id, { kind: 'desktop', init: { meta: { now: SEED_NOW }, events: ownEvents() }, timeout: 12000, tries: 4 });
       sessionStorage.setItem('corva-room', id);
     }
+    if (!o.querySelector('#qrbox')) return; // closed while connecting; the button brings it back
     const url = `${location.origin}/corva/?room=${live.room()}`;
     o.querySelector('#qrbox').innerHTML = await qrSvg(url);
     o.querySelector('#qurl').innerHTML = `Or open <b>${esc(url.replace(/^https?:\/\//, ''))}</b> on your phone. The session is private to you and deleted after 24 hours.`;
     const cp = o.querySelector('#qcopy'); cp.disabled = false; cp.onclick = () => { navigator.clipboard?.writeText(url); toast('Link copied'); };
     const end = o.querySelector('#qend'); end.hidden = false;
     end.onclick = () => { live.leave({ end: true }); closeOverlay(); toast('Live session ended. Your phone has been disconnected.'); };
-    live.onStatus(() => {}); // refresh the status line
-    const st = live.status(); document.getElementById('qstat').innerHTML = st.devices.phone ? '<i class="ok"></i>Your phone is connected.' : '<i></i>Waiting for your phone…';
-  } catch (err) {
+    o.querySelector('#qstat').innerHTML = phoneStatus(live.status());
+  } catch {
+    // It didn't work, so it goes away instead of leaving a dead window open.
     live.leave();
-    o.querySelector('#qrbox').innerHTML = '<div class="qrph err">Live sessions need the server, which can\'t be reached right now.</div>';
-    document.getElementById('qstat').innerHTML = '<i class="bad"></i>Not connected';
+    qrB.hidden = true; phoneHint();
+    if (o.querySelector('#qrbox')?.isConnected) closeOverlay();
+    toast("Your phone can't connect right now. Everything else here works without it.");
   }
 }
 
@@ -93,7 +101,8 @@ document.getElementById('hintx').onclick = () => { hint.classList.add('gone'); l
 new ResizeObserver(sizeHint).observe(hint); sizeHint();
 
 document.getElementById('reset').onclick = () => reset();
-document.getElementById('hinttext').innerHTML = `One system running all of ${esc(IND.company)}, a fictional company: the office, the workshop, the field, sales and the clients, with AI that works inside its limits. It's your own private copy, so click and break anything. Try the field app on your real phone, or read <a href="/corva/how-its-built/">how it's built</a>.`;
+document.getElementById('hinttext').innerHTML = `One system running all of ${esc(IND.company)}, a fictional company: the office, the workshop, the field, sales and the clients, with AI that works inside its limits. It's your own private copy, so click and break anything. <span id="hintphone" hidden>Try the field app on your real phone. </span>Read <a href="/corva/how-its-built/">how it's built</a>.`;
+offerPhone();
 
 const h = location.hash.slice(1);
 if (CFG.phoneMode) setView('field');
@@ -204,7 +213,7 @@ async function story() {
     coach('#office .mbody .po', '14 · Stock reorders itself', used ? `${tech} used the last spare ${used.name.toLowerCase()}, so a purchase order to ${used.supplier} was drafted. Finance approves it with one click.` : 'Parts come off stock as the field app logs them, and low items get a purchase order drafted automatically.', 'left');
     await sleep(4800);
     route('audit'); await sleep(300);
-    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: open the field app on your real phone, turn on Under the hood, or listen to the AI receptionist.', 'right');
+    coach('#office .mbody', 'Your turn', 'Every step is in the audit log, with who did it and when. Now try it yourself: ' + (qrB.hidden ? '' : 'open the field app on your real phone, ') + 'turn on Under the hood, or listen to the AI receptionist.', 'right');
     await sleep(6500);
   } catch { /* stopped */ }
   endCoach(); running = false; cancel = false;

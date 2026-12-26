@@ -381,7 +381,7 @@ const ATTACKS = {
   // 4. Burst 60 (invalid) events at the server. They are refused for being
   //    invalid until the per-connection rate limit kicks in. Nothing is stored.
   async flood() {
-    if (!live.room() || live.status().state !== 'live') return report({ ok: true, info: true, title: 'Connect your phone first', plain: 'This one attacks the real server, which is only used when a phone is connected. Press "On your phone" at the top, scan the code, then try again.', dev: 'Requires an open WebSocket to the room Durable Object.' });
+    if (!live.room() || live.status().state !== 'live') return report({ ok: true, info: true, title: 'Connect your phone first', plain: 'This one attacks the real server, which is only used when a phone is connected. ' + (document.getElementById('qr').hidden ? "The server can't be reached right now, so there is nothing to attack." : 'Press "On your phone" at the top, scan the code, then try again.'), dev: 'Requires an open WebSocket to the room Durable Object.' });
     const seen = { refused: 0, rate: 0 };
     const off = live.onStatus(() => {});
     const r0 = live.status().refused;
