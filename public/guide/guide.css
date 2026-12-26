@@ -56,8 +56,6 @@
 .fg-box .fg-ico{width:36px;padding:0}
 .fg-box .fg-next{background:#fff!important;color:#0b0b0c;min-width:76px}
 .fg-box .fg-next:hover{background:#e6e8ff!important}
-.fg-next.glow{animation:fg-glow 1.6s ease-in-out infinite}
-@keyframes fg-glow{50%{box-shadow:0 0 0 6px rgba(174,184,255,.35)}}
 .fg-box .fg-tab{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-weight:500;color:#8ff0c0;background:transparent!important;box-shadow:inset 0 0 0 1px rgba(143,240,192,.28)}
 .fg-box .fg-tab:hover,.fg-box .fg-tab[aria-expanded=true]{background:rgba(143,240,192,.1)!important}
 .fg-box.nudge{animation:fg-nudge .35s}
@@ -70,13 +68,21 @@
 .fg-hood pre{margin-top:10px!important;padding:10px 12px!important;border-radius:8px;background:rgba(143,240,192,.06);color:#8ff0c0;font:11.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .fg-hood a{display:inline-block;margin-top:10px!important;color:#8ff0c0;text-decoration:underline;text-underline-offset:3px}
 
-/* the light */
-.fg-spot{position:fixed;z-index:80;border-radius:14px;pointer-events:none;opacity:0;transition:opacity .3s;box-shadow:0 0 0 2px #aeb8ff,0 0 26px 5px rgba(120,132,255,.75),0 0 0 200vmax rgba(10,10,20,.4)}
+/* What she talks about: one fine line, drawn once, while the rest of the page
+   steps back a little. It is dark with white just inside: on a light page only the
+   dark one shows, on a dark page only the white one. */
+.fg-spot{position:fixed;left:0;top:0;z-index:80;pointer-events:none;opacity:0;transition:opacity .3s;box-shadow:0 0 0 200vmax rgba(10,10,20,.14)}
 .fg-spot.on{opacity:1}
-.fg-spot.press{animation:fg-press 1.3s ease-in-out infinite}
-@keyframes fg-press{50%{box-shadow:0 0 0 5px #aeb8ff,0 0 40px 14px rgba(120,132,255,.9),0 0 0 200vmax rgba(10,10,20,.4)}}
-.fg-spot.round{border-radius:50%}
-.fg-light{position:fixed;left:-13px;top:-13px;z-index:86;width:26px;height:26px;border-radius:50%;opacity:0;pointer-events:none;background:radial-gradient(circle,#fff 0 22%,#aeb8ff 45%,rgba(120,132,255,0) 72%);box-shadow:0 0 34px 12px rgba(130,142,255,.65)}
+.fg-spot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fg-spot path{fill:none;stroke:#3a3a44;stroke-width:1;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 0s .3s}
+.fg-spot path:nth-child(n+3){stroke:#f4f4f8}
+.fg-spot.on path{stroke-dashoffset:0;transition:stroke-dashoffset .8s cubic-bezier(.4,0,.1,1)}
+.fg-spot.fresh,.fg-spot.fresh path{transition:none}
+/* her request to click: one thin ring that opens and fades, slowly */
+.fg-box .fg-next{position:relative}
+.fg-spot::after,.fg-next.ask::after{content:"";position:absolute;inset:0;border:1.5px solid #85858f;border-radius:inherit;opacity:0;pointer-events:none}
+.fg-spot.press::after,.fg-next.ask::after{animation:fg-ask 2.6s ease-out infinite}
+@keyframes fg-ask{0%{inset:0;opacity:.9}65%,100%{inset:-11px;opacity:0}}
 
 /* "Talk to Luca" in every demo's top bar. On smaller screens it takes the place
    of the bar's "Show me around", because her face in the corner does the same. */
@@ -131,5 +137,5 @@ body:has(.fg-cardwrap) header.top{z-index:96}
   .fg-card .fg-go{padding:11px}
 }
 @media(prefers-reduced-motion:reduce){
-  .fg-box,.fg-box *,.fg-spot,.fg-cardwrap{animation:none!important;transition:none!important}
+  .fg-box,.fg-box *,.fg-spot,.fg-spot *,.fg-spot::after,.fg-next::after,.fg-cardwrap{animation:none!important;transition:none!important}
 }

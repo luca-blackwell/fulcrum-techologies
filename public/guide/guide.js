@@ -1,7 +1,7 @@
 // The guide: one character who explains every demo in the same way.
 //
 // Each demo gives it a script (what she says) and a stage (what happens on
-// screen). The six steps, the box, the light, the subtitles and the buttons are
+// screen). The six steps, the box, the line, the subtitles and the buttons are
 // the same everywhere, so a visitor only learns them once.
 //
 //   const guide = createGuide({
@@ -25,11 +25,11 @@
 // A stage line is { enter, during, point, round, tick, wait }:
 //   enter  runs before she speaks, `during` while she speaks. Both get
 //          { first, sleep }; `first` is false when the visitor went back.
-//   point  () => Element the light goes to
-//   round  a circle of light this many pixels wide, for a spot on a map
+//   point  () => Element she draws a line around
+//   round  a circle this many pixels wide, for a spot on a map
 //   tick   (u) => {} on every frame, u from 0 to 1 while she speaks the line
 //   wait   { done: () => bool, press: () => void }: the visitor has to click the
-//          thing in the light. `press` does it for them.
+//          thing in the line. `press` does it for them.
 //
 // Sound is recorded in advance (tools/guide-voice) and only loads after the
 // visitor asks for the guide. Without sound the subtitles keep the same rhythm,
@@ -53,7 +53,6 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const policy = globalThis.trustedTypes?.createPolicy('guide', { createHTML: (s) => s });
 const fill = (e, html) => { e.innerHTML = policy ? policy.createHTML(html) : html; return e; };
 const make = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; return fill(e, html); };
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 const I = {
   play: '<path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/>',
@@ -170,11 +169,11 @@ export function createGuide(cfg) {
         <a class="fg-talk" href="/?from=${esc(cfg.id)}#contact">Talk to Luca</a></div>`);
     box.querySelector('.fg-talk').onclick = () => tally('talk');
     box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Guide');
-    const spot = make('fg-spot'), light = make('fg-light');
-    document.body.append(spot, light, box);
+    const spot = make('fg-spot', `<svg aria-hidden="true">${'<path pathLength="1"/>'.repeat(4)}</svg>`), strokes = [...spot.querySelectorAll('path')];
+    document.body.append(spot, box);
     document.body.classList.add('guiding');
     const $ = (s) => box.querySelector(s);
-    const face = $('.fg-main .fg-face'), sub = $('.fg-sub'), hood = $('.fg-hood');
+    const sub = $('.fg-sub'), hood = $('.fg-hood');
     // The demo keeps clear of the box: its height is a CSS variable. The hood
     // opens over the page, so it doesn't push anything around.
     const size = () => document.documentElement.style.setProperty('--guide-h', `${Math.round(innerHeight - box.offsetTop)}px`);
@@ -212,7 +211,7 @@ export function createGuide(cfg) {
         if (T.over) return;
         if (token === T.token) {
           T.toDo = !!l.act.wait && !l.act.wait.done();
-          fly();
+          aim();
           T.phase = 'say'; T.last = performance.now();
           if (T.sound && !T.paused && !T.hood) voiceOn();
         }
@@ -288,7 +287,7 @@ export function createGuide(cfg) {
     }
     const hush = () => { if (T.paused || T.hood || !T.sound) quiet(); else if (T.phase === 'say') voiceOn(); buttons(); };
 
-    // ---------- the light ----------
+    // ---------- the line ----------
     // The part of an element that is really on screen, not what a scrolling
     // panel cuts off.
     function seen(el) {
@@ -302,32 +301,36 @@ export function createGuide(cfg) {
       return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
     }
     function track() {
-      const el = T.phase === 'enter' ? null : target(), r = seen(el);
-      if (!r?.width && !(r && L().act.round)) { spot.classList.remove('on'); return; }
-      if (T.flying) return;
+      const el = T.phase === 'enter' ? null : target(), r = seen(el), d = L()?.act.round;
+      if (!r?.width && !(r && d)) { spot.classList.remove('on'); return; }
       const pad = 6, floor = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--guide-h')) || 0) - 4;
-      const x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), x2 = Math.min(innerWidth - 4, r.right + pad), y2 = Math.min(floor, r.bottom + pad);
-      const d = L().act.round;
-      spot.classList.toggle('round', !!d);
-      if (d) { Object.assign(spot.style, { left: `${(r.left + r.right - d) / 2}px`, top: `${(r.top + r.bottom - d) / 2}px`, width: `${d}px`, height: `${d}px` }); spot.classList.add('on'); return; }
-      Object.assign(spot.style, { left: `${x}px`, top: `${y}px`, width: `${x2 - x}px`, height: `${Math.max(0, y2 - y)}px` });
+      let x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad), w = Math.min(innerWidth - 4, r.right + pad) - x, h = Math.max(0, Math.min(floor, r.bottom + pad) - y);
+      if (d) { x = (r.left + r.right - d) / 2; y = (r.top + r.bottom - d) / 2; w = h = d; }
+      spot.style.transform = `translate(${x}px,${y}px)`;
+      const key = `${w} ${h}`;
+      if (key !== T.drawn) { T.drawn = key; outline(w, h, d ? d / 2 : corner(el) + pad); }
       spot.classList.add('on'); spot.classList.toggle('press', waiting());
     }
-    // From her hand to the thing she talks about, in a soft curve.
-    function fly() {
-      const r = seen(target());
-      spot.classList.remove('on');
-      if (!r || (!r.width && !L().act.round) || calm()) return;
-      const a = face.getBoundingClientRect(), x0 = a.left + a.width / 2, y0 = a.top + 6, x1 = r.left + r.width / 2, y1 = Math.min(r.top + r.height / 2, innerHeight - 200);
-      const cx = (x0 + x1) / 2 + (x1 > x0 ? -70 : 70), cy = Math.min(y0, y1) - 40, frames = [];
-      for (let k = 0; k <= 14; k++) {
-        const t = k / 14, u = 1 - t;
-        frames.push({ transform: `translate(${u * u * x0 + 2 * u * t * cx + t * t * x1}px,${u * u * y0 + 2 * u * t * cy + t * t * y1}px) scale(${1 - 0.3 * Math.sin(Math.PI * t)})`, opacity: k === 0 || k === 14 ? 0 : 1 });
-      }
-      T.flying = true;
-      const land = () => { T.flying = false; };
-      const an = light.animate(frames, { duration: 620, easing: 'cubic-bezier(.45,.05,.3,1)' });
-      an.onfinish = land; an.oncancel = land;
+    // The line follows the thing's own corners.
+    function corner(el) {
+      const c = getComputedStyle(el).borderTopLeftRadius, n = parseFloat(c) || 0;
+      return c.includes('%') ? (n / 100) * Math.min(el.offsetWidth, el.offsetHeight) : n;
+    }
+    // Two halves, from the middle of the bottom edge, where she is, to the top.
+    function outline(w, h, round) {
+      const c = Math.max(0, Math.min(round, w / 2, h / 2)), m = w / 2;
+      Object.assign(spot.style, { width: `${w}px`, height: `${h}px`, borderRadius: `${c}px` });
+      strokes.forEach((p, i) => {   // left and right in dark, then both in white just inside it
+        const o = i < 2 ? 0 : 1, q = Math.max(0, c - o), right = i % 2, side = right ? w - o : o, turn = right ? w - o - q : o + q, sweep = 1 - right, over = right ? -0.5 : 0.5;   // the ends overlap, so no gap shows
+        p.setAttribute('d', `M${m + over} ${h - o}H${turn}A${q} ${q} 0 0 ${sweep} ${side} ${h - o - q}V${o + q}A${q} ${q} 0 0 ${sweep} ${turn} ${o}H${m + over}`);
+      });
+    }
+    // A new place: the line is drawn again. The same place: it stays as it is.
+    function aim() {
+      const r = seen(target()), at = r && [r.left, r.top, r.width, r.height];
+      if (at && T.at?.every((v, k) => Math.abs(v - at[k]) < 8)) return;
+      T.at = at; T.drawn = '';
+      spot.classList.add('fresh'); spot.classList.remove('on'); void spot.offsetWidth; spot.classList.remove('fresh');
     }
 
     // ---------- buttons ----------
@@ -340,7 +343,7 @@ export function createGuide(cfg) {
       fill(p, icon(T.paused ? 'play' : 'pause')); p.setAttribute('aria-label', T.paused ? 'Play' : 'Pause');
       fill(s, icon(T.sound ? 'sound' : 'mute')); s.setAttribute('aria-label', T.sound ? 'Turn sound off' : 'Turn sound on');
       n.textContent = l?.act.wait && !l.act.wait.done() ? 'Do it for me' : 'Next';
-      n.classList.toggle('glow', T.phase === 'read');
+      n.classList.toggle('ask', T.phase === 'read');
       box.classList.toggle('paused', T.paused);
       $('[data-c=hood]')?.setAttribute('aria-expanded', T.hood);
       // With sound off, a screen reader reads the subtitles instead.
@@ -373,7 +376,7 @@ export function createGuide(cfg) {
       T.over = true; T.token++; quiet();
       removeEventListener('keydown', key, true); removeEventListener('resize', size); document.removeEventListener('visibilitychange', hidden);
       for (const t of ['pointerdown', 'mousedown', 'click']) removeEventListener(t, guard, true);
-      ro.disconnect(); box.remove(); spot.remove(); light.remove();
+      ro.disconnect(); box.remove(); spot.remove();
       document.body.classList.remove('guiding');
       document.documentElement.style.removeProperty('--guide-h');
       await T.acting;
@@ -393,7 +396,7 @@ export function createGuide(cfg) {
     };
 
     // The page behind is for looking at. Only the top bar can be clicked, and
-    // the thing in the light when she asks for it.
+    // the thing in the line when she asks for it.
     const guard = (e) => {
       if (!e.isTrusted || box.contains(e.target) || e.target.closest?.('[data-fg-free]')) return; // a demo can free a button of its own
       if (L()?.act.wait && !T.acting && target()?.contains(e.target)) return;

@@ -12,17 +12,19 @@ Cloudflare Workers Builds deploys this repo with `wrangler.jsonc`, which serves 
 
 Copy one `<article class="demo">` block inside `#work` and change the picture, the tag, the text and the links.
 
+The Corva card's moving picture is made from the real app by `tools/previews/corva.cjs`, then `save.py`. Run both again when its Leads or Receptionist page changes.
+
 ## Visitor numbers
 
 The site counts daily totals and nothing about the visitor: no cookie, no id. `public/js/tally.js` sends "Corva was opened" to `/api/count`, and `src/counts.js` adds one to today's total in a Durable Object (`Counter`). `public/js/kinds.js` lists everything that may be counted; a new demo goes there too. `/numbers/` shows the totals to whoever has the private link, which its button emails to `CONTACT_TO` and nowhere else. If you count or store anything new, `public/privacy/` has to say so.
 
 ## Live demo server
 
-`src/worker.js` serves the static site and one API route, `/api/room/:id`, a WebSocket backed by a Durable Object (`Room`) that holds one live demo session. It lets a visitor's phone and desktop share the demo. Sessions delete themselves after 24 hours. Run it locally with `npx wrangler dev`.
+`src/worker.js` serves the static site and one API route, `/api/room/:id`, a WebSocket backed by a Durable Object (`Room`) that holds one live demo session. It lets a visitor's phone and desktop share the demo. Sessions delete themselves after 24 hours. `/api/live` answers 204 when sessions work at that address. Corva shows its "On your phone" button only then, so preview addresses don't have it. Run it locally with `npx wrangler dev`.
 
 ## The guide
 
-`public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has six of its own), one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
+`public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has six of its own), one box with subtitles, a fine line around what she talks about and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
 
 While she talks, the page can't be clicked, except its top bar (`header.top`): links leave, buttons end the guide and then do their work.
 
