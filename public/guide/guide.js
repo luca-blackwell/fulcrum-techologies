@@ -244,7 +244,12 @@ export function createGuide(cfg) {
       // The visitor did what she asked, maybe before she finished asking.
       if (T.toDo && L().act.wait.done()) { T.toDo = false; return void go(T.i + 1); }
       if (T.phase === 'say' && !idle) {
-        if (T.playing) T.t = Math.max(T.t, audio.currentTime);
+        // The sound's own clock moves in small jumps, and everything on screen follows
+        // T.t. So it runs evenly, and is only pulled gently towards the sound.
+        if (T.playing) {
+          const off = audio.currentTime - T.t;
+          if (off > 0.3) T.t = audio.currentTime; else if (off > -0.3) T.t += (dt / 1000) * (1 + Math.max(-0.4, Math.min(0.4, off * 2)));
+        }
         else if (!T.loading) T.t += (dt / 1000) * (T.sound ? 1 : SILENT_PACE);
         if (audio.ended && T.playing) T.t = v.dur;
         if (T.t >= v.dur) spoken();

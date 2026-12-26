@@ -20,6 +20,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { check } from '../public/corva/js/guard.js';
 import { APPROVAL } from './approvals.js';
 import { ATLAS, atlas } from './atlas.js';
+import { WORLD, world } from './world.js';
 import { COUNT, LINK, NUMBERS, counter, isBot, read } from './counts.js';
 import { hidden, rightAddress } from './address.js';
 import { canMail, mail } from './mail.js';
@@ -63,6 +64,11 @@ export default {
       if (!(await limit(env, req, 'atlas', 60, 600))) return text('Too many requests, try again in a few minutes', 429);
       const [answer, status, keep] = await atlas(url, env);
       return Response.json(answer, { status, headers: { ...API_HEADERS, ...(keep && { 'cache-control': `public, max-age=${keep}` }) } });
+    }
+    if (WORLD.test(url.pathname)) { // Sentinel: real storms, heat and satellites, see world.js
+      if (req.method !== 'GET') return text('Method not allowed', 405);
+      if (!(await limit(env, req, 'world', 60, 600))) return text('Too many requests, try again in a few minutes', 429);
+      return world(url, caches.default, (p) => ctx.waitUntil(p));
     }
     if (url.pathname === '/api/contact') return contact(req, env, ctx);
     if (url.pathname === COUNT) return count(req, env, url);

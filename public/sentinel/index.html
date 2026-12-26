@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05070a">
-<title>Sentinel · AI that watches a county · Built by Fulcrum</title>
-<meta name="description" content="Watch one night run by AI: three drones, a wildfire and an intruder. At every step you see the sensor, the physics, some of the code and how it is built. It is a simulated showcase, and all data is made up.">
+<title>Sentinel · AI that watches over every site · Built by Fulcrum</title>
+<meta name="description" content="A three minute film that starts with the real storms of this minute and follows one night at a power company: drones, a wildfire and an intruder, with the code beside every scene. The company and the night are made up.">
 <link rel="canonical" href="https://www.fulcrum.contact/sentinel/">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fulcrum Technologies">
 <meta property="og:title" content="Sentinel · a live demo built by Fulcrum">
-<meta property="og:description" content="One night run by AI: drones, a wildfire and an intruder, with the physics, the code and the engineering behind every step.">
+<meta property="og:description" content="Real storms and hot spots on a live globe, then one night at a power company: drones, a wildfire and an intruder, with the code beside every scene.">
 <meta property="og:url" content="https://www.fulcrum.contact/sentinel/">
 <meta property="og:image" content="https://www.fulcrum.contact/img/og-sentinel.jpg">
 <meta property="og:image:width" content="1200">
@@ -32,17 +32,24 @@
 <header class="top">
   <a class="fl" href="/" title="Back to Fulcrum"><img src="/img/fulcrum-icon.png" alt="" width="20" height="20"><span>Built by <b>Fulcrum</b></span></a>
   <h1 class="brand"><b>Sentinel</b></h1>
-  <div class="clock" id="clk">01:52:00</div>
+  <div class="clock"><b id="when" class="live">Live</b><span id="clk"></span></div>
   <nav class="tr">
     <a class="ghost hib" href="how-its-built/">How it works</a>
     <a class="ghost fg-meet" href="/?from=sentinel#contact">Talk to Luca</a>
   </nav>
 </header>
 <main id="app">
-  <div id="map" role="img" aria-label="Map of a made-up coastal county during one night"></div>
+  <div id="map" role="img" aria-label="The Earth with today's real storms, then a 3D map of one made-up site at night"></div>
+  <div id="hud" aria-live="off"></div>
+  <section id="screens" aria-label="The drone's own view">
+    <div class="v cam"><canvas></canvas><div class="tags"></div></div>
+    <div class="v pts"><div class="tags"></div></div>
+    <div class="v ch"><canvas id="charts" role="img" aria-label="Speed, height and distance over time"></canvas></div>
+  </section>
+  <div id="result" hidden></div>
   <section id="how" class="card" data-fg-free aria-label="How this step works"></section>
   <button id="codeb" type="button" data-fg-free aria-expanded="false" aria-controls="how">See the code</button>
-  <div class="loading" id="loading"><i></i><span>Loading terrain</span></div>
+  <div class="loading" id="loading"><i></i><span>Loading the Earth</span></div>
 </main>
 <script type="module" src="js/main.js"></script>
 </body>

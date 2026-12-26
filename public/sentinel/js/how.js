@@ -32,6 +32,14 @@ import { chase, Motor, LATE } from './follow.js';
 import * as Tree from './merkle.js';
 import { route, clearance, signalLeft, MHZ } from './net.js';
 import { DEVICES, DRONES, FENCE, place } from './world.js';
+import { warnings, hotSpots } from './read.js';
+import * as Live from './live.js';
+import { SITES } from './sites.js';
+import { fall } from './globe.js';
+import * as Yard from './drone.js';
+import * as Air from './flightview.js';
+import { linesAtRisk, closestCrews } from './outcome.js';
+import { GRID } from './world.js';
 import { DEEP } from '../how-its-built/deep.js';
 import { clock, dist, esc, sha256 } from './util.js';
 
@@ -187,7 +195,9 @@ export function warmUp() {
 
 // The ridge camera's eight pictures, and the faces: three on staff, the stranger, the photo at the door.
 const RIDGE = Vision.tower('tower', 8), RIDGE_LINE = 0.5, FACES = Vision.faces('people', Faces.PEOPLE, 0.76);
-const EDGES = once(() => Array.from({ length: 8 }, (_, k) => { const v = Array.from({ length: 56 * 56 }, (_, i) => FACES.yard.edges[i * 32 + k * 4]), hi = Math.max(...v, 0.01); return bitmap(v, 56, 56, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); }));
+// A computer-made face, turned a little to both sides (tools/sentinel-models/face/turn.py), and points on it with their depth.
+const HEAD = Vision.sheet('head', 300, 300, 7, 21), HEAD_POINTS = [[0.316, 0.447, 0.083], [0.428, 0.458, 0.126], [0.566, 0.454, 0.124], [0.674, 0.449, 0.09], [0.376, 0.43, 0.106], [0.616, 0.427, 0.11], [0.282, 0.407, 0.063], [0.428, 0.408, 0.132], [0.52, 0.408, 0.148], [0.715, 0.411, 0.066], [0.499, 0.454, 0.172], [0.499, 0.515, 0.196], [0.499, 0.565, 0.198], [0.428, 0.576, 0.124], [0.569, 0.573, 0.125], [0.392, 0.689, 0.076], [0.599, 0.689, 0.08], [0.497, 0.666, 0.11], [0.497, 0.727, 0.087], [0.253, 0.576, 0.007], [0.736, 0.576, 0.021], [0.307, 0.738, -0.018], [0.685, 0.738, -0.01], [0.5, 0.853, -0.006]];
+const EDGES = once(() => Array.from({ length: 8 }, (_, k) => { const v = Array.from(FACES.yard.edges[k]), hi = Math.max(...v, 0.01); return bitmap(v, 56, 56, q => [q / hi * 124, q / hi * 196, 24 + q / hi * 231]); }));
 // The thermal clip: 48 pictures, 4.8 seconds of real video.
 const HEAT = Vision.clip('thermal', 48), KIND = [RED, BLUE, GREEN, PINK], VID = 236 / 256;
 const at = now => 2 + Math.floor(now / 140) % (HEAT.count - 2);
@@ -196,8 +206,148 @@ const read = now => { HEAT.start(); let i = at(now); while (i > 2 && !HEAT.seen[
 const video = i => { rect(0, 0, W, HH, '#0b0d11'); HEAT.sheet.draw(g, i, 0, 0, 320 * VID, HH); if (!HEAT.seen[2]) text('the network is loading', 12, HH - 12, INK, 11.5); };
 const box = (d, c, label) => { const x = d.x * VID, y = d.y * VID, w = Math.max(16, d.w * VID), h = Math.max(14, d.h * VID); g.strokeStyle = c; g.lineWidth = 1.6; g.strokeRect(x - w / 2, y - h / 2, w, h); if (label) text(label, x > 230 ? x - w / 2 - 5 : x + w / 2 + 5, y + 4, c, 11.5, x > 230 ? 'right' : 'left', true); };
 
+// The real thermal video, for the big picture beside the map: the frame and what the network found.
+/** What the networks answered, to save it (tools/sentinel-models/answers.mjs). */
+export const answers = async () => { HEAT.start(); RIDGE.start(); FACES.start(); while (!HEAT.done || !RIDGE.done || !FACES.yard) await new Promise(r => setTimeout(r, 200)); return { heat: HEAT.seen, ridge: RIDGE.seen, yard: FACES.yard }; };
+export const thermal = now => ({ ...read(now), sheet: HEAT.sheet });
+
+// ---------- live data ----------
+const ago = at => { const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+// The area to show on the card: one of ours that is inside a warning, or else the nearest one.
+const AREA = once(() => {
+  const N = Live.NOW, r = N.risk[0], site = r ? r.site : SITES[0], all = (r ? r.warnings[0] : N.alerts.list[0])?.areas.flatMap(a => N.areas[a]) || [], ring = all.find(q => Live.inside(site.lat, site.lon, q)) || [...all].sort((a, b) => b.length - a.length)[0] || [];
+  return { site, ring, what: r?.warnings[0].what, in: !!r && Live.inside(site.lat, site.lon, ring) };
+});
+const NEAREST = once(() => SITES.map(s => ({ s, ...Live.closest([s], Live.NOW.heat.list) })).sort((a, b) => a.miles - b.miles).slice(0, 6));
+
+// ---------- the flight ----------
+const flightAt = t => Yard.at(Air.prepare(), t);
+// The forecast minute the outcome is worked out for: right after the drone has corrected it.
+export const OUTCOME = once(() => { const f = frameAt(121), list = linesAtRisk(GRID.lines, SIM.arr, f.fm); return { minute: f.fm, list, crews: closestCrews(f.teams.filter(t => t.id[0] === 'E'), list[0].at) }; });
+
 // ---------- the cards ----------
 export const CARDS = {
+  feeds: {
+    title: 'Live data, from public sources', span: [0, 1], file: 'read.js',
+    say: 'Every few minutes our server asks the National Weather Service, NASA and CelesTrak what is new, and keeps only what matters for the map. If one of them does not answer, the last good copy stays, with its time.',
+    draw({ now }) {
+      const N = Live.NOW; if (!N) return text('asking for the newest data', 14, 28, INK, 12);
+      const rows = [['Storm warnings', 'National Weather Service', N.alerts, BLUE], ['Heat seen from space', 'NASA, the last 24 hours', N.heat, AMBER], ['Satellites that look for fires', 'CelesTrak', N.satellites, '#ffd98a'], ['The clouds', 'NOAA and NASA, the newest picture', null, INK]];
+      rows.forEach(([a, b, d, c], i) => {
+        const y = 14 + i * 54; rect(14, y, W - 28, 46, 'rgba(255,255,255,.045)'); rect(14, y, 3, 46, c); text(a, 28, y + 20, INK, 12.5, 'left', true); text(b, 28, y + 36, GRAY, 10.5);
+        if (d) { text(n0(d.list.length), W - 26, y + 20, INK, 14, 'right', true); text(d.old ? `saved ${ago(d.at)}` : ago(d.at), W - 26, y + 36, d.old ? AMBER : GREEN, 10.5, 'right'); }
+        const k = (now / 2600 + i * 0.27) % 1; dot(250 + k * 90, y + 23, 2.4, `rgba(124,196,255,${Math.sin(k * Math.PI) * 0.9})`); line([[250, y + 23], [340, y + 23]], DIM, 1);
+      });
+    },
+    live: () => (Live.NOW ? facts({ 'storm warnings on land': n0(Live.NOW.alerts.list.length), 'hot spots seen from space': n0(Live.NOW.heat.list.length), 'sites watched': SITES.length }) : ''),
+    code: () => `${source(warnings)}\n\n${source(hotSpots)}`,
+    real: 'A hot spot is anything a satellite sees as much warmer than the ground around it: a wildfire, a farmer burning a field, or a steel works.',
+  },
+
+  warn: {
+    title: 'Is this site inside the warning?', span: [0, 1], file: 'live.js',
+    say: 'A storm warning is an outline on the map. To know if a site is inside, draw a line from it to the east and count how often the line crosses the outline. An odd number means inside.',
+    draw({ u }) {
+      if (!Live.NOW) return; const { site, ring, what } = AREA(), xs = ring.map(p => p[0]).concat(site.lon), ys = ring.map(p => p[1]).concat(site.lat), kx = Math.cos(site.lat * Math.PI / 180);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min(390 / Math.max(0.1, (x1 - x0) * kx), 176 / Math.max(0.1, y1 - y0)), X = v => W / 2 + (v - (x0 + x1) / 2) * kx * k, Y = v => 106 - (v - (y0 + y1) / 2) * k;
+      const c = what ? Live.kind(what)[1] : BLUE; g.beginPath(); ring.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.closePath(); g.globalAlpha = 0.2; g.fillStyle = c; g.fill(); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 1.6; g.stroke();
+      const cuts = []; ring.forEach(([ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length]; if (ay > site.lat !== by > site.lat) { const x = (bx - ax) * (site.lat - ay) / (by - ay) + ax; if (x > site.lon) cuts.push(x); } }); cuts.sort((a, b) => a - b);
+      const to = X(site.lon) + (W - 8 - X(site.lon)) * Math.min(1, u * 1.7); line([[X(site.lon), Y(site.lat)], [to, Y(site.lat)]], INK, 1.4, [5, 4]); const n = cuts.filter(q => X(q) < to); n.forEach((q, i) => { dot(X(q), Y(site.lat), 4.5, AMBER); text(`${i + 1}`, X(q) + 3, Y(site.lat) - 9, AMBER, 11.5, 'left', true); });
+      dot(X(site.lon), Y(site.lat), 5.5, INK); text(site.name, X(site.lon) - 10, Y(site.lat) - 10, INK, 12, 'right', true);
+      text(u > 0.55 ? `${cuts.length} crossing${cuts.length === 1 ? '' : 's'}: ${cuts.length % 2 ? 'inside' : 'outside'}` : 'counting the crossings', 14, 226, u > 0.55 && cuts.length % 2 ? AMBER : INK, 12.5, 'left', true); if (what) text(what, W - 14, 226, c, 12, 'right', true);
+    },
+    live: () => (Live.NOW ? facts({ 'sites inside a warning now': `${Live.NOW.risk.length} of ${SITES.length}`, 'checks in this round': n0(Live.NOW.alerts.list.reduce((n, w) => n + w.areas.length, 0) * SITES.length), 'warnings that reach you': Live.NOW.risk.reduce((n, r) => n + r.warnings.length, 0) }) : ''),
+    code: () => `${source(Live.inside)}\n\n${source(Live.atRisk)}`,
+    real: 'The outlines are the official areas of the National Weather Service, drawn a little simpler so the page loads fast.',
+  },
+
+  near: {
+    title: 'How far is the closest hot spot?', span: [0, 1], file: 'live.js',
+    say: 'The Earth is round, so the shortest way between two places is a curve. This works out its length for every site and every hot spot, and keeps the shortest.',
+    draw({ u }) {
+      if (!Live.NOW || !NEAREST().length) return; const L = NEAREST(), top = L.at(-1).miles;
+      L.forEach((r, i) => { const y = 16 + i * 35, k = Math.min(1, Math.max(0, u * 3 - i * 0.18)); text(r.s.name, 14, y + 13, i ? GRAY : INK, 12, 'left', !i); rect(130, y + 3, 218, 13, 'rgba(255,255,255,.06)'); rect(130, y + 3, Math.max(2, 218 * r.miles / top * k), 13, i ? 'rgba(255,181,71,.45)' : AMBER); text(`${r.miles < 10 ? r.miles.toFixed(1) : n0(r.miles)} mi`, W - 14, y + 14, i ? GRAY : INK, 12.5, 'right', true); });
+      text('the six sites with a hot spot closest by', 14, 228, GRAY, 10.5);
+    },
+    live() { const N = Live.NOW; return N?.near ? facts({ [`from ${N.near.site.name}`]: `${N.near.miles < 10 ? N.near.miles.toFixed(1) : n0(N.near.miles)} mi`, 'distances worked out': n0(N.heat.list.length * SITES.length), 'data from': ago(N.heat.at) }) : ''; },
+    code: () => `${source(Live.miles)}\n\n${source(Live.closest)}`,
+    real: 'A satellite passes a few times a day. A full system adds NOAA\'s weather satellites, which look every five minutes but see less detail.',
+  },
+
+  dive: {
+    title: 'From space to the ground, in one move', span: [0, 1], file: 'globe.js',
+    say: 'Going down at a steady speed feels wrong: slow at the top and far too fast at the end. So the height shrinks by the same share every moment.',
+    draw({ u }) {
+      const X = k => 44 + k * 380, Y = m => 200 - (Math.log(m) - Math.log(8)) / (Math.log(3000) - Math.log(8)) * 172;
+      for (const m of [10, 100, 1000]) { line([[44, Y(m)], [424, Y(m)]], DIM, 1); text(n0(m), 38, Y(m) + 4, GRAY, 10.5, 'right'); } text('miles up', 14, 14, GRAY, 10.5);
+      line(Array.from({ length: 80 }, (_, i) => [X(i / 79), Y(fall(2600, 10, i / 79))]), DIM, 2); line(Array.from({ length: 80 }, (_, i) => [X(i / 79 * u), Y(fall(2600, 10, i / 79 * u))]), BLUE, 2.5); dot(X(u), Y(fall(2600, 10, u)), 6, INK);
+      [['the globe', 0.1], ['photos from space', 0.42], ['a 3D map of the site', 0.8]].forEach(([s, k]) => text(s, X(k), 224, u > k - 0.1 ? INK : GRAY, 11, 'center'));
+    },
+    live: ({ u }) => facts({ 'miles above the ground': n0(fall(2600, 10, u)), 'pictures, each one sharper': 5, 'points in the 3D map': '262,144' }),
+    code: () => source(fall),
+    real: 'The pictures are from NASA and the US Geological Survey, the heights of the hills from public elevation data.',
+  },
+
+  scan: {
+    title: 'A laser that builds the map', span: [6, 20], file: 'drone.js', flight: true,
+    say: 'The drone sends out thousands of short pulses of light and times how long each one takes to come back. That gives the distance to whatever it hit: a wall, a tree, a wire.',
+    draw({ t }) {
+      const s = flightAt(t), k = 4.6, X = p => W / 2 + (p[0] - s.p[0]) * k, Y = p => HH / 2 - (p[1] - s.p[1]) * k, r = Yard.rng(Math.floor(t * 5) + 3);
+      for (const m of [10, 20]) { g.strokeStyle = DIM; g.lineWidth = 1; g.beginPath(); g.arc(W / 2, HH / 2, m * k, 0, 7); g.stroke(); text(`${n0(m * 3.28)} ft`, W / 2 + 4, HH / 2 - m * k + 12, GRAY, 10); }
+      for (let i = 0; i < 150; i++) { const a = i / 150 * 6.283, d = [Math.cos(a) * 0.985, Math.sin(a) * 0.985, -0.17], q = Yard.pulse(s.p, d, r, s.person), far = q.what ? q.far : 28, e = [s.p[0] + d[0] * far, s.p[1] + d[1] * far], c = { ground: 'rgba(255,255,255,.28)', person: GREEN, tree: '#7fd36b', wire: RED, post: AMBER }[q.what] || BLUE; line([[W / 2, HH / 2], [X(e), Y(e)]], 'rgba(124,196,255,.10)', 1); if (q.what) dot(X(e), Y(e), q.what === 'person' ? 4 : 2.2, c); }
+      dot(W / 2, HH / 2, 5, INK); text('seen from above', 14, 226, GRAY, 10.5); [['wall', BLUE], ['tree', '#7fd36b'], ['pole', AMBER], ['person', GREEN]].forEach(([n, c], i) => { dot(222 + i * 56, 222, 3.5, c); text(n, 229 + i * 56, 226, GRAY, 10.5); });
+    },
+    live({ t }) { const m = Air.moment(t); return facts({ 'points in the map so far': n0(m.points), 'time for the light to come back': `${n0(m.dist * 2 / 0.2998)} ns`, 'closest thing around it': `${n0(m.room)} ft` }); },
+    code: () => source(Yard.pulse),
+    real: 'A small laser like this weighs under a pound and measures about 200,000 points a second. The flight here is simulated.',
+  },
+
+  steer: {
+    title: 'Following without getting close', span: [11, 30], file: 'drone.js', flight: true,
+    say: 'Five times a second it tries about 150 small moves. Every move that would come too close to a wall, a wire or the person is thrown out. Of the rest it takes the calmest one that keeps the person in view.',
+    draw({ t }) {
+      const s = flightAt(t), k = 9, mid = [(s.p[0] + s.person[0]) / 2, (s.p[1] + s.person[1]) / 2], X = p => W / 2 + (p[0] - mid[0]) * k, Y = p => 112 - (p[1] - mid[1]) * k;
+      for (const [x, y, w, d] of Yard.BOXES) rect(X([x - w, 0]), Y([0, y + d]), w * 2 * k, d * 2 * k, 'rgba(255,255,255,.10)'); for (const [x, y, , r] of Yard.TREES) dot(X([x, y]), Y([x, y]), r * k, 'rgba(127,211,107,.14)');
+      const ring = (m, c, d) => { g.setLineDash(d); g.strokeStyle = c; g.lineWidth = 1.5; g.beginPath(); g.arc(X(s.person), Y(s.person), m * k, 0, 7); g.stroke(); g.setLineDash([]); }; ring(Yard.KEEP, GREEN, []); ring(Yard.NEVER, RED, [4, 4]);
+      const goal = Yard.personAt(t + 0.9); for (let a = 0; a < 16; a++) for (const v of [1.5, 3.5, 6]) { const to = [s.p[0] + Math.cos(a / 8 * Math.PI) * v * 0.6, s.p[1] + Math.sin(a / 8 * Math.PI) * v * 0.6, s.p[2]], ok = Yard.room(to) > 1.5 && Math.hypot(to[0] - goal[0], to[1] - goal[1]) > Yard.NEVER; line([[X(s.p), Y(s.p)], [X(to), Y(to)]], ok ? 'rgba(124,196,255,.35)' : 'rgba(255,90,78,.5)', 1); dot(X(to), Y(to), 2, ok ? BLUE : RED); }
+      const v = Math.hypot(...s.v) || 1; line([[X(s.p), Y(s.p)], [X(s.p) + s.v[0] / v * 34, Y(s.p) - s.v[1] / v * 34]], INK, 3); dot(X(s.p), Y(s.p), 6, INK); dot(X(s.person), Y(s.person), 6, GREEN);
+      text('green: 30 ft away', 14, 208, GREEN, 11); text('red: never closer than 25 ft', 14, 225, RED, 11); text('white: the move it takes', W - 14, 225, INK, 11, 'right');
+    },
+    live({ t }) { const m = Air.moment(t); return facts({ 'from the person': `${m.feet} ft`, 'speed': `${n0(m.mph)} mph`, 'moves it tries, five times a second': 145 }); },
+    code: () => source(Yard.steer),
+    real: 'A real one also has a fence in the air it can\'t leave, comes home by itself when the battery is low, and hands over to a person at any time. A pilot with a license stays responsible.',
+  },
+
+  guard: {
+    title: 'What the guard sees', span: [25, 37], file: 'drone.js', flight: true,
+    say: 'The live video, how far away the person is, and which way to walk. No menus. The guard decides what to do.',
+    draw({ t }) {
+      const b = Yard.brief(Air.prepare(), t), src = Air.picture(); rect(150, 6, 140, 224, '#1a1e25'); rect(155, 11, 130, 214, '#07090c');
+      if (src) { const h = src.h, w = Math.min(src.w, h * 130 / 96); g.drawImage(src.cv, src.x + (src.w - w) / 2, src.y, w, h, 155, 11, 130, 96); }
+      dot(166, 22, 3.5, RED); text('live', 173, 25.5, INK, 10, 'left', true); text(`${b.feet} ft ${b.way}`, 165, 134, INK, 17, 'left', true); text(b.place, 165, 151, GRAY, 10.5); text('not on the staff list', 165, 166, AMBER, 10.5);
+      const a = { east: 0, northeast: 1, north: 2, northwest: 3, west: 4, southwest: 5, south: 6, southeast: 7 }[b.way] * Math.PI / 4; g.save(); g.translate(264, 207); g.rotate(-a); line([[-13, 0], [13, 0]], GREEN, 3); line([[4, -8], [13, 0], [4, 8]], GREEN, 3); g.restore(); text(`on film for ${b.since} s`, 165, 196, GRAY, 10);
+      text('the drone', 72, 100, INK, 11.5, 'center'); text('films', 72, 116, GRAY, 10.5, 'center'); line([[104, 104], [144, 104]], BLUE, 1.5, [3, 3]); text('the guard', 366, 100, INK, 11.5, 'center'); text('decides', 366, 116, GRAY, 10.5, 'center'); line([[296, 104], [334, 104]], BLUE, 1.5, [3, 3]);
+    },
+    live({ t }) { const b = Yard.brief(Air.prepare(), t); return facts({ 'from the guard': `${b.feet} ft`, 'direction': b.way, 'on film for': `${b.since} s` }); },
+    code: () => `${source(Yard.brief)}`,
+    real: 'The video goes over the site\'s own network and is stored with its time, so it can be used later as proof.',
+  },
+
+  outcome: {
+    title: 'Which power line, and when', span: [119, 121], file: 'outcome.js',
+    say: 'The forecast knows when the fire reaches every place. So it follows each power line over the map, finds the first spot the fire touches, and adds up who gets power through it.',
+    draw({ u }) {
+      const O = OUTCOME(), X = p => 66 + (p[0] + 4.6) * 31, Y = p => 92 - p[1] * 27, by = new Map(O.list.map(r => [r.line.id, r]));
+      const cells = 256, k = 23.3 / cells; for (let j = 100; j < 190; j += 1) for (let i = 70; i < 200; i += 1) { const a = SIM.arr[j * cells + i]; if (a < O.minute + 60 * Math.min(1, u * 1.6)) { const p = [(i + 0.5) * k - 11.65, 11.65 - (j + 0.5) * k]; rect(X(p), Y(p), 3.4, 3, a < O.minute ? 'rgba(255,90,40,.8)' : `rgba(255,150,60,${0.34 - (a - O.minute) / 60 * 0.26})`); } }
+      for (const l of GRID.lines) line(l.pts.map(p => [X(p), Y(p)]), by.has(l.id) ? INK : 'rgba(169,155,255,.75)', by.has(l.id) ? 2 : 1.5);
+      O.list.slice(0, 2).forEach((r, i) => { const x = X(r.at), y = Y(r.at); dot(x, y, 5.5, RED); text(`${r.minutes} min`, x + (i ? -10 : 10), y + (i ? -9 : 16), INK, 13, i ? 'right' : 'left', true); });
+      text('power plant', X([-4.4, -1.6]) - 10, Y([-4.4, -1.6]) + 22, GRAY, 10.5); text('white: lines in the path of the fire', 14, 228, INK, 10.5);
+    },
+    live() { const O = OUTCOME(), a = O.list[0]; return facts({ [`until ${a.line.name.split(' · ')[1]} line`]: `${a.minutes} min`, 'homes and shops on it': n0(a.customers), 'closest fire crew': `${O.crews[0].miles.toFixed(1)} mi` }); },
+    code: () => source(linesAtRisk),
+    real: 'It shows facts and gives no orders. Switching a line off stays with the people in the control room.',
+  },
+
   steps: {
     title: 'AI in every part', span: [1, 3], file: 'nn.js',
     say: 'Each sense has its own trained network, next to the physics. Together they see the drones, the fire, the wind and the face. The AI also writes the fix for a broken sensor.',
@@ -316,7 +466,7 @@ export const CARDS = {
     say: 'The picture is cut into 320 patches. For its answer about one patch, the network asks all the others how much they matter, and mixes them in. This is the transformer, the same idea as in language models.',
     draw({ now }) {
       const { i, r } = read(now); video(i); if (!r?.list.length) return;
-      const d = r.list[0], from = Math.min(15, d.y / 16 | 0) * 20 + Math.min(19, d.x / 16 | 0), row = r.attention.subarray(from * 320, from * 320 + 320), top = Math.max(...row), s = 16 * VID;
+      const d = r.list[0], from = Math.min(15, d.y / 16 | 0) * 20 + Math.min(19, d.x / 16 | 0), row = r.row, top = Math.max(...row), s = 16 * VID;
       const best = [...row.keys()].sort((a, b) => row[b] - row[a]).slice(0, 12), mid = k => [(k % 20 + 0.5) * s, ((k / 20 | 0) + 0.5) * s];
       row.forEach((v, k) => rect((k % 20) * s, (k / 20 | 0) * s, s - 0.6, s - 0.6, `rgba(255,181,71,${0.6 * v / top})`));
       best.forEach(k => line([mid(from), mid(k)], 'rgba(255,181,71,.45)', 1)); box(d, KIND[d.kind]);
@@ -678,8 +828,8 @@ export const CARDS = {
       FACES.sheet.draw(g, 15, 14, 48, 118, 118); text('the night camera', 14, 38, INK, 11.5);
       if (!r) return text('the network is loading', 14, 186, GRAY, 11);
       EDGES().forEach((m, k) => { g.globalAlpha = Math.min(1, Math.max(0.1, v * 4 - k / 6)); picture(m, 146 + (k % 2) * 40, 48 + (k / 2 | 0) * 40, 38, 38); }); g.globalAlpha = 1; text('first layer', 146, 38, INK, 11.5);
-      const top = Math.max(...r.seen.slice(24 * 49, 25 * 49)), s = 118 / 7;
-      for (let k = 0; k < 49; k++) rect(14 + (k % 7) * s, 48 + (k / 7 | 0) * s, s, s, `rgba(255,181,71,${0.55 * v * r.seen[24 * 49 + k] / top})`);
+      const top = Math.max(...r.seen), s = 118 / 7;
+      for (let k = 0; k < 49; k++) rect(14 + (k % 7) * s, 48 + (k / 7 | 0) * s, s, s, `rgba(255,181,71,${0.55 * v * r.seen[k] / top})`);
       r.list.slice(0, Math.ceil(256 * Math.max(0, v * 1.4 - 0.4))).forEach((q, i) => { const c = Math.max(-1, Math.min(1, q * 7)); rect(240 + (i % 16) * 11.6, 48 + (i / 16 | 0) * 9.8, 10, 8.2, c > 0 ? `rgba(124,196,255,${0.1 + c * 0.9})` : `rgba(255,181,71,${0.1 - c * 0.9})`); }); text('256 numbers', 240, 38, INK, 11.5);
       text('Amber on the face: where the last layer looks. This person was made by a computer.', 14, 224, GRAY, 10.5);
     },
@@ -709,10 +859,16 @@ export const CARDS = {
     title: 'Face: a person or a photo', span: [149, 152], file: 'faces.js',
     say: 'The nose sticks out, so when a real head turns, it moves against the eyes. Paper is flat, so everything moves together. And paper never blinks.',
     draw({ now }) {
-      const s = Faces.PEOPLE[2].shape, a = Math.sin(now / 850) * 0.28, blink = now % 2600 > 2470;
-      Faces.drawFace(g, s, 112, 104, 72, { turn: a, blink, dots: true });
-      g.save(); g.translate(328, 104); g.scale(Math.cos(a * 1.8), 1); rect(-80, -94, 160, 188, '#d9d9d9'); rect(-72, -86, 144, 172, '#5a5d61'); Faces.drawFace(g, s, 0, 0, 58, { flat: true, dots: true, color: AMBER }); g.restore();
-      text('a real head', 112, 216, GREEN, 12, 'center'); text('the photo at the door', 328, 216, RED, 12, 'center');
+      if (!HEAD.ready) return text('the picture is loading', 14, 30, INK, 11.5);
+      // From side to side, with a short rest at each end.
+      const turn = Math.max(-1, Math.min(1, Math.sin(now / 1100) * 1.25)), soft = turn * (1.5 - 0.5 * turn * turn), at = (soft + 1) / 2 * 20, i = Math.floor(at), w = 190, y0 = 10;
+      const points = (x, y, size, deep, c) => { for (const [px, py, pz] of HEAD_POINTS) dot(x + (px + (deep ? pz * Math.sin(soft * 0.40) : 0)) * size, y + py * size, 1.9, c); };
+      g.save(); g.beginPath(); g.roundRect(14, y0, w, w, 12); g.clip(); HEAD.draw(g, i, 14, y0, w, w); if (at > i) { g.globalAlpha = at - i; HEAD.draw(g, i + 1, 14, y0, w, w); g.globalAlpha = 1; } g.restore();
+      points(14, y0, w, true, BLUE);
+      // The same picture on paper: it is held up and turned, and stays flat.
+      g.save(); g.translate(331, y0 + w / 2); g.transform(Math.cos(soft * 0.62), Math.sin(soft * 0.62) * 0.09, 0, 1, 0, 0); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 16; g.shadowOffsetY = 6; rect(-86, -95, 172, 190, '#ece9e2'); g.shadowColor = 'transparent';
+      HEAD.draw(g, 10, -78, -87, 156, 156); const s = g.createLinearGradient(-86, 0, 86, 0); s.addColorStop(0, `rgba(0,0,0,${0.16 + 0.12 * soft})`); s.addColorStop(1, `rgba(0,0,0,${0.16 - 0.12 * soft})`); g.fillStyle = s; g.fillRect(-86, -95, 172, 190); points(-78, -87, 156, false, AMBER); g.restore();
+      text('a real head: the nose moves', 14 + w / 2, 221, GREEN, 12, 'center'); text('a photo: it all moves together', 331, 221, RED, 12, 'center');
     },
     live() { const s = Faces.PEOPLE[2].shape; return facts({ 'nose moves, real head': `${n0(Faces.turnShift(s, 0.25, false) * 100)}%`, 'nose moves, photo': `${n0(Faces.turnShift(s, 0.25, true) * 100)}%`, 'needed': `${n0(Faces.LIVE * 100)}%` }); },
     code: () => source(Faces.turnShift),
@@ -785,6 +941,7 @@ export function mountCard(el, id, { long = false } = {}) {
     id,
     part(p) { el.dataset.part = p; },
     draw(t, u, now = performance.now()) {
+      if (!cv.clientWidth) return; // out of sight, as on a phone while the map is up
       const k = Math.min(3, (devicePixelRatio || 1) * Math.max(1, cv.clientWidth / W));
       if (cv.width !== Math.round(W * k)) { cv.width = Math.round(W * k); cv.height = Math.round(HH * k); }
       g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, HH);
