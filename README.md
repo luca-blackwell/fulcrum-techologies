@@ -22,7 +22,7 @@ The site counts daily totals and nothing about the visitor: no cookie, no id. `p
 
 ## The guide
 
-`public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has six of its own), one box with subtitles, a light that points at the screen and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
+`public/guide/` is the character who explains the demos. She is the same everywhere: six steps (Sentinel has six of its own), one box with subtitles, a fine line around what she talks about and an "Under the hood" tab. Each demo adds only a `guide/script.json` (what she says) and a stage object (what happens meanwhile, see the comment at the top of `guide.js`). The stages are in `demo/js/app.js`, `sentinel/js/main.js`, `lineshaft/js/story.js` and `atlas/js/guide.js`.
 
 While she talks, the page can't be clicked, except its top bar (`header.top`): links leave, buttons end the guide and then do their work.
 
