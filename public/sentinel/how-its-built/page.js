@@ -4,6 +4,9 @@
 import { loadTerrain } from '../js/terrain.js';
 import { run } from '../js/engine.js';
 import { CARDS, mountCard, forecast, loadAI, sealTonight, paintCode } from '../js/how.js';
+import { load } from '../js/live.js';
+import * as Air from '../js/flightview.js';
+import { WebGLRenderer } from '../js/vendor/three.module.min.js';
 import { esc } from '../js/util.js';
 import { GROUPS, DEEP } from './deep.js';
 
@@ -24,6 +27,8 @@ for (const [id, title, cards] of GROUPS) {
   document.getElementById('parts').append(s);
 }
 
+load().catch(() => {}); // the live cards wait for it by themselves
+Air.prepare();
 await Promise.all([loadTerrain(), loadAI()]);
 run();
 forecast();
@@ -34,11 +39,27 @@ const cards = [...document.querySelectorAll('[data-card]')].map(el => {
   seen.observe(el);
   return { el, c, span: CARDS[el.dataset.card].span };
 });
-let drawn = 0;
+// The guard's phone shows the drone's camera, drawn here in a small picture of its own.
+let eye = null;
+function camera(t, now) {
+  if (eye === false) return;
+  try {
+    if (!eye) { eye = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); eye.setSize(390, 288, false); }
+    Air.drawNight(eye, t, 390, 288, now, true).render();
+    Air.setPicture({ cv: eye.domElement, x: 0, y: 0, w: 390, h: 288 });
+  } catch { eye = false; }
+}
+let drawn = 0, mapped = false;
 (function frame(now) {
   requestAnimationFrame(frame);
   if (now - drawn < 33) return;
   drawn = now;
   const u = still ? 0.7 : Math.min(1, (now % LOOP) / LOOP * 1.15); // rests a moment at the end
-  for (const { el, c, span } of cards) if (el._on) c.draw(span[0] + (span[1] - span[0]) * u, u, now);
+  if (!mapped) mapped = Air.more(12, 110);
+  for (const { el, c, span } of cards) {
+    if (!el._on) continue;
+    const t = span[0] + (span[1] - span[0]) * u;
+    if (el.dataset.card === 'guard') camera(t, now);
+    c.draw(t, u, now);
+  }
 })(performance.now());

@@ -14,7 +14,7 @@ import { thermal, OUTCOME } from './how.js';
 import { KINDS } from './vision.js';
 import { $, esc, dist } from './util.js';
 
-const narrow = () => innerWidth < 820 && innerHeight > 500;
+const narrow = () => innerWidth < 820 && innerHeight > 500, tight = () => narrow() || innerHeight < 500;
 let name = 'map', now = { t: 0, u: 0 };
 export const current = () => name;
 
@@ -72,7 +72,7 @@ function flight({ renderer, w, h, now: ms, small, dpr }) {
   const g = pen($('.v.cam canvas')), q = N.box();
   if (q) { const on = m.mode === 'follow', c = on ? '#4ee08f' : '#8fb4ff'; g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(...q); label(g, `${on ? 'Following' : 'Person'} · ${m.feet} ft`, q[0] - 1, q[1] - 1, c, '#04120a'); }
   tags(['Night camera', 'Simulated flight'], ['Laser map', 'Color: height above the ground'], { ready: 'On its dock', takeoff: 'Taking off', search: 'Flying there', follow: 'Following, 30 ft away' }[m.mode], m.mode);
-  drawChart($('#charts'), chartF ||= Air.flightChart(), t, narrow());
+  drawChart($('#charts'), chartF ||= Air.flightChart(), t, tight());
 }
 let tagged = '';
 function tags(a, b, state, cls) { const k = [a, b, state].join(); if (k === tagged) return; tagged = k; $('.v.cam .tags').innerHTML = a.map((s, i) => `<b class="${i ? 'dim' : ''}">${s}</b>`).join('') + `<b class="state ${cls}">${state}</b>`; $('.v.pts .tags').innerHTML = b.map((s, i) => `<b class="${i ? 'dim' : ''}">${s}</b>`).join(''); }
@@ -91,7 +91,7 @@ function sea({ now: ms }) {
   g.fillStyle = '#0b0d11'; g.fillRect(0, 0, W, H); sheet.draw(g, i, ox, oy, 320 * k, 256 * k);
   for (const d of r?.list || []) { const x = ox + d.x * k, y = oy + d.y * k, w = Math.max(30, d.w * k), h = Math.max(26, d.h * k), c = d.kind ? '#7cc4ff' : '#4ee08f'; g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(x - w / 2, y - h / 2, w, h); label(g, KINDS[d.kind][0].toUpperCase() + KINDS[d.kind].slice(1), Math.min(W - 90, x - w / 2 - 1), y - h / 2 - 1, c, '#04120a'); }
   tags(['Heat camera', 'Real video, from another place'], ['The coast', 'Example night'], now.t < 15.5 ? 'Checking the echo' : 'Following each one', 'follow');
-  chartS ||= seaChart(); drawChart($('#charts'), chartS, Math.max(0, Math.min(chartS.length, (now.t - SEA[0]) * 15)), narrow());
+  chartS ||= seaChart(); drawChart($('#charts'), chartS, Math.max(0, Math.min(chartS.length, (now.t - SEA[0]) * 15)), tight());
 }
 
 // ---------- what it comes down to ----------
