@@ -12,7 +12,7 @@ export const PROBLEMS = {
   duct: { name: 'Damaged duct', svc: 'Duct replacement', see: 'a split seam in the metal duct', part: 'Air is leaking out of the duct' },
   vent: { name: 'Clogged vent', svc: 'Ventilation clean', see: 'dust packed into the vent slats', part: 'The vent is blocked with dust' },
   ac: { name: 'Iced-up AC unit', svc: 'AC unit repair', see: 'ice on the side of the unit', part: 'The coil is freezing over' },
-  alarm: { name: 'Hanging smoke detector', svc: 'Fire alarm test', see: 'a detector hanging off its base', part: 'The detector is off its base' },
+  alarm: { name: 'Loose smoke detector', svc: 'Fire alarm test', see: 'a detector loose on its base with the wires showing', part: 'It may not go off in a fire' },
   light: { name: 'Dead light panel', svc: 'LED lighting retrofit', see: 'dark tubes in the light panel', part: 'The old tubes have failed' },
   none: { name: 'Something else', svc: null, see: 'nothing it was trained on' },
 };
