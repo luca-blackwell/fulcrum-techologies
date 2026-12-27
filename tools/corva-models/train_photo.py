@@ -6,8 +6,8 @@
 A picture's label is its file name up to the first dash (leak-3.png). The shipped sample
 photos are always in the test folders, so the reader never learned the ones on screen.
 It starts from MobileNetV3-small-050 (timm, Apache 2.0, trained on ImageNet), without its
-two last layers. Seven trainings with a part held out choose nothing here: they are only
-printed, as a second opinion next to the test score.
+two last layers. Three trainings with a part held out give a second opinion next to the test
+score, and set how sure the reader may sound.
 """
 import glob, json, os, struct, sys
 import numpy as np, timm, torch, torch.nn as nn, torch.nn.functional as F
@@ -59,8 +59,8 @@ def score(m, X):
 
 
 X, Y, _ = read(rest[:cut]); TX, TY, tf = read(rest[cut + 1:]); print(len(Y), "to learn from,", len(TY), "to test")
-STEPS = int(os.environ.get("STEPS", 500)); fold = torch.tensor(rng.permutation(len(Y)) % 4); ok = 0; zs = torch.zeros(len(Y), len(L))
-for k in range(int(os.environ.get("FOLDS", 4))): m = fit(X[fold != k], Y[fold != k], STEPS); zs[fold == k] = score(m, X[fold == k])
+STEPS, FOLDS = int(os.environ.get("STEPS", 160)), int(os.environ.get("FOLDS", 3)); fold = torch.tensor(rng.permutation(len(Y)) % FOLDS); ok = 0; zs = torch.zeros(len(Y), len(L))
+for k in range(FOLDS): m = fit(X[fold != k], Y[fold != k], STEPS); zs[fold == k] = score(m, X[fold == k])
 print("held out in turn:", (zs.argmax(1) == Y).float().mean().item())
 temps = torch.linspace(.5, 3, 51); temp = temps[torch.stack([F.cross_entropy(zs / t, Y) for t in temps]).argmin()].item()
 m = fit(X, Y, STEPS); z = score(m, TX); hit = z.argmax(1) == TY; print("test:", int(hit.sum()), "of", len(TY), "temperature", temp)
