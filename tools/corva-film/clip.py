@@ -1,7 +1,7 @@
 """Makes a photo move, on an ordinary computer: FastWan 2.2 (Apache 2.0), 3 steps.
 
     python clip.py text jobs.json texts.pt
-    python clip.py run jobs.json texts.pt out-folder 960 544 81
+    python clip.py run jobs.json texts.pt out-folder 832 480 81
 
 jobs.json: [{"id": "hotel", "image": "hotel.png", "p": "what moves", "s": 1}]. The photo is
 the first frame, so the clip starts exactly where the still picture leaves off.
@@ -34,5 +34,5 @@ with torch.inference_mode():
             z = (1 - mask) * first + mask * z; ts = (mask[0, 0, :, ::2, ::2] * s).flatten()[None]
             v = net(hidden_states=z.to(bf), timestep=ts, encoder_hidden_states=E[q["id"]].to(bf), return_dict=False)[0].float(); clean = z - s / 1000 * v
             z = clean if i == len(STEPS) - 1 else (1 - STEPS[i + 1] / 1000) * clean + STEPS[i + 1] / 1000 * torch.randn(shape, generator=g); print(q["id"], "step", i + 1, round(time.time() - t0), "s", flush=True)
-        z = (1 - mask) * first + mask * z; y = vae.decode((z * std + mean).to(bf)).sample[0].float(); y = ((y.permute(1, 2, 3, 0).clamp(-1, 1) + 1) * 127.5).round().to(torch.uint8).numpy()
+        z = (1 - mask) * first + mask * z; torch.save(z, f"{out}/{q['id']}.pt"); y = vae.decode((z * std + mean).to(bf)).sample[0].float(); y = ((y.permute(1, 2, 3, 0).clamp(-1, 1) + 1) * 127.5).round().to(torch.uint8).numpy()
         p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", "24", "-i", "-", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", f], stdin=subprocess.PIPE); p.communicate(y.tobytes()); print(f, y.shape, round(time.time() - t0), "s", flush=True)
