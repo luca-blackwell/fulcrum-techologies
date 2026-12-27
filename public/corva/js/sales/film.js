@@ -22,11 +22,12 @@ function clip(n) {
 // The frame of a clip at time t. While the film plays the clip plays along and is
 // only moved when it has drifted; when the film stops asking, it stops too.
 let photoOnly = false;
-function frame(n, t) {
+// A clip shorter than its scene (d seconds) plays a little slower, so it never freezes.
+function frame(n, t, d) {
   if (photoOnly) return pics[n];
   const v = clip(n); if (!v || v.readyState < 2) return pics[n];
-  const go = Math.min(t, (v.duration || 1) - 0.05); if (Math.abs(v.currentTime - go) > 0.3 && !v.seeking) v.currentTime = go;
-  clearTimeout(v.rest); v.rest = setTimeout(() => v.pause(), 160); if (v.paused && t < v.duration - 0.1) v.play().catch(() => {});
+  const rate = Math.min(1, (v.duration || d) / d), go = Math.min(t * rate, (v.duration || 1) - 0.05); if (v.playbackRate !== rate) v.playbackRate = rate; if (Math.abs(v.currentTime - go) > 0.3 && !v.seeking) v.currentTime = go;
+  clearTimeout(v.rest); v.rest = setTimeout(() => v.pause(), 160); if (v.paused && go < v.duration - 0.1) v.play().catch(() => {});
   return v.seeking && !v.seen ? pics[n] : ((v.seen = true), v);
 }
 /** Fills the picture with a photo or clip. z: zoom, x and y: the point that stays in place. */
@@ -38,7 +39,7 @@ const glass = (c, x, y, w, h, r) => { c.save(); c.shadowColor = '#0008'; c.shado
 
 // ---------- the six scenes ----------
 function hotel(c, t, d) {
-  cover(c, frame('hotel', t), lerp(1.02, 1.22, ease(t / d)), 0.52, 0.5); shade(c, 0, 0, 0, H, [0, '#0008'], [0.3, '#0000'], [0.7, '#0000'], [1, '#0009']);
+  cover(c, frame('hotel', t, d), lerp(1.02, 1.22, ease(t / d)), 0.52, 0.5); shade(c, 0, 0, 0, H, [0, '#0008'], [0.3, '#0000'], [0.7, '#0000'], [1, '#0009']);
   c.save(); c.shadowColor = '#000c'; c.shadowBlur = 24; text(c, '2:14 AM', 70, 110, 54, '#fff', 700); c.restore();
 }
 
@@ -61,13 +62,13 @@ function call(c, t, d, lv) {
 }
 
 function shop(c, t, d) {
-  const turn = d * 0.55, k = ease((t - turn) / 0.45); if (k < 1) cover(c, frame('cut', t), lerp(1.02, 1.1, t / turn)); if (k > 0) { c.save(); c.globalAlpha = k; cover(c, pics.duct, lerp(1.04, 1.16, (t - turn) / (d - turn)), 0.5, 0.55); c.restore(); }
+  const turn = d * 0.55, k = ease((t - turn) / 0.45); if (k < 1) cover(c, frame('cut', t, turn + 0.45), lerp(1.02, 1.1, t / turn)); if (k > 0) { c.save(); c.globalAlpha = k; cover(c, pics.duct, lerp(1.04, 1.16, (t - turn) / (d - turn)), 0.5, 0.55); c.restore(); }
   shade(c, 0, 0, 0, H, [0, '#0009'], [0.32, '#0000'], [0.72, '#0000'], [1, '#0009']);
   glass(c, 70, 60, 330, 92, 20); text(c, 'Our workshop', 96, 98, 22, '#d3dbe4', 500); text(c, `Day ${t < turn ? 1 : 2}`, 96, 134, 30, '#fff', 700); glass(c, 420, 60, 330, 92, 20); text(c, 'A supplier', 446, 98, 22, '#d3dbe4', 500); text(c, '2 weeks', 446, 134, 30, '#aab4c0', 700);
 }
 
 function visit(c, t, d) {
-  cover(c, frame('map', t), 1); shade(c, 0, 0, W, 0, [0, '#0000'], [0.55, '#0000'], [1, '#0006']); shade(c, 0, 0, 0, H, [0, '#0000'], [0.72, '#0000'], [1, '#0009']); const go = ease(t / (d * 0.62));
+  cover(c, frame('map', t, d), 1); shade(c, 0, 0, W, 0, [0, '#0000'], [0.55, '#0000'], [1, '#0006']); shade(c, 0, 0, 0, H, [0, '#0000'], [0.72, '#0000'], [1, '#0009']); const go = ease(t / (d * 0.62));
   const card = (from, y, h, f) => { const k = ease((t - from) / 0.5); if (!k) return; c.save(); c.globalAlpha = k; c.translate(lerp(80, 0, k), 0); c.shadowColor = '#0008'; c.shadowBlur = 40; c.shadowOffsetY = 14; fill(c, '#fffffff5', () => box(c, 850, y, 360, h, 22)); c.shadowColor = 'transparent'; f(); c.restore(); };
   card(0.2, 70, 120, () => { fill(c, '#e6f5f3', () => { c.beginPath(); c.arc(906, 130, 30, 0, TAU); }); text(c, 'MR', 906, 138, 21, '#0b6e65', 700, 'center'); text(c, 'Mike is on his way', 952, 124, 24, '#0b0b0c', 600); text(c, `${Math.max(1, Math.round(12 * (1 - go)))} min`, 952, 154, 20, '#5b5b62', 400); });
   card(d * 0.38, 206, 120, () => { text(c, 'Leak repair', 880, 254, 24, '#0b0b0c', 600); text(c, 'Price before we start', 880, 286, 19, '#5b5b62', 400); text(c, '$270', 1182, 274, 34, '#0b0b0c', 700, 'right'); });
@@ -75,7 +76,7 @@ function visit(c, t, d) {
 }
 
 function covered(c, t, d) {
-  cover(c, frame('roof', t), lerp(1.02, 1.12, t / d), 0.9, 0.5); shade(c, 0, 0, W, 0, [0, '#0a0d11d8'], [0.32, '#0a0d1199'], [0.6, '#0000'], [1, '#0000']); shade(c, 0, 0, 0, H, [0, '#0000'], [0.72, '#0000'], [1, '#0009']); const k = ease(t / (d * 0.75)), r = 122, x = 196, y = 250;
+  cover(c, frame('roof', t, d), lerp(1.02, 1.12, t / d), 0.9, 0.5); shade(c, 0, 0, W, 0, [0, '#0a0d11d8'], [0.32, '#0a0d1199'], [0.6, '#0000'], [1, '#0000']); shade(c, 0, 0, 0, H, [0, '#0000'], [0.72, '#0000'], [1, '#0009']); const k = ease(t / (d * 0.75)), r = 122, x = 196, y = 250;
   c.lineCap = 'round'; c.lineWidth = 13; c.strokeStyle = '#ffffff2e'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.strokeStyle = '#2dd4bf'; c.beginPath(); c.arc(x, y, r, -TAU / 4, -TAU / 4 + TAU * k); c.stroke();
   text(c, String(Math.round(k * 12)), x, y + 18, 86, '#fff', 700, 'center'); text(c, 'months covered', x, y + 52, 19, '#dfe7ea', 500, 'center');
 }
