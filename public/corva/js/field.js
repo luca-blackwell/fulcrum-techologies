@@ -155,7 +155,7 @@ function wire() {
   $('#addp') && ($('#addp').onchange = (e) => { if (e.target.value) { d.parts.push({ sku: e.target.value, qty: 1 }); draw(); } });
   if ($('#ph')) {
     const coarse = matchMedia('(pointer:coarse)').matches;
-    $('#ph').onclick = () => (coarse ? $('#file').click() : addPhoto(j, samplePhoto(j, d.photos.length)));
+    $('#ph').onclick = () => (coarse ? $('#file').click() : takeSample(j));
     $('#file').onchange = (e) => { const f = e.target.files[0]; if (f) shrink(f).then((p) => addPhoto(j, p)); };
   }
   if ($('#pad')) pad($('#pad'), d);
@@ -192,6 +192,7 @@ function checkIn(j) {
   );
 }
 
+const takeSample = async (j) => { const p = await samplePhoto(j, F.draft[j.id].photos.length); if (F.draft[j.id]) addPhoto(j, p); };
 function addPhoto(j, dataUrl) { F.draft[j.id].photos.push(dataUrl); draw(); }
 
 function complete(j) {
@@ -271,18 +272,16 @@ function shrink(file) {
   });
 }
 
-export function samplePhoto(j, n) {
-  const c = document.createElement('canvas'); c.width = 320; c.height = 240;
-  const g = c.getContext('2d');
-  const grd = g.createLinearGradient(0, 0, 320, 240); grd.addColorStop(0, n % 2 ? '#c9ccd1' : '#d7d2c8'); grd.addColorStop(1, n % 2 ? '#8d939b' : '#9c958a');
-  g.fillStyle = grd; g.fillRect(0, 0, 320, 240);
-  g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(70, 60, 180, 110);
-  g.strokeStyle = '#6b6f76'; g.lineWidth = 3; g.strokeRect(70, 60, 180, 110);
-  for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(85, 80 + i * 12); g.lineTo(235, 80 + i * 12); g.strokeStyle = '#9aa0a8'; g.lineWidth = 2; g.stroke(); }
-  g.fillStyle = '#2f3237'; g.fillRect(200, 140, 34, 18);
-  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 212, 320, 28);
-  g.fillStyle = '#fff'; g.font = '12px Inter, sans-serif';
-  g.fillText(`${j.id} · ${new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · GPS ✓`, 10, 230);
+// On a computer there is no camera, so "Take photo" uses a sample one that fits the
+// job, with the job number, time and place stamped on it like the real app does.
+const SHOTS = [[/duct/i, 1], [/ventil|vent\b|filter/i, 2], [/electr|light|panel/i, 3], [/ac |air|cool|hvac|unit/i, 4], [/leak|pipe|boiler|water|plumb|valve/i, 5], [/alarm|fire|smoke/i, 6]];
+export const jobPhoto = (j, n = 0) => `/corva/photos/job-${(((SHOTS.find(([re]) => re.test(`${j.svc || ''} ${j.title}`))?.[1] || 4) - 1 + n) % SHOTS.length) + 1}.webp`;
+export async function samplePhoto(j, n) {
+  const im = new Image(); im.src = jobPhoto(j, n);
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 480; c.height = 360; g.fillStyle = '#9aa0a8'; g.fillRect(0, 0, 480, 360);
+  try { await im.decode(); g.drawImage(im, 0, 0, 480, 360); } catch { /* no signal: the stamp still goes on */ }
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 324, 480, 36); g.fillStyle = '#fff'; g.font = '16px Inter, sans-serif';
+  g.fillText(`${j.id} · ${new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · GPS ✓`, 14, 348);
   return c.toDataURL('image/jpeg', 0.75);
 }
 
@@ -315,4 +314,4 @@ function notify(title, body, jobId) {
   setTimeout(() => n.remove(), 4200);
 }
 
-export const fieldApi = { onMyWay: (id) => onMyWay(job(id)), open: (id) => { F.screen = id; draw(); }, home: () => { F.screen = 'home'; draw(); }, job, draft: (id) => F.draft[id], redraw: () => draw(), checkIn: (id) => checkIn(job(id)), photo: (id) => addPhoto(job(id), samplePhoto(job(id), F.draft[id].photos.length)), sign: (id) => autoSign(job(id)), complete: (id) => complete(job(id)), tick: (id) => { F.draft[id].checks.forEach((c) => (c.done = true)); draw(); } };
+export const fieldApi = { onMyWay: (id) => onMyWay(job(id)), open: (id) => { F.screen = id; draw(); }, home: () => { F.screen = 'home'; draw(); }, job, draft: (id) => F.draft[id], redraw: () => draw(), checkIn: (id) => checkIn(job(id)), photo: (id) => takeSample(job(id)), sign: (id) => autoSign(job(id)), complete: (id) => complete(job(id)), tick: (id) => { F.draft[id].checks.forEach((c) => (c.done = true)); draw(); } };

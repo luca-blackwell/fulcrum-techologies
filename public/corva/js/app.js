@@ -180,7 +180,7 @@ async function story() {
     coach('.phone', '7 · No signal', `${tech} ${T.lowSignal}. The app keeps working and saves everything on the phone.`, 'left');
     setOnline(false); await sleep(3400);
     fieldApi.tick(STORY_JOB); await sleep(700);
-    fieldApi.photo(STORY_JOB); await sleep(700);
+    await fieldApi.photo(STORY_JOB); await sleep(700);
     fieldApi.sign(STORY_JOB); await sleep(800);
     el('#phone .pbody').scrollTop = 9999;
     const note = el('#nt'); if (note) { note.value = T.techNote; fieldApi.draft(STORY_JOB).note = note.value; }
@@ -236,7 +236,7 @@ const wait = async (sel, ms = 3000) => { for (let t = 0; !el(sel) && t < ms; t +
 const toTop = (sel) => { const m = el('#office .mbody'), t = el(sel); if (m && t) m.scrollTop += t.getBoundingClientRect().top - m.getBoundingClientRect().top - 14; };
 const story14 = async (sleep) => { // Mike's visit without signal, start to finish
   fieldApi.onMyWay(STORY_JOB); await sleep(500); fieldApi.checkIn(STORY_JOB); await sleep(900);
-  setOnline(false); await sleep(500); fieldApi.tick(STORY_JOB); await sleep(350); fieldApi.photo(STORY_JOB); await sleep(400); fieldApi.sign(STORY_JOB);
+  setOnline(false); await sleep(500); fieldApi.tick(STORY_JOB); await sleep(350); await fieldApi.photo(STORY_JOB); await sleep(400); fieldApi.sign(STORY_JOB);
   const pb = el('#phone .pbody'); if (pb) pb.scrollTop = 9999;
   const note = el('#nt'); if (note) { note.value = IND.story.techNote; fieldApi.draft(STORY_JOB).note = note.value; }
   await sleep(350); fieldApi.complete(STORY_JOB); await sleep(700); setOnline(true); await syncedJob(); if (F.conflict) resolve('merge');

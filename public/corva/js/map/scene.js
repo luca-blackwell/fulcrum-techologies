@@ -1,5 +1,5 @@
-// Draws the city: streets, water, parks, downtown, routes and vans, with
-// three.js. One unit is 100 metres, north is away from the viewer. It knows
+// Draws the city: aerial photos of Austin on the ground, with streets, water,
+// downtown, routes and vans on top, with three.js. One unit is 100 metres, north is away from the viewer. It knows
 // nothing about jobs or people; p-map.js tells it what to show.
 
 import * as THREE from '../../../sentinel/js/vendor/three.module.min.js';
@@ -7,6 +7,8 @@ import { OrbitControls } from '../../../sentinel/js/vendor/OrbitControls.js';
 import { xy } from './net.js';
 
 THREE.ColorManagement.enabled = false; // colors go to the screen exactly as written
+// Where the two aerial photos lie, in metres: west, south, east, north (tools/corva-map/aerial.py).
+const AERIAL = { all: [-12320, -15140, 12320, 15140], core: [-1600, -7200, 3800, -900] }, SUN = new THREE.Vector3(-0.42, 0.62, 0.66).normalize();
 const U = 100, ease = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
 export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -41,16 +43,20 @@ function ribbon(lines) {
 const VERT = `attribute vec2 nor; attribute vec2 ex; uniform float w; uniform float px; uniform float low; varying vec2 vE; varying float vF;
 void main(){ vec4 m = viewMatrix * vec4(position,1.); float half_ = max(w, low * px * -m.z); vec3 p = position + vec3(nor.x,0.,nor.y) * half_; vE = ex; vec4 q = viewMatrix * vec4(p,1.); vF = -q.z; gl_Position = projectionMatrix * q; }`;
 const FOG = 'uniform vec3 fogC; uniform vec2 fog; varying float vF; float fogged(){ return smoothstep(fog.x, fog.y, vF); }';
-const STREET = `precision highp float; ${FOG} uniform vec3 c; uniform float a; uniform float reach; uniform float glow; varying vec2 vE;
+const STREET = `precision highp float; ${FOG} uniform vec3 c; uniform float a; uniform float reach; uniform float photo; uniform float thin; varying vec2 vE;
 vec3 heat(float t){ vec3 g=vec3(.05,.62,.52), y=vec3(.98,.74,.22), r=vec3(.93,.33,.27); return t<.5?mix(g,y,t*2.):mix(y,r,t*2.-1.); }
-void main(){ vec3 k=c; float al=a; if(reach>0.){ float t=vE.x; if(t<reach){ k=heat(clamp(t/20.,0.,1.)); al=max(al,.95); if(reach-t<.8&&reach<20.) k=mix(k,vec3(1.),.6); } else al*=.5; } gl_FragColor=vec4(mix(k,fogC,fogged()),al*(1.-fogged()*.9)); }`;
+void main(){ vec3 k=c; float al=a*mix(1.,thin*(1.-smoothstep(.35,1.,abs(vE.y))),photo); if(reach>0.){ float t=vE.x; if(t<reach){ k=heat(clamp(t/20.,0.,1.)); al=max(al,.95); if(reach-t<.8&&reach<20.) k=mix(k,vec3(1.),.6); } else al*=.5; } gl_FragColor=vec4(mix(k,fogC,fogged()),al*(1.-fogged()*.9)); }`;
 const ROUTE = `precision highp float; ${FOG} uniform vec3 c; uniform float a; uniform float from; uniform float to; uniform float time; uniform float flow; uniform float dash; varying vec2 vE;
 void main(){ if(vE.x<from||vE.x>to) discard; float k=1.; if(dash>0.) k=step(.45,fract(vE.x/dash)); float s=flow>0.?smoothstep(.0,.35,fract(vE.x/flow-time))*smoothstep(1.,.35,fract(vE.x/flow-time)):0.; float edge=1.-smoothstep(.72,1.,abs(vE.y)); gl_FragColor=vec4(mix(mix(c,vec3(1.),s*.55),fogC,fogged()*.6),a*k*edge); if(gl_FragColor.a<.01) discard; }`;
 
+// The sharper photo of downtown takes over from the large one near its edge.
+const rect = ([a, b, c, d]) => `vec4(${[a / U, -d / U, (c - a) / U, (d - b) / U].map((n) => n.toFixed(4)).join(',')})`;
+const PHOTO = `uniform sampler2D all; uniform sampler2D core; uniform float hasCore; vec3 aerial(vec2 p){ vec4 A=${rect(AERIAL.all)}, B=${rect(AERIAL.core)}; vec2 u=(p-A.xy)/A.zw, v=(p-B.xy)/B.zw; vec3 k=texture2D(all,vec2(u.x,1.-u.y)).rgb; vec2 e=min(v,1.-v); float m=hasCore*smoothstep(0.,.06,min(e.x,e.y)); if(m>0.) k=mix(k,texture2D(core,vec2(v.x,1.-v.y)).rgb,m); k=mix(vec3(dot(k,vec3(.3,.59,.11))),k,1.18); k=pow(k,vec3(.86)); return clamp((k-.045)*1.16*vec3(1.035,1.,.95),0.,1.); }`;
+
 export function makeScene(box, g, city) {
-  const gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.outputColorSpace = THREE.LinearSRGBColorSpace; box.append(gl.domElement);
-  const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 0.5, 900), BG = new THREE.Color('#e7eaee'); S.background = BG;
-  const shared = { fogC: { value: new THREE.Color('#e7eaee') }, fog: { value: new THREE.Vector2(200, 420) }, px: { value: 0.001 }, time: { value: 0 } };
+  const gl = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' }); gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.outputColorSpace = THREE.LinearSRGBColorSpace; box.append(gl.domElement);
+  const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 0.5, 900), BG = new THREE.Color('#d3dbe2'); S.background = BG;
+  const shared = { fogC: { value: new THREE.Color('#d3dbe2') }, fog: { value: new THREE.Vector2(200, 420) }, px: { value: 0.001 }, time: { value: 0 }, photo: { value: 0 }, all: { value: null }, core: { value: null }, hasCore: { value: 0 }, sun: { value: SUN } };
   const ctl = new OrbitControls(cam, gl.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: 0.09, minDistance: 6, maxDistance: 330, maxPolarAngle: 1.22, zoomToCursor: true, screenSpacePanning: false }); ctl.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; ctl.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 
   // ground, water, parks
@@ -58,41 +64,70 @@ export function makeScene(box, g, city) {
     const shapes = areas.map((rs) => { const s = new THREE.Shape(rs[0]); s.holes = rs.slice(1).map((h) => new THREE.Path(h)); return s; }), geo = new THREE.ShapeGeometry(shapes, 1); geo.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, c: { value: new THREE.Color(color) } }, vertexShader: 'varying float vF; void main(){ vec4 q=modelViewMatrix*vec4(position,1.); vF=-q.z; gl_Position=projectionMatrix*q; }', fragmentShader: `${FOG} uniform vec3 c; void main(){ gl_FragColor=vec4(mix(c,fogC,fogged()),1.); }`, depthWrite: false })); m.position.y = y; m.renderOrder = -10 + y * 10; S.add(m); return m;
   };
-  flat(city.parks, '#d3e2ce', 0); flat(city.water, '#a9cbe2', 0.01);
+  flat(city.parks, '#d3e2ce', 0); const water = flat(city.water, '#a9cbe2', 0.01);
+
+  // The real ground: aerial photos, faded in once they have loaded. The map works without them.
+  const [x0, y0, x1, y1] = AERIAL.all, ground = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0) / U, (y1 - y0) / U).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: shared, vertexShader: 'varying vec3 vP; varying float vF; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vec4 q=viewMatrix*w; vF=-q.z; gl_Position=projectionMatrix*q; }', fragmentShader: `precision highp float; ${FOG} ${PHOTO} uniform float photo; varying vec3 vP;
+    void main(){ gl_FragColor=vec4(mix(aerial(vP.xz),fogC,fogged()),photo); }` }));
+  ground.position.set((x0 + x1) / 2 / U, 0.012, -(y0 + y1) / 2 / U); ground.renderOrder = -9.5; ground.visible = false; S.add(ground);
+  // Water moves and catches the sun, over its own photo.
+  water.material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...shared, c: { value: new THREE.Color('#a9cbe2') } }, vertexShader: 'varying vec3 vP; varying float vF; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vec4 q=viewMatrix*w; vF=-q.z; gl_Position=projectionMatrix*q; }', fragmentShader: `precision highp float; ${FOG} uniform vec3 c; uniform vec3 sun; uniform float photo; uniform float time; varying vec3 vP;
+    float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+    void main(){ vec3 V=normalize(cameraPosition-vP); vec2 p=vP.xz*5.; float e=.12, a=n(p+time*.35)+.5*n(p*2.3-time*.5); vec3 N=normalize(vec3(a-n(p+vec2(e,0.)+time*.35)-.5*n((p+vec2(e,0.))*2.3-time*.5),1.6,a-n(p+vec2(0.,e)+time*.35)-.5*n((p+vec2(0.,e))*2.3-time*.5)));
+      float f=.03+.97*pow(1.-max(0.,dot(N,V)),5.), s=pow(max(0.,dot(N,normalize(V+sun))),260.); vec3 w=mix(vec3(.10,.22,.25),vec3(.62,.72,.80),f)+vec3(1.,.95,.84)*s*.9; gl_FragColor=vec4(mix(mix(c,w,photo),fogC,fogged()),mix(1.,.62+.3*f,photo)); }` }); water.position.y = 0.014; water.renderOrder = -9.4;
+  const small = Math.min(innerWidth, innerHeight) < 600, load = (f) => new THREE.TextureLoader().loadAsync(new URL(`../../map/${f}.webp`, import.meta.url).href).then((t) => { t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy()); return t; });
+  load(small || gl.capabilities.maxTextureSize < 4096 ? 'aerial-small' : 'aerial').then((t) => { shared.all.value = t; ground.visible = true; box.closest('.omap')?.classList.add('photo'); return load('aerial-core'); }).then((t) => { shared.core.value = t; shared.hasCore.value = 1; }).catch(() => {});
 
   // streets
-  const groups = [[[0, 1], false, '#f3cf82', '#cfae63', 0.14, 1.9, 6], [[0, 1], true, '#f6dda4', '#d4bb80', 0.075, 1.0, 5], [[2, 3], null, '#ffffff', '#c5cad3', 0.1, 1.25, 4], [[4], null, '#ffffff', '#ccd1d9', 0.075, 0.75, 3], [[5, 6, 7], null, '#fbfcfd', '#d3d7de', 0.045, 0.32, 2]];
+  const groups = [[[0, 1], false, '#f3cf82', '#cfae63', 0.14, 1.9, 6, 0.5], [[0, 1], true, '#f6dda4', '#d4bb80', 0.075, 1.0, 5, 0.25], [[2, 3], null, '#ffffff', '#c5cad3', 0.1, 1.25, 4, 0.34], [[4], null, '#ffffff', '#ccd1d9', 0.075, 0.75, 3, 0.2], [[5, 6, 7], null, '#fbfcfd', '#d3d7de', 0.045, 0.32, 2, 0]];
   const lines = groups.map(() => []), edgeOf = groups.map(() => []);
   for (let e = 0; e < g.M; e++) { const k = groups.findIndex(([cs, link]) => cs.includes(g.cls(e)) && (link === null || link === g.link(e))); lines[k].push({ p: g.shape(e) }); edgeOf[k].push(e); }
-  const streets = groups.map(([, , fill, edge, w, low, order], k) => {
-    const geo = ribbon(lines[k]), mk = (c, wide, l, ro) => { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, c: { value: new THREE.Color(c) }, w: { value: wide }, low: { value: l }, a: { value: 1 }, reach: { value: 0 }, glow: { value: 0 } }, vertexShader: VERT, fragmentShader: STREET, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = ro; m.frustumCulled = false; S.add(m); return m; };
-    return { geo, k, casing: mk(edge, w * 1.32, low + 0.55, order - 6.5), fill: mk(fill, w, low, order - 6) };
+  const streets = groups.map(([, , fill, edge, w, low, order, see], k) => {
+    const geo = ribbon(lines[k]), mk = (c, wide, l, ro, thin) => { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, c: { value: new THREE.Color(c) }, w: { value: wide }, low: { value: l }, a: { value: 1 }, reach: { value: 0 }, thin: { value: thin } }, vertexShader: VERT, fragmentShader: STREET, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = ro; m.frustumCulled = false; S.add(m); return m; };
+    return { geo, k, casing: mk(edge, w * 1.32, low + 0.55, order - 6.5, 0), fill: mk(fill, w, low, order - 6, see) };
   });
 
-  // downtown
+  // downtown: real footprints and heights. Walls get floors and windows, roofs the photo.
   {
-    const pos = [], col = [], idx = []; let n = 0; const sun = new THREE.Vector2(-0.55, 0.84);
+    const pos = [], nor = [], wall = [], idx = []; let n = 0;
     for (const { h, p } of city.blocks) {
-      const ccw = THREE.ShapeUtils.area(p) > 0 ? p : p.slice().reverse(), hi = h > 0.6, base = hi ? [0.83, 0.87, 0.92] : [0.93, 0.94, 0.96];
+      const ccw = THREE.ShapeUtils.area(p) > 0 ? p : p.slice().reverse(), kind = Math.abs(Math.sin(ccw[0].x * 91.7 + ccw[0].y * 47.3) * 999) % 1; let run = 0;
       for (let i = 0; i < ccw.length; i++) {
-        const a = ccw[i], b = ccw[(i + 1) % ccw.length], nx = b.y - a.y, ny = -(b.x - a.x), L = Math.hypot(nx, ny) || 1, s = 0.8 + 0.2 * ((nx / L) * sun.x + (ny / L) * sun.y);
-        pos.push(a.x, 0, -a.y, b.x, 0, -b.y, b.x, h, -b.y, a.x, h, -a.y); for (const f of [0.86, 0.86, 1, 1]) col.push(base[0] * s * f, base[1] * s * f, base[2] * s * f); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
+        const a = ccw[i], b = ccw[(i + 1) % ccw.length], nx = b.y - a.y, ny = -(b.x - a.x), L = Math.hypot(nx, ny) || 1;
+        pos.push(a.x, 0, -a.y, b.x, 0, -b.y, b.x, h, -b.y, a.x, h, -a.y); for (let q = 0; q < 4; q++) { nor.push(nx / L, 0, -ny / L); wall.push(run + (q === 1 || q === 2 ? L : 0), kind, h); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; run += L;
       }
-      const top = THREE.ShapeUtils.triangulateShape(ccw, []); ccw.forEach((q) => { pos.push(q.x, h, -q.y); col.push(...(hi ? [0.95, 0.97, 0.99] : [0.985, 0.988, 0.992])); }); for (const t of top) idx.push(n + t[0], n + t[1], n + t[2]); n += ccw.length;
+      const top = THREE.ShapeUtils.triangulateShape(ccw, []); ccw.forEach((q) => { pos.push(q.x, h, -q.y); nor.push(0, 1, 0); wall.push(0, kind, h); }); for (const t of top) idx.push(n + t[0], n + t[1], n + t[2]); n += ccw.length;
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
-    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, rise: { value: 1 } }, vertexColors: true, vertexShader: 'varying vec3 vC; varying float vF; uniform float rise; void main(){ vC=color; vec4 q=modelViewMatrix*vec4(position.x,position.y*rise,position.z,1.); vF=-q.z; gl_Position=projectionMatrix*q; }', fragmentShader: `${FOG} varying vec3 vC; void main(){ gl_FragColor=vec4(mix(vC,fogC,fogged()),1.); }`, side: THREE.DoubleSide })); m.renderOrder = 1; S.add(m); streets.rise = m.material.uniforms.rise;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('wall', new THREE.Float32BufferAttribute(wall, 3)); geo.setIndex(idx);
+    const rise = { value: 1 }, m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, rise }, side: THREE.DoubleSide, transparent: true, // so that it is drawn after the streets and shadows, never under them
+      vertexShader: 'attribute vec3 wall; varying vec3 vP; varying vec3 vN; varying vec3 vW; varying float vF; uniform float rise; void main(){ vP=vec3(position.x,position.y*rise,position.z); vN=normal; vW=wall; vec4 q=modelViewMatrix*vec4(vP,1.); vF=-q.z; gl_Position=projectionMatrix*q; }',
+      fragmentShader: `precision highp float; ${FOG} ${PHOTO} uniform vec3 sun; uniform float photo; varying vec3 vP; varying vec3 vN; varying vec3 vW; float r(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+        void main(){ vec3 V=normalize(cameraPosition-vP); float lit=max(0.,dot(vN,sun)); vec3 k;
+          if(vN.y>.5){ vec3 g=mix(vec3(.86),aerial(vP.xz),photo); k=mix(g,vec3(dot(g,vec3(.33))),.35)*1.02+.05; }
+          else { float tall=step(.45,vW.z), glass=tall*step(.55,fract(vW.y*7.3)); vec3 stone=vW.y<.2?vec3(.93,.91,.87):vW.y<.42?vec3(.84,.79,.71):vW.y<.6?vec3(.88,.89,.90):vW.y<.8?vec3(.76,.62,.53):vec3(.80,.75,.68); vec2 c=vec2(vW.x/.032,vP.y/.036), f=fract(c), id=floor(c);
+            vec3 R=reflect(-V,vN); vec3 sky=mix(vec3(.60,.66,.70),mix(vec3(.30,.46,.64),vec3(.34,.50,.54),step(.5,fract(vW.y*31.))),clamp(R.y*1.6+.35,0.,1.)); float soft=clamp(fwidth(c.y)*1.2,0.,1.), sx=clamp(fwidth(c.x)*1.2,0.,1.);
+            float win=mix(smoothstep(.0,.08,f.y-.34)*smoothstep(.0,.08,.88-f.y),.46,soft)*mix(smoothstep(.0,.06,f.x-.2)*smoothstep(.0,.06,.82-f.x),.56,sx); if(glass>.5) win=mix(smoothstep(.0,.05,f.y-.1),.9,soft);
+            vec3 pane=sky*(glass>.5?.78+.22*mix(r(id),.5,max(soft,sx)):.34+.36*mix(r(id),.5,max(soft,sx)))+pow(max(0.,dot(R,sun)),24.)*vec3(.9,.8,.6); vec3 w=stone*(vec3(.44,.49,.56)+vec3(.72,.66,.56)*lit); k=mix(w,pane*(.7+.45*lit),win*photo); k*=mix(.62,1.,smoothstep(0.,.5,vP.y)); }
+          gl_FragColor=vec4(mix(k,fogC,fogged()),1.); }` })); m.renderOrder = 1; S.add(m); streets.rise = rise;
+    // Their shadows, laid flat along the sun. The stencil keeps overlapping ones from getting darker.
+    const sh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, rise }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp,
+      vertexShader: 'varying float vF; uniform float rise; uniform vec3 sun; void main(){ float h=position.y*rise; vec4 q=viewMatrix*vec4(position.x-sun.x/sun.y*h,.016,position.z-sun.z/sun.y*h,1.); vF=-q.z; gl_Position=projectionMatrix*q; }', fragmentShader: `${FOG} void main(){ gl_FragColor=vec4(.05,.07,.12,.42*(1.-fogged())); }` })); sh.renderOrder = 0.5; S.add(sh);
   }
 
-  // vans: one little body, drawn as many times as there are vans
+  // vans: one body, drawn as many times as there are vans
   const van = (() => {
-    const pos = [], col = [], idx = []; let n = 0;
-    const slab = (x0, x1, y0, y1, z0, z1, c, slope = 0) => { const P = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1 - slope, y1, z0], [x1 - slope, y1, z1], [x0, y1, z1]]; for (const [f, s] of [[[4, 5, 6, 7], 1], [[0, 1, 5, 4], 0.8], [[3, 7, 6, 2], 0.86], [[1, 2, 6, 5], 0.92], [[0, 4, 7, 3], 0.72]]) { f.forEach((i) => { pos.push(...P[i]); col.push(c[0] * s, c[1] * s, c[2] * s); }); idx.push(n, n + 2, n + 1, n, n + 3, n + 2); n += 4; } };
-    slab(-1.15, 0.55, 0.18, 1.12, -0.5, 0.5, [1, 1, 1]); slab(0.55, 1.2, 0.18, 1.0, -0.5, 0.5, [1, 1, 1], 0.42); slab(0.66, 1.02, 0.62, 1.015, -0.46, 0.46, [0.16, 0.19, 0.25], 0.33); slab(-1.16, 0.6, 0.42, 0.62, -0.515, 0.515, [0.72, 0.75, 0.8]);
-    for (const x of [-0.72, 0.72]) slab(x - 0.2, x + 0.2, 0, 0.36, -0.53, 0.53, [0.13, 0.14, 0.16]);
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
-    const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide }), 40); m.frustumCulled = false; m.renderOrder = 9; S.add(m);
-    const sh = new THREE.InstancedMesh(new THREE.CircleGeometry(1.7, 28).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, vertexShader: 'varying vec2 v; void main(){ v=uv-.5; gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ gl_FragColor=vec4(.1,.13,.2,.34*smoothstep(.5,.12,length(v))); }' }), 40); sh.frustumCulled = false; sh.renderOrder = 8; S.add(sh);
+    const pos = [], nor = [], col = [], add = (geo, c) => { const g = geo.index ? geo.toNonIndexed() : geo; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) col.push(...c); };
+    const side = (pts, half, bevel) => { const s = new THREE.Shape(pts.map((q) => new THREE.Vector2(...q))), g = new THREE.ExtrudeGeometry(s, { depth: (half - bevel) * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, steps: 1 }); g.translate(0, 0, -(half - bevel)); return g; };
+    const slab = (x, y, z, w, h, d, c) => add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c), DARK = [0.09, 0.11, 0.14], WHITE = [0.96, 0.96, 0.95];
+    add(side([[-1.1, 0.24], [1.12, 0.24], [1.16, 0.5], [1.05, 0.62], [0.78, 0.68], [0.5, 1.1], [0.36, 1.16], [-1.06, 1.16], [-1.12, 1.08]], 0.5, 0.05), WHITE);
+    add(side([[0.74, 0.69], [0.83, 0.7], [0.55, 1.1], [0.47, 1.1]], 0.43, 0.01), DARK); add(side([[0.22, 0.72], [0.66, 0.72], [0.45, 1.05], [0.22, 1.05]], 0.512, 0.004), DARK);
+    slab(1.17, 0.3, 0, 0.06, 0.13, 0.94, [0.2, 0.21, 0.23]); slab(-1.16, 0.3, 0, 0.05, 0.12, 0.94, [0.2, 0.21, 0.23]); for (const z of [-0.36, 0.36]) { slab(1.17, 0.5, z, 0.03, 0.1, 0.17, [1, 0.97, 0.84]); slab(-1.17, 0.62, z * 1.2, 0.02, 0.24, 0.07, [0.8, 0.1, 0.08]); }
+    slab(-0.35, 0.7, 0, 0.015, 0.8, 1.012, [0.62, 0.64, 0.66]); slab(-1.175, 0.75, 0, 0.012, 0.7, 0.02, [0.4, 0.42, 0.45]); for (const x of [-0.85, -0.3, 0.2]) slab(x, 1.23, 0, 0.04, 0.03, 0.86, [0.25, 0.26, 0.28]); for (const z of [0.12, 0.34]) slab(-0.33, 1.26, z, 1.3, 0.035, 0.035, [0.72, 0.74, 0.77]);
+    for (const x of [-0.72, 0.74]) for (const z of [-0.45, 0.45]) { add(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 18).rotateX(Math.PI / 2).translate(x, 0.2, z), [0.07, 0.07, 0.08]); add(new THREE.CylinderGeometry(0.11, 0.11, 0.15, 14).rotateX(Math.PI / 2).translate(x, 0.2, z), [0.62, 0.64, 0.67]); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    S.add(new THREE.HemisphereLight('#dfeaf5', '#7c7a72', 1.9)); const key = new THREE.DirectionalLight('#fff3df', 2.6); key.position.copy(SUN); S.add(key);
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#555555', side: THREE.DoubleSide }), 40); m.frustumCulled = false; m.renderOrder = 9; m.material.transparent = true; S.add(m);
+    const sh = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 2.2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, vertexShader: 'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ vec2 d=abs(v)-vec2(1.05,.42); float k=length(max(d,0.)); gl_FragColor=vec4(.03,.04,.07,.6*smoothstep(.6,.0,k)); }' }), 40); sh.frustumCulled = false; sh.renderOrder = 8; S.add(sh);
     return { m, sh };
   })();
   // visits: flat dots
@@ -125,8 +160,9 @@ export function makeScene(box, g, city) {
     const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; if (!calm()) shared.time.value += dt;
     if (fly) { const k = Math.min(1, (now - fly.t) / fly.ms), e = ease(k), m = {}; for (const f of ['x', 'z', 'd', 'tilt', 'turn']) m[f] = f === 'd' ? fly.a.d * (fly.b.d / fly.a.d) ** e : fly.a[f] + (fly.b[f] - fly.a[f]) * e; place(m); if (k >= 1) fly = null; }
     else { if (drift && !touched) { const v = view(); v.turn += dt * 0.012; place(v); } ctl.update(); }
+    if (ground.visible && shared.photo.value < 1) shared.photo.value = Math.min(1, shared.photo.value + dt * 1.6);
     const d = view().d; shared.fog.value.set(d * 1.5 + 60, d * 2.6 + 150); shared.px.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / size[1];
-    const small = Math.max(0, Math.min(1, (230 - d) / 90)); streets[4].fill.material.uniforms.a.value = small; streets[4].casing.material.uniforms.a.value = Math.max(0, Math.min(1, (70 - d) / 30));
+    const near = Math.max(0, Math.min(1, (230 - d) / 90)); streets[4].fill.material.uniforms.a.value = near; streets[4].casing.material.uniforms.a.value = Math.max(0, Math.min(1, (70 - d) / 30));
     for (const s of streets) if (s.k < 4) s.casing.material.uniforms.a.value = s.k < 2 ? 1 : Math.max(0.15, Math.min(1, (190 - d) / 90));
     for (const r of routes.values()) { r.a += ((r.o.alpha ?? 1) - r.a) * Math.min(1, dt * 6); r.grow = Math.min(1, r.grow + dt / 0.9); const u = r.m.material.uniforms; u.a.value = r.a * (r.o.pulse ? 0.7 + 0.3 * Math.sin(shared.time.value * 4) : 1); u.to.value = r.grow < 1 ? u.from.value + (r.L - u.from.value) * ease(r.grow) : 1e9; }
     onFrame?.(dt); gl.render(S, cam); raf = requestAnimationFrame(frame);
