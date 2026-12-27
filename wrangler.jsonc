@@ -12,6 +12,8 @@
       "/api/*", "/demo", "/demo/*",
       "/", "/corva/", "/sentinel/", "/privacy/", "/terms/",
       "/corva/how-its-built/", "/sentinel/how-its-built/",
+      // Clips are served in parts, see src/range.js
+      "/corva/film/*.mp4",
       // Hidden for now, see src/address.js
       "/lineshaft", "/lineshaft/", "/lineshaft/index.html", "/lineshaft/how-its-built*", "/lineshaft/approve*",
       "/atlas", "/atlas/", "/atlas/index.html", "/atlas/how-its-built*", "/atlas/report*"

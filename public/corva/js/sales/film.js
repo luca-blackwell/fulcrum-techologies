@@ -22,12 +22,15 @@ function clip(n) {
 // The frame of a clip at time t. While the film plays the clip plays along and is
 // only moved when it has drifted; when the film stops asking, it stops too.
 let photoOnly = false;
-// A clip shorter than its scene (d seconds) plays a little slower, so it never freezes.
+// The rain and the sparks loop without a jump, so they
+// just play. The map is one take: when it is shorter than
+// its scene (d seconds) it plays a little slower, so it never freezes.
+const LOOPS = ['hotel', 'cut'];
 function frame(n, t, d) {
   if (photoOnly) return pics[n];
   const v = clip(n); if (!v || v.readyState < 2) return pics[n];
-  const rate = Math.min(1, (v.duration || d) / d), go = Math.min(t * rate, (v.duration || 1) - 0.05); if (v.playbackRate !== rate) v.playbackRate = rate; if (Math.abs(v.currentTime - go) > 0.3 && !v.seeking) v.currentTime = go;
-  clearTimeout(v.rest); v.rest = setTimeout(() => v.pause(), 160); if (v.paused && go < v.duration - 0.1) v.play().catch(() => {});
+  const D = v.duration || d, loop = (v.loop = LOOPS.includes(n)), rate = loop ? 1 : Math.min(1, D / d), go = Math.min(t * rate, D - 0.05); if (v.playbackRate !== rate) v.playbackRate = rate; if (!loop && Math.abs(v.currentTime - go) > 0.3 && !v.seeking) v.currentTime = go;
+  clearTimeout(v.rest); v.rest = setTimeout(() => v.pause(), 160); if (v.paused && (loop || go < D - 0.1)) v.play().catch(() => {});
   return v.seeking && !v.seen ? pics[n] : ((v.seen = true), v);
 }
 /** Fills the picture with a photo or clip. z: zoom, x and y: the point that stays in place. */
@@ -76,7 +79,7 @@ function visit(c, t, d) {
 }
 
 function covered(c, t, d) {
-  cover(c, frame('roof', t, d), lerp(1.02, 1.12, t / d), 0.9, 0.5); shade(c, 0, 0, W, 0, [0, '#0a0d11d8'], [0.32, '#0a0d1199'], [0.6, '#0000'], [1, '#0000']); shade(c, 0, 0, 0, H, [0, '#0000'], [0.72, '#0000'], [1, '#0009']); const k = ease(t / (d * 0.75)), r = 122, x = 196, y = 250;
+  cover(c, pics.roof, lerp(1.02, 1.12, t / d), 0.9, 0.5); shade(c, 0, 0, W, 0, [0, '#0a0d11d8'], [0.32, '#0a0d1199'], [0.6, '#0000'], [1, '#0000']); shade(c, 0, 0, 0, H, [0, '#0000'], [0.72, '#0000'], [1, '#0009']); const k = ease(t / (d * 0.75)), r = 122, x = 196, y = 250;
   c.lineCap = 'round'; c.lineWidth = 13; c.strokeStyle = '#ffffff2e'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.strokeStyle = '#2dd4bf'; c.beginPath(); c.arc(x, y, r, -TAU / 4, -TAU / 4 + TAU * k); c.stroke();
   text(c, String(Math.round(k * 12)), x, y + 18, 86, '#fff', 700, 'center'); text(c, 'months covered', x, y + 52, 19, '#dfe7ea', 500, 'center');
 }
@@ -86,7 +89,7 @@ function end(c, t, d) {
   const b = ease((t - 1.6) / 0.6); if (b) { c.save(); c.globalAlpha = b; c.translate(640, 530); fill(c, '#0d9488', () => box(c, -190, -38, 380, 76, 38)); text(c, 'Book your first visit', 0, 10, 27, '#fff', 600, 'center'); c.restore(); }
 }
 
-const SCENES = [hotel, call, shop, visit, covered, end], NEXT = ['hotel', 'cut', 'cut', 'map', 'roof'];
+const SCENES = [hotel, call, shop, visit, covered, end], NEXT = ['hotel', 'cut', 'cut', 'map'];
 export const TITLES = ['A pipe bursts at 2:14 AM', 'The call is answered', 'The duct is made in-house', 'Live map, price, photos', 'Covered for 12 months', 'Book a visit'];
 // t: seconds since the start of scene i, d: how long its line takes. small: a still for the list.
 export function draw(cv, i, t, d, level = 0, small = false) {
