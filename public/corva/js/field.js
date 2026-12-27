@@ -274,8 +274,9 @@ function shrink(file) {
 
 // On a computer there is no camera, so "Take photo" uses a sample one that fits the
 // job, with the job number, time and place stamped on it like the real app does.
-const SHOTS = [[/duct/i, 1], [/ventil|vent\b|filter/i, 2], [/electr|light|panel/i, 3], [/ac |air|cool|hvac|unit/i, 4], [/leak|pipe|boiler|water|plumb|valve/i, 5], [/alarm|fire|smoke/i, 6]];
-export const jobPhoto = (j, n = 0) => `/corva/photos/job-${(((SHOTS.find(([re]) => re.test(`${j.svc || ''} ${j.title}`))?.[1] || 4) - 1 + n) % SHOTS.length) + 1}.webp`;
+// Which photos fit which job, in the order they are taken.
+const SHOTS = [[/duct/i, [1, 2]], [/ventil|vent\b|filter/i, [2, 1]], [/electr|light|panel/i, [3]], [/ac |air|cool|hvac|unit/i, [4, 5]], [/leak|pipe|boiler|water|plumb|valve/i, [5]], [/alarm|fire|smoke/i, [6, 3]]];
+export const jobPhoto = (j, n = 0) => { const fit = SHOTS.find(([re]) => re.test(`${j.svc || ''} ${j.title}`))?.[1] || [4, 5]; return `/corva/photos/job-${fit[n % fit.length]}.webp`; };
 export async function samplePhoto(j, n) {
   const im = new Image(); im.src = jobPhoto(j, n);
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 480; c.height = 360; g.fillStyle = '#9aa0a8'; g.fillRect(0, 0, 480, 360);
