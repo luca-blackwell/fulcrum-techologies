@@ -10,10 +10,10 @@ import { voices, playLines } from '../ai/player.js';
 import { ideas, checkPost, audience, offer, promoText, services } from './content.js';
 import { draw, TITLES, ready as photos } from './film.js';
 
-let X, info = null, script = null; const V = { tab: 'posts', post: 'PT-34', svc: 'Boiler service', off: 10, sc: 0, t: 1.8 }; let play = null;
+let X, info = null, script = null; const V = { tab: 'posts', post: 'PT-34', svc: 'Boiler service', off: 10, sc: 0, t: 1.8 }; let play = null, big = null;
 export const bind = (c) => { X = c; ready(); };
-export const leave = () => { play?.stop(); play = null; };
-export const hold = (e) => e.type === 'sync.log' || (V.tab === 'film' && !!play) || document.activeElement?.id === 'p-text';
+export const leave = () => { play?.stop(); play = null; big?.close(); };
+export const hold = (e) => e.type === 'sync.log' || (V.tab === 'film' && (!!play || !!big)) || document.activeElement?.id === 'p-text';
 const TABS = [['posts', 'LinkedIn posts'], ['promo', 'Promos'], ['film', 'Sales video']], ST = { draft: ['', 'Draft'], scheduled: ['st-scheduled', 'Scheduled'], published: ['st-done', 'Published'] };
 
 export function page() {
@@ -62,7 +62,7 @@ const SHOTS = [
 async function film(el) {
   if (!info || !script) { el.innerHTML = '<div class="card"><div class="li muted">Loading the film…</div></div>'; try { info = await voices(); script = (await fetch('/corva/voice/script.json').then((r) => r.json())).film; await photos(); } catch { el.innerHTML = '<div class="card"><div class="li">The film did not load. Check your connection and open it again.</div></div>'; return; } if (V.tab !== 'film' || !el.isConnected) return; }
   const D = script.map((_, i) => info[`film-${i + 1}`].dur), tot = D.reduce((a, b) => a + b);
-  el.innerHTML = `<div class="split film"><div class="card fcard"><div class="fbox"><canvas id="f-cv" width="1280" height="720"></canvas><button id="f-big" aria-label="Play the film">${ic('play')}</button><p id="f-sub"></p></div><div class="fctl"><button class="btn sm" id="f-play">${ic('play')}Play</button><div class="ftl">${D.map((d, i) => `<button data-sc="${i}" style="flex:${d}" aria-label="${esc(TITLES[i])}"><i></i></button>`).join('')}</div><span class="muted num">${Math.round(tot)} s</span></div></div>
+  el.innerHTML = `<div class="split film"><div class="card fcard"><div class="fbox"><canvas id="f-cv" width="1280" height="720"></canvas><button id="f-big" aria-label="Play the film">${ic('play')}</button><p id="f-sub"></p></div><div class="fctl"><button class="btn sm" id="f-play">${ic('play')}Play</button><div class="ftl">${D.map((d, i) => `<button data-sc="${i}" style="flex:${d}" aria-label="${esc(TITLES[i])}"><i></i></button>`).join('')}</div><span class="muted num">${Math.round(tot)} s</span><button class="btn f-x" id="f-turn">${ic('turn')}<span>Turn</span></button><button class="btn f-x" id="f-close" aria-label="Close the film">${ic('close')}<span>Close</span></button></div></div>
       <div class="card"><h3>${ic('film')}Script and pictures</h3>${script.map(([, t], i) => `<button class="li scn" data-sc="${i}"><canvas width="1280" height="720"></canvas><span class="grow"><b style="font-weight:500">${esc(TITLES[i])}</b><small class="muted" style="display:block">${esc(t)}</small></span></button>`).join('')}</div></div>
     <div class="card" style="margin-top:14px"><h3>The footage, made with AI</h3><div class="shots">${SHOTS.map((s, i) => `<div>${s.still ? `<img src="/corva/film/${s.clip}.webp" alt="${esc(s.name)}" loading="lazy">` : `<video muted loop playsinline preload="none" poster="/corva/film/${s.clip}.webp" src="/corva/film/${s.clip}.mp4" aria-label="${esc(s.name)}"></video>`}<b>${s.name}</b><p>${esc(s.prompt)}</p><button class="btn sm" data-copy="${i}">Copy the prompt</button></div>`).join('')}</div><p class="muted note-r">No camera was used. The photos were made with an open image model from prompts like these, the rain and sparks in them were set moving afterwards, the map is a recording of Corva's own live map, and the voice was made with AI.</p></div>`;
   const $ = (q) => el.querySelector(q), cv = $('#f-cv'), bars = [...el.querySelectorAll('.ftl button i')], sub = $('#f-sub');
@@ -71,9 +71,19 @@ async function film(el) {
   el.querySelectorAll('.shots video').forEach((v) => { v.onmouseenter = () => v.play().catch(() => {}); v.onmouseleave = () => v.pause(); v.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause()); });
   const label = () => { const on = play && !play.paused; $('#f-play').innerHTML = `${ic(on ? 'pause' : 'play')}${on ? 'Pause' : 'Play'}`; $('#f-big').hidden = !!on; };
   const start = (from, muted = false) => { play?.stop(); const keys = D.map((_, i) => `film-${i + 1}`).slice(from); play = playLines(keys, { gap: 0.15, muted, onLine: (i) => paint(i + from, 0), onTime: (i, t, d, lv) => cv.isConnected && paint(i + from, t, lv), onEnd: () => { play = null; V.sc = 0; V.t = 1.8; if (el.isConnected) { paint(0, 1.8); label(); } } }); label(); };
-  $('#f-play').onclick = $('#f-big').onclick = cv.onclick = () => { if (!play) start(0); else if (play.paused) play.resume(); else play.pause(); label(); };
+  $('#f-play').onclick = $('#f-big').onclick = cv.onclick = () => { if (!play) start(0); else if (play.paused) play.resume(); else play.pause(); label(); if (play && !play.paused) fill(); };
+  // On a phone the film fills the screen, so there is nothing to scroll. A dialog does this on every
+  // phone (an iPhone only lets real videos go full screen). Turn is for phones with rotation locked.
+  const phone = matchMedia('(max-width:700px),(max-height:500px)'), card = $('.fcard');
+  const fill = () => {
+    if (big || !phone.matches) return; const home = card.parentElement, box = document.createElement('dialog'); let turned = false;
+    const lay = () => { const wide = innerWidth > innerHeight; if (wide) turned = false; box.className = `ffull${wide ? ' side' : turned ? ' side turned' : ''}`; $('#f-turn').hidden = wide; };
+    big = box; box.setAttribute('aria-label', 'Sales film'); home.after(box); box.append(card); lay(); addEventListener('resize', lay);
+    $('#f-turn').onclick = () => { turned = !turned; lay(); }; $('#f-close').onclick = () => box.close();
+    box.onclose = () => { removeEventListener('resize', lay); home.prepend(card); box.remove(); big = null; play?.pause(); label(); }; box.showModal(); $('#f-play').focus({ preventScroll: true });
+  };
   contentApi.quiet = () => start(0, true);
-  el.querySelectorAll('[data-sc]').forEach((b) => (b.onclick = () => start(+b.dataset.sc)));
+  el.querySelectorAll('[data-sc]').forEach((b) => (b.onclick = () => { start(+b.dataset.sc); fill(); }));
   el.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(SHOTS[+b.dataset.copy].prompt); b.textContent = 'Copied'; } catch { b.textContent = 'Select the text to copy it'; } }));
 }
 export const contentApi = { tab: (t) => { leave(); V.tab = t; page(); }, play: () => document.getElementById('f-play')?.click(), quiet: () => {} };
