@@ -15,8 +15,13 @@ export const leave = () => { V.play = false; cancelAnimationFrame(raf); };
 export const hold = (e) => e.type === 'sync.log' || (V.busy && e.coll !== 'shop');
 const COLORS = ['#3b5bfd', '#0d9488', '#d98a00', '#be185d', '#7c5cff', '#4d7c0f', '#0e7490', '#9a3412', '#334155', '#e0433b', '#14a05a', '#a16207', '#6d28d9', '#0369a1', '#b45309'];
 const color = (i) => COLORS[i % COLORS.length], END = () => Math.max(DAY_MIN * 5, current().now.end);
-// Where each station stands on the floor, and how tall its machine is.
-const POS = [[150, 190, 34], [345, 96, 58], [345, 274, 46], [545, 96, 54], [545, 274, 34], [740, 96, 30], [740, 274, 62], [905, 190, 26]];
+// The floor is one photo-like picture (tools/corva-film/floor.py). For each station: the
+// middle of its machine, where its name goes, its signal light, and where carts wait.
+const POS = [
+  { x: 118, y: 200, n: [152, 298], l: [196, 150], q: [58, 302] }, { x: 345, y: 108, n: [345, 183], l: [430, 62], q: [262, 172] }, { x: 345, y: 318, n: [345, 412], l: [430, 262], q: [262, 372] },
+  { x: 560, y: 108, n: [560, 183], l: [640, 62], q: [484, 172] }, { x: 560, y: 318, n: [560, 412], l: [640, 262], q: [484, 372] }, { x: 770, y: 108, n: [770, 183], l: [852, 62], q: [690, 172] },
+  { x: 770, y: 318, n: [770, 412], l: [843, 262], q: [690, 372] }, { x: 920, y: 212, n: [920, 292], l: [972, 150], q: [862, 268] }];
+const AISLE = 226, FH = 440; // carts drive along the middle aisle
 
 const CMDS = ['The press brake is down for 3 hours', 'Put Lakeside first', 'What if the plasma table stops?', 'When is Lumen ready?', 'What is late this week?', 'Why did Lakeside start when it did?'];
 export function page() {
@@ -26,12 +31,12 @@ export function page() {
   X.mb().innerHTML = `<div class="dash">
     <div class="kpis"><div class="kpi"><span>Orders this week</span><b>${c.orders.length}</b><small>${c.orders.filter((o) => o.job).length} are for booked installs</small></div><div class="kpi"><span>Ready on time</span><b>${c.orders.length - late.length} / ${c.orders.length}</b><small class="${late.length ? 'dn' : ''}">${late.length ? `${late.length} late, ${esc(late[0].name)} first` : 'nobody waits'}</small></div><div class="kpi"><span>Cost of being late</span><b>${fmtMoney(c.now.cost)}</b><small>crews waiting and overtime</small></div><div class="kpi"><span>Plans compared</span><b>${c.now.tried}</b><small>in ${Math.round(c.ms)} ms, on this device</small></div></div>
     ${c.changed ? story(c, s, down) : ''}
-    <div class="card floor"><h3><button class="btn sm pri" id="w-play">${ic(V.play ? 'pause' : 'play')}${V.play ? 'Pause' : 'Run the week'}</button><b id="w-clock" class="num">${clock(V.t)}</b><input type="range" id="w-t" min="0" max="${Math.round(END())}" value="${Math.round(V.t)}" aria-label="Time in the week"><button class="btn sm" id="w-now">Now</button></h3><svg id="w-floor" viewBox="0 0 1000 380" role="img" aria-label="The workshop floor, seen from above"></svg></div>
+    <div class="card floor"><h3><button class="btn sm pri" id="w-play">${ic(V.play ? 'pause' : 'play')}${V.play ? 'Pause' : 'Run the week'}</button><b id="w-clock" class="num">${clock(V.t)}</b><input type="range" id="w-t" min="0" max="${Math.round(END())}" value="${Math.round(V.t)}" aria-label="Time in the week"><button class="btn sm" id="w-now">Now</button></h3><div class="flw"><svg id="w-floor" viewBox="0 0 1000 ${FH}" role="img" aria-label="The workshop floor, seen from above"></svg></div></div>
     <div class="card"><h3>The plan<span class="sp"></span><span class="muted" style="font-weight:400">Tap a block to see why it was chosen</span></h3><div class="gwrap"><svg id="w-gantt" viewBox="0 0 1000 ${STATIONS.length * 26 + 26}"></svg></div><div id="w-why"></div></div>
     <div class="grid2"><div class="card"><h3>Tell the planner</h3><div class="chips asks">${CMDS.map((t) => `<button class="chip" data-cmd="${esc(t)}">${esc(t)}</button>`).join('')}</div>${V.say ? `<div class="says">${V.say}</div>` : ''}${c.changed ? '<div style="padding:0 14px 14px"><button class="btn sm" id="w-reset">Undo everything that went wrong</button></div>' : ''}</div>
       <div class="card"><h3>The same week, four ways</h3><div class="vbar">${[{ name: 'Corva\'s planner', cost: c.now.cost, me: 1 }, ...c.rules.slice().sort((a, b) => a.cost - b.cost)].map((r) => `<div><span>${esc(r.name.split(',')[0])}</span><i class="${r.me ? 'me' : ''}" style="width:${Math.max(1.5, (r.cost / top) * 100)}%"></i><b>${fmtMoney(r.cost)}</b></div>`).join('')}</div><p class="muted note-r">One week proves little, so it was also tested on ${RESULTS.weeks} weeks it had never seen. Average cost of being late: ${fmtMoney(RESULTS.search)} with this planner, ${fmtMoney(RESULTS.atc)} with the best textbook rule, ${fmtMoney(RESULTS.edd)} by due date.</p></div></div>
     <div class="card"><h3>What would hurt most if it stopped now<span class="sp"></span><button class="btn sm" id="w-weak">${V.weak ? 'Check again' : 'Check all 8 stations'}</button></h3>${V.weak ? `<div class="vbar">${V.weak.map((w) => `<div><span>${esc(w.name)}</span><i class="hot" style="width:${Math.max(1, (w.extra / Math.max(1, V.weak[0].extra)) * 100)}%"></i><b>${fmtMoney(w.extra)}</b></div>`).join('')}</div>` : '<p class="muted note-r">Stops each station for four hours in the simulation, replans the week around it, and adds up the cost.</p>'}</div>
-    <p class="muted" style="font-size:12px;margin:0">The planner is a small network of ${W.length} weights. It learned by running ${RESULTS.plans.toLocaleString('en-US')} simulated weeks and keeping the changes that made them cheaper. At each free station it scores every waiting order on 14 facts, then the week is replayed ${c.now.tried} times with small variations and the cheapest one wins. The simulation is real. The machines are not.</p></div>`;
+    <p class="muted" style="font-size:12px;margin:0">The planner is a small network of ${W.length} weights. It learned by running ${RESULTS.plans.toLocaleString('en-US')} simulated weeks and keeping the changes that made them cheaper. At each free station it scores every waiting order on 14 facts, then the week is replayed ${c.now.tried} times with small variations and the cheapest one wins. The simulation is real. The machines are not, and their picture was made with AI.</p></div>`;
   wire(); gantt(); floor();
 }
 
@@ -90,32 +95,45 @@ function gantt() {
 }
 
 // ---------- the floor ----------
-const iso = (x, y, w, d, h, a, b, c) => `<path d="M${x} ${y - h}l${w} ${-w / 2}l${d} ${d / 2}l${-w} ${w / 2}z" fill="${a}"/><path d="M${x} ${y - h}l${d} ${d / 2}v${h}l${-d} ${-d / 2}z" fill="${b}"/><path d="M${x + d} ${y - h + d / 2}l${w} ${-w / 2}v${h}l${-w} ${w / 2}z" fill="${c}"/>`;
+const IMG = '/corva/shop/', LAMP = { stop: '#ff4a3d', setup: '#ffb52e', run: '#3ee08a', free: '#59616b' };
 function floor() {
   const f = document.getElementById('w-floor'); if (!f) return;
-  const paths = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 6], [3, 4], [4, 5], [4, 7], [5, 7], [6, 7]];
-  f.innerHTML = `<defs><linearGradient id="fl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f5f7"/><stop offset="1" stop-color="#e6e8ec"/></linearGradient></defs><rect width="1000" height="380" fill="url(#fl)"/>${Array.from({ length: 16 }, (_, i) => `<path d="M${i * 100 - 500} 380L${i * 100 + 260} 0M${i * 100 - 500} 0L${i * 100 + 260} 380" stroke="#fff" stroke-width="1.2" opacity=".6"/>`).join('')}
-    ${paths.map(([a, b]) => `<path d="M${POS[a][0]} ${POS[a][1] + 24}L${POS[b][0]} ${POS[b][1] + 24}" stroke="#cfd4db" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 13"/>`).join('')}
-    ${STATIONS.map((s, i) => { const [x, y, h] = POS[i]; return `<g data-st="${i}"><ellipse cx="${x}" cy="${y + 20}" rx="74" ry="32" fill="#0b0b0c" opacity=".07"/>${iso(x - 52, y + 12, 52, 52, h, '#fdfdfe', '#cdd2da', '#b3bac5')}<path d="M${x - 26} ${y + 7 - h}l26 -13l26 13l-26 13z" fill="#0b0b0c" opacity=".08" class="lamp"/><text x="${x}" y="${y + 64}" text-anchor="middle" font-size="13" font-weight="600" stroke="#eff0f3" stroke-width="5" paint-order="stroke" fill="#0b0b0c">${s.name}</text><text x="${x}" y="${y + 80}" text-anchor="middle" font-size="11.5" stroke="#eff0f3" stroke-width="5" paint-order="stroke" fill="#7a7a80" class="what"></text></g>`; }).join('')}<g id="w-tok"></g>`;
+  const lamp = ([x, y]) => `<g class="andon" transform="translate(${x} ${y})"><circle r="24" class="hal"/><path d="M0 6V34" stroke="#3b4048" stroke-width="2"/><path d="M-4 34h8" stroke="#2b2f35" stroke-width="2.500" stroke-linecap="round"/><rect x="-3.500" y="-8" width="7" height="15" rx="2" fill="#24282e"/><rect x="-3" y="-7" width="6" height="13" rx="1.800" class="lamp"/><rect x="-2" y="-6.500" width="1.600" height="12" rx=".8" fill="#fff" opacity=".45"/></g>`;
+  f.innerHTML = `<defs>${['stop', 'setup', 'run'].map((k) => `<radialGradient id="gl-${k}"><stop offset="0" stop-color="${LAMP[k]}" stop-opacity=".6"/><stop offset="1" stop-color="${LAMP[k]}" stop-opacity="0"/></radialGradient>`).join('')}<radialGradient id="arc"><stop offset="0" stop-color="#fff"/><stop offset=".18" stop-color="#cfe6ff" stop-opacity=".95"/><stop offset="1" stop-color="#5aa8ff" stop-opacity="0"/></radialGradient></defs>
+    <image href="${IMG}floor.webp" width="1000" height="${FH}" preserveAspectRatio="xMidYMid slice"/><g id="w-carts"></g><g id="w-arc"></g>
+    ${STATIONS.map((s, i) => { const p = POS[i], [x, y] = p.n; return `<g data-st="${i}">${lamp(p.l)}<g transform="translate(${x} ${y})"><rect x="-66" y="-15" width="132" height="37" rx="9" fill="#0c1015" opacity=".8"/><text y="0" text-anchor="middle" font-size="12.500" font-weight="600" fill="#fff">${s.name}</text><text y="13.500" text-anchor="middle" font-size="10.500" class="what"></text><rect x="-58" y="17.500" width="116" height="2" rx="1" fill="#ffffff2e"/><rect x="-58" y="17.500" width="0" height="2" rx="1" class="done"/></g></g>`; }).join('')}<g id="w-fin" transform="translate(${POS[7].x} ${POS[7].y - 82})"><rect x="-36" y="-13" width="72" height="19" rx="9.500" fill="#0d9488"/><text y="1" text-anchor="middle" font-size="11" font-weight="600" fill="#fff"></text></g>`;
+  f.querySelector('#w-carts').innerHTML = current().orders.map((o, i) => `<g class="cart" hidden><image href="${IMG}cart.webp" x="-21" y="-30" width="42" height="42"/><rect x="-9" y="-37" width="18" height="8" rx="4" fill="${color(i)}" stroke="#fff" stroke-width="1.200"/></g>`).join('');
   paintTime();
+}
+// The way from one station to the next: down to the aisle, along it, and up again.
+function way(a, b, k) {
+  const A = [POS[a].n[0] + 74, POS[a].y + (POS[a].y < AISLE ? 40 : -30)], B = POS[b].q, P = [A, [A[0], AISLE], [B[0], AISLE], B], L = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1])); let m = k * L.reduce((x, y) => x + y);
+  for (let i = 0; i < 3; i++) { if (m <= L[i] || i === 2) { const f = L[i] ? Math.min(1, m / L[i]) : 1; return [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f]; } m -= L[i]; }
+  return B;
 }
 function paintTime() {
   const f = document.getElementById('w-floor'), c = current(), t = V.t; if (!f) return;
   const ck = document.getElementById('w-clock'), sl = document.getElementById('w-t'), ln = document.getElementById('w-line'), g = document.getElementById('w-gantt'); ck.textContent = clock(t); if (document.activeElement !== sl || V.play) sl.value = t;
   if (ln) { const x = +g.dataset.l + (t / +g.dataset.e) * (1000 - g.dataset.l - 6); ln.setAttribute('x1', x); ln.setAttribute('x2', x); }
-  const waits = STATIONS.map(() => []), busy = Array(8).fill(null);
+  const waits = STATIONS.map(() => []), busy = Array(8).fill(null), carts = f.querySelectorAll('.cart'), at = new Map();
   c.orders.forEach((o, i) => { const mine = c.now.ops.filter((x) => x.i === i).sort((a, b) => a.k - b.k), cur = mine.find((x) => t >= x.start && t < x.end); if (cur) busy[cur.s] = cur; else { const nx = mine.find((x) => x.start > t); if (nx) waits[nx.s].push({ i, nx, prev: nx.k ? mine[nx.k - 1] : null }); } });
-  let tok = '';
+  let arcs = '';
   STATIONS.forEach((s, i) => {
-    const el = f.querySelector(`[data-st="${i}"]`), d = state().downs.find((x) => x.s === i && t >= x.at && t < x.at + x.mins), b = busy[i], [x, y, h] = POS[i];
-    el.querySelector('.lamp').setAttribute('fill', d ? '#e0433b' : b ? color(b.i) : '#0b0b0c'); el.querySelector('.lamp').setAttribute('opacity', d || b ? '1' : '.08');
-    const w = el.querySelector('.what'); w.textContent = d ? 'Stopped' : b ? `${c.orders[b.i].name.split(' ')[0]}${t < b.start + b.setup ? ', setup' : ` ${Math.round(((t - b.start) / (b.end - b.start)) * 100)}%`}` : waits[i].some((q) => !q.prev || q.prev.end <= t) ? 'Waiting' : 'Free'; w.setAttribute('fill', d ? '#e0433b' : '#7a7a80');
-    if (b) { const p = (t - b.start) / (b.end - b.start); tok += `<circle cx="${x}" cy="${y + 7 - h}" r="7.5" fill="none" stroke="#ffffffaa" stroke-width="3"/><circle cx="${x}" cy="${y + 7 - h}" r="7.5" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="${(p * 47.1).toFixed(1)} 48" transform="rotate(-90 ${x} ${y + 7 - h})"/>`; }
-    let n = 0; for (const q of waits[i]) { let px, py; const walk = q.prev ? Math.min(1, (t - q.prev.end) / 26) : 1; if (q.prev && walk < 1) { const [ax, ay] = POS[q.prev.s]; px = ax + (x - 60 - ax) * walk; py = ay + 24 + (y + 24 - ay - 24) * walk; } else { px = x - 74 - Math.floor(n / 4) * 13; py = y + 22 - (n % 4) * 9; n++; } tok += `<g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">${iso(-7, 4, 7, 7, 8, color(q.i), color(q.i), color(q.i))}<path d="M-7 -4l7 -3.5l7 3.5l-7 3.5z" fill="#fff" opacity=".45"/></g>`; }
+    const el = f.querySelector(`[data-st="${i}"]`), d = state().downs.find((x) => x.s === i && t >= x.at && t < x.at + x.mins), b = busy[i], setup = b && t < b.start + b.setup, on = d ? 'stop' : b ? (setup ? 'setup' : 'run') : 'free', p = b ? (t - b.start) / (b.end - b.start) : 0;
+    const here = waits[i].filter((q) => !q.prev || t >= q.prev.end + 26), line = here.length ? `${here.length} waiting` : '', an = el.querySelector('.andon'); an.querySelector('.lamp').setAttribute('fill', LAMP[on]); an.querySelector('.hal').setAttribute('fill', on === 'free' ? 'none' : `url(#gl-${on})`);
+    const w = el.querySelector('.what'); w.textContent = d ? 'Stopped' : b ? `${c.orders[b.i].name.split(' ')[0]}${setup ? ', setup' : ` ${Math.round(p * 100)}%`}${line ? `, ${line}` : ''}` : line || 'Free'; w.setAttribute('fill', d ? '#ff9d94' : '#c6ced7');
+    const bar = el.querySelector('.done'); bar.setAttribute('width', (116 * (d ? 1 : p)).toFixed(1)); bar.setAttribute('fill', d ? LAMP.stop : b ? lift(color(b.i)) : '#fff');
+    // The plasma torch and the spot welder light up while they work.
+    if (b && !setup && !d && ARC[i]) { const [ax, ay, wide, r] = ARC[i], k = V.play ? 0.75 + Math.random() * 0.25 : 0.9, x = ax + (wide ? Math.sin(t * 0.21) * wide : 0), y = ay - (wide ? Math.sin(t * 0.21) * wide * 0.12 : 0), hot = i === 0 || Math.sin(t * 0.9) > -0.2; if (hot) { arcs += `<circle cx="${x}" cy="${y}" r="${r * 2.6 * k}" fill="url(#arc)" opacity=".5"/><circle cx="${x}" cy="${y}" r="${r * 0.8 * k}" fill="url(#arc)"/>`; for (let n = 0; n < 9; n++) { const a = (V.play ? Math.random() : (n * 0.37) % 1) * 6.283, q = r * (0.7 + (V.play ? Math.random() : (n * 0.61) % 1) * 1.5); arcs += `<path d="M${x + Math.cos(a) * q * 0.55} ${y + Math.sin(a) * q * 0.32}l${Math.cos(a) * 4} ${Math.sin(a) * 2.4 + 1}" stroke="${n % 3 ? '#ffb347' : '#fff3d0'}" stroke-width=".9" stroke-linecap="round"/>`; } } }
+    let n = 0; for (const q of waits[i]) { const k = q.prev ? Math.min(1, (t - q.prev.end) / 26) : 1; if (k < 1) at.set(q.i, way(q.prev.s, i, k)); else if (n < 3) { const [x, y] = POS[i].q; at.set(q.i, [x - n * 15, y - n * 11]); n++; } }
   });
-  const fin = c.orders.filter((o) => c.now.per[o.id].end <= t).length; tok += `<text x="905" y="${POS[7][1] - 44}" text-anchor="middle" font-size="12" font-weight="600" fill="#0d9488">${fin} ready</text>`;
-  f.querySelector('#w-tok').innerHTML = tok;
+  carts.forEach((e, i) => { const p = at.get(i); e.toggleAttribute('hidden', !p); if (p) e.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`); });
+  f.querySelector('#w-arc').innerHTML = arcs; f.querySelector('#w-fin text').textContent = `${c.orders.filter((o) => c.now.per[o.id].end <= t).length} ready`;
 }
+// A dark order color, made light enough to read on the dark label.
+const lift = (h) => `color-mix(in oklab, ${h} 62%, white)`;
+// Where the light of the work is, how far it travels, and how big it is.
+const ARC = { 0: [95, 191, 0, 9], 3: [553, 86, 0, 7] };
 function tick(ts) {
   if (!V.play || X.S.route !== 'shop' || !document.getElementById('w-floor')) return; const dt = last ? Math.min(60, ts - last) : 16; last = ts; V.t += dt * 0.075;
   if (V.t >= END()) { V.t = END(); V.play = false; page(); return; } paintTime(); raf = requestAnimationFrame(tick);

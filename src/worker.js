@@ -16,6 +16,7 @@
 // - Only pages on fulcrum.contact can open a session. Nothing here uses
 //   cookies or accounts, so there is no login to steal.
 // - The contact form's API key lives in Cloudflare, never in this repository.
+import { part } from './range.js';
 import { DurableObject } from 'cloudflare:workers';
 import { check } from '../public/corva/js/guard.js';
 import { APPROVAL } from './approvals.js';
@@ -82,6 +83,7 @@ export default {
     if (to && (req.method === 'GET' || req.method === 'HEAD')) return new Response(null, { status: 301, headers: { location: to, 'cache-control': 'public, max-age=3600' } });
     const away = hidden(url);
     if (away) return new Response(null, { status: 302, headers: { location: away, 'cache-control': 'no-store' } });
+    if (url.pathname.startsWith('/corva/film/')) return part(req, await env.ASSETS.fetch(new Request(url, { method: req.method, headers: [...req.headers].filter(([k]) => !/^(if-)?range$/.test(k)) })));
     return env.ASSETS.fetch(req);
   },
 };

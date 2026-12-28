@@ -56,12 +56,15 @@ export function autoAssign() {
 }
 
 // ---------- route optimisation ----------
-const P = (p) => `${(p.x * 1000).toFixed(0)},${(p.y * 600).toFixed(0)}`;
+// The aerial photo of the whole city, as wide as the live map has it (its corners are in tools/corva-map/aerial.py).
+const K = 1000 / (22 * 1609.344), PHOTO = { x: 500 - 12320 * K, y: 300 - 15140 * K, w: 24640 * K, h: 30280 * K };
 function mini(from, stops, color) {
-  const pts = [from, ...stops.map((s) => s.p)];
-  return `<svg viewBox="0 0 1000 600" class="mini"><rect width="1000" height="600" fill="#f4f4f5"/><path d="M0 300H1000M500 0V600M0 120H1000M0 480H1000M200 0V600M800 0V600" stroke="#e4e4e7" stroke-width="6"/>
-  <polyline points="${pts.map(P).join(' ')}" fill="none" stroke="${color}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
-  <circle cx="${from.x * 1000}" cy="${from.y * 600}" r="20" fill="#0b0b0c"/>${stops.map((s, i) => `<circle cx="${s.p.x * 1000}" cy="${s.p.y * 600}" r="26" fill="#fff" stroke="${color}" stroke-width="7"/><text x="${s.p.x * 1000}" y="${s.p.y * 600 + 11}" text-anchor="middle" font-size="32" font-weight="600" fill="#0b0b0c">${i + 1}</text>`).join('')}</svg>`;
+  const pts = [from, ...stops.map((s) => s.p)].map((p) => [p.x * 1000, p.y * 600]), X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]), hold = (v, a, b) => Math.max(a, Math.min(b, v)), n = (v) => v.toFixed(1);
+  const w = Math.min(PHOTO.w, Math.max(150, (Math.max(...X) - Math.min(...X)) * 1.35, ((Math.max(...Y) - Math.min(...Y)) * 1.45) / 0.6)), h = w * 0.6, u = w / 1000;
+  const x = hold((Math.max(...X) + Math.min(...X) - w) / 2, PHOTO.x, PHOTO.x + PHOTO.w - w), y = hold((Math.max(...Y) + Math.min(...Y) - h) / 2, PHOTO.y, PHOTO.y + PHOTO.h - h), line = pts.map((p) => p.map(n).join()).join(' ');
+  return `<svg viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" class="mini" aria-hidden="true"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="#6d7468"/><image href="/corva/map/aerial-small.webp" x="${n(PHOTO.x)}" y="${n(PHOTO.y)}" width="${n(PHOTO.w)}" height="${n(PHOTO.h)}" preserveAspectRatio="none"/>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round"><polyline points="${line}" stroke="#fff" stroke-width="${n(19 * u)}"/><polyline points="${line}" stroke="${color}" stroke-width="${n(11 * u)}"/></g>
+  <circle cx="${n(pts[0][0])}" cy="${n(pts[0][1])}" r="${n(22 * u)}" fill="#0b0b0c" stroke="#fff" stroke-width="${n(6 * u)}"/>${pts.slice(1).map(([a, b], i) => `<circle cx="${n(a)}" cy="${n(b)}" r="${n(28 * u)}" fill="#fff" stroke="${color}" stroke-width="${n(8 * u)}"/><text x="${n(a)}" y="${n(b + 12 * u)}" text-anchor="middle" font-size="${n(34 * u)}" font-weight="600" fill="#0b0b0c">${i + 1}</text>`).join('')}</svg>`;
 }
 export function optimise(dayOffset) {
   const day = new Date(TODAY.getTime() + dayOffset * DAY);
@@ -71,7 +74,7 @@ export function optimise(dayOffset) {
   const o = openOverlay(`<div class="modal wide"><h2>Shorter routes for ${dayOffset === 0 ? 'the rest of today' : day.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</h2>
     <div class="kpis three"><div class="kpi"><span>Miles saved</span><b>${r.miles.toFixed(1)}</b><small>${r.plans.length} route${r.plans.length > 1 ? 's' : ''} changed</small></div><div class="kpi"><span>Driving saved</span><b>${Math.round(r.min)} min</b><small>about ${fmtMoney(r.miles * 0.67)} in fuel and wear</small></div><div class="kpi"><span>Worked out in</span><b>${r.ms.toFixed(0)} ms</b><small>on this device</small></div></div>
     ${r.plans.map((p) => `<div class="opt"><div class="r">${avatar(p.tech.name, 22)}<b>${esc(p.tech.name)}</b><span class="sp"></span><span class="muted">${p.before.miles.toFixed(1)} → <b style="color:var(--ink)">${p.after.miles.toFixed(1)} mi</b> · ${p.before.min} → ${p.after.min} min driving</span></div>
-      <div class="two">${mini(p.from, p.before.stops, '#c4c4c8')}${mini(p.from, p.after.stops, '#3b5bfd')}</div>
+      <div class="two">${mini(p.from, p.before.stops, '#8d9099')}${mini(p.from, p.after.stops, '#3b5bfd')}</div>
       <div class="muted" style="font-size:12px">${p.after.times.map((t) => `${fmtTime(t.start)} ${esc(customer(db.byId.get(t.id).customerId).name)}${t.start !== t.was ? ` <s>${fmtTime(t.was)}</s>` : ''}`).join(' → ')}</div></div>`).join('')}
     <p class="muted" style="font-size:11.5px;margin:0">Gray is the order now, blue the new order. Started, finished and fixed jobs stay put. The rest go nearest first, then 2-opt swaps until no swap is shorter, then start times are worked out again from drive times. In a client build, customer time windows and live traffic go in too.</p>
     <div class="acts"><button class="btn" id="cx">Cancel</button>${X.role().assign ? `<button class="btn pri" id="ap">Apply ${r.plans.length} route${r.plans.length > 1 ? 's' : ''} and text clients</button>` : ''}</div></div>`);

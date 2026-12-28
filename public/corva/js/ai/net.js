@@ -86,36 +86,3 @@ export function makeSearch(docs, k1 = 1.4, b = 0.6) {
     }).filter((x) => x.score > 0).sort((a, c) => c.score - a.score).slice(0, n);
   };
 }
-
-// ---------- pictures ----------
-// One convolution, stride 2. x is height x width x channels.
-function conv(x, h, w, c, K, B) {
-  const [k, , , m] = K.shape, p = k >> 1, H = Math.ceil(h / 2), W = Math.ceil(w / 2), out = new Float32Array(H * W * m);
-  for (let i = 0; i < H; i++) for (let j = 0; j < W; j++) {
-    const o = (i * W + j) * m;
-    for (let a = 0; a < k; a++) {
-      const y = i * 2 + a - p; if (y < 0 || y >= h) continue;
-      for (let b = 0; b < k; b++) {
-        const z = j * 2 + b - p; if (z < 0 || z >= w) continue;
-        for (let d = 0; d < c; d++) { const v = x[(y * w + z) * c + d]; if (v) { const q = ((a * k + b) * c + d) * m; for (let f = 0; f < m; f++) out[o + f] += v * K[q + f]; } }
-      }
-    }
-    for (let f = 0; f < m; f++) out[o + f] = Math.max(0, out[o + f] + B[f]);
-  }
-  return [out, H, W, m];
-}
-// Three convolutions, then the average and the strongest answer of each
-// filter, then one layer. `map` says how much each area argued for the winner.
-export function makeEye(W) {
-  const L = W.conv.map((l) => [unpack(l.w), unpack(l.b)]), O = unpack(W.o), OB = unpack(W.ob);
-  return (px, [h, w]) => {
-    let s = [px, h, w, 3];
-    for (const [K, B] of L) s = conv(...s, K, B);
-    const [x, H, Q, m] = s, f = new Float32Array(m * 2);
-    for (let i = 0; i < x.length; i++) { f[i % m] += x[i] / (H * Q); f[m + (i % m)] = Math.max(f[m + (i % m)], x[i]); }
-    const p = softmax(dense(f, O, OB), W.temp), best = p.indexOf(Math.max(...p)), n = O.shape[1];
-    const map = Array.from({ length: H * Q }, (_, i) => { let v = 0; for (let k = 0; k < m; k++) { const a = x[i * m + k]; v += a * O[k * n + best] / (H * Q) + (a === f[m + k] && a > 0 ? a * O[(m + k) * n + best] : 0); } return Math.max(0, v); });
-    const top = Math.max(...map) || 1;
-    return { rank: W.labels.map((k, i) => ({ k, p: p[i] })).sort((a, b) => b.p - a.p), map: map.map((v) => v / top), mapSize: [H, Q] };
-  };
-}

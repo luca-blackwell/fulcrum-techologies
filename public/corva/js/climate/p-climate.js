@@ -9,7 +9,7 @@ import { fieldApi } from '../field.js';
 import { decide, setting, agent } from '../ai/team.js';
 import { ready } from '../ai/actions.js';
 import * as M from './model.js';
-import { unitSvg, makeAir } from './unit.js';
+import { unitView, makeAir } from './unit.js';
 
 let X, raf = 0, last = 0, air = null, slow = 0, timers = [];
 const V = { id: '214', c: false, show: 9, what: 'temp' }; // show: how much of the investigation is on screen, 9 is all
@@ -31,9 +31,9 @@ export function page() {
   leave();
   head();
   X.mb().innerHTML = `<div class="dash clim"><div class="cl2"><div class="cl-c">
-    <section class="cu" id="cu" aria-label="Air conditioner control"><canvas id="c-air"></canvas>
+    <section class="cu" id="cu" aria-label="Air conditioner control">${unitView.split('<div class="cu-sp">')[0]}
       <div class="cu-h"><b id="c-room"></b><span class="sp"></span><div class="cu-seg" role="group" aria-label="Units"><button data-u="f">°F</button><button data-u="c">°C</button></div><button class="cu-pow" id="c-pow" aria-label="Power">${ic('power')}</button></div>
-      ${unitSvg}
+      <div class="cu-sp"></div>
       <div class="cu-now"><strong id="c-now"></strong><span id="c-say"></span></div>
       <div class="cu-set"><button class="cu-pm" id="c-dn" aria-label="Cooler">−</button><div class="cu-sl"><input type="range" id="c-sl" aria-label="Set temperature"><i></i><u></u><b id="c-set"></b></div><button class="cu-pm" id="c-up" aria-label="Warmer">+</button></div>
       <div class="cu-t">${[['mode', 'Mode', 'snow'], ['fan', 'Fan', 'fan'], ['air', 'Air', 'air'], ['eco', 'Eco', 'leaf']].map(([k, l, i]) => `<button data-k="${k}">${ic(i)}<span>${l}</span><b></b></button>`).join('')}</div>

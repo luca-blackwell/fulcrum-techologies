@@ -329,7 +329,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
     <thead><tr><th>Model</th><th>What it is</th><th>Measured on data it never saw</th></tr></thead>
     <tbody>
       <tr><td>Reads a sentence</td><td>Hashed words, word pairs and letter groups, averaged, then two layers. 34 meanings, 51,505 weights in int8.</td><td>72 of 77 sentences right</td></tr>
-      <tr><td>Looks at a photo</td><td>Convolutional network, 8,616 weights. The heat map shows what it looked at.</td><td>99.3% of 1,600 drawn pictures. It is not trusted with real photos and says so</td></tr>
+      <tr><td>Looks at a photo</td><td>MobileNetV3, first trained on ImageNet, then taught eight kinds of picture. 271,352 weights in int8. The heat map is each area's exact share of the answer.</td><td>45 of 48 sample photos made with AI. It is not trusted with visitors' own photos and says so</td></tr>
       <tr><td>Plans the workshop</td><td>A learned dispatching policy: 14 facts per waiting order, trained by policy search on 9,600 simulated weeks, then a search around its own choice.</td><td>400 weeks: $413 average cost of being late, against $823 for the best textbook rule (ATC)</td></tr>
       <tr><td>Bargains with suppliers</td><td>A particle filter: 400 possible suppliers, weighted by how well they explain the offers so far. Then hundreds of ways to play the remaining rounds are tried against 70 of them, and only the first move is made. The limit is checked in code, not left to the model.</td><td>1,000 simulated suppliers: 11.8% under the usual price, against 10.5% for the best simple tactic and 7.5% for meeting in the middle. In 18% there was no deal, which counts as the usual price. Never over its limit</td></tr>
       <tr><td>Chance to win a quote</td><td>Logistic regression with its reasons.</td><td>AUC 0.80 on simulated quotes</td></tr>
@@ -376,7 +376,7 @@ sql.exec(<span class="s">'INSERT INTO ev (id, body, h) VALUES (?, ?, ?)'</span>,
       <li>Calls, voices and the sales film are recorded with AI voices. No phone line is connected</li>
       <li>The suppliers the negotiator talks to are programs with a hidden lowest price. The sentences on both sides are ones we wrote</li>
       <li>New companies, their email addresses and the data providers are made up. No email or post leaves this page</li>
-      <li>Emails and posts are built from sentences we wrote. The Higgsfield shots are written, not generated</li>
+      <li>Emails and posts are built from sentences we wrote. The photos and film clips were made with AI, and the workshop's machines too</li>
       <li>Drive times use the real streets with typical speeds, not live traffic</li>
       <li>No login, so anyone can try every role</li>
     </ul></div>
